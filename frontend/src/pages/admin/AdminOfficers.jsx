@@ -35,6 +35,7 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import AddOfficerSection from "../../components/admin/AddOfficerSection";
 import { Button } from "../../components/ui/Button";
 import { Input, Label, Textarea } from "../../components/ui/Input";
+import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
 
 const CANONICAL_DEPARTMENTS = [

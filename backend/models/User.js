@@ -47,6 +47,22 @@ const userSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+
+    preferredLanguage: {
+      type: String,
+      enum: ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"],
+      default: "en",
+    },
+
+    resetPasswordOtp: {
+      type: String,
+      default: null,
+    },
+
+    resetPasswordExpires: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

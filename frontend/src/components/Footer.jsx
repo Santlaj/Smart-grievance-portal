@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { ShieldCheck, Phone, Mail, Clock, MapPin } from "lucide-react";
 
 export function Footer() {
+  const { t } = useLanguage();
+
   return (
     <footer className="bg-[#0B1736] text-slate-300 border-t border-slate-800">
       <div className="mx-auto max-w-7xl px-6 py-12">

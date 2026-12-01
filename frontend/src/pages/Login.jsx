@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
+import { useLanguage } from "../context/LanguageContext";
 import AuthShell from "../components/AuthShell";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
@@ -28,6 +29,7 @@ const GOV_DEMO_ACCOUNTS = [
 ];
 
 export function Login() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const portalParam = searchParams.get("portal");
   const [govMode, setGovMode] = useState(portalParam === "gov");
@@ -137,9 +139,9 @@ export function Login() {
 
       <div className="text-center">
         <h2 className="text-2xl font-extrabold text-navy">
-          {govMode ? "Government Portal" : "Citizen Login"}
+          {govMode ? t("portal_officer_title") : t("auth_login_title")}
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in to your account</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("auth_login_subtitle")}</p>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -148,41 +150,59 @@ export function Login() {
           <Input
             type="email"
             required
-            placeholder="Email address"
+            placeholder={t("auth_email")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="pl-11"
           />
         </div>
 
-        <div className="relative">
-          <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
-          <Input
-            type={showPassword ? "text" : "password"}
-            required
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="px-11"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword(!showPassword)}
-            className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-            aria-label="Toggle password visibility"
-          >
-            {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-          </button>
+        <div className="space-y-2">
+          <div className="relative">
+            <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
+            <Input
+              type={showPassword ? "text" : "password"}
+              required
+              placeholder={t("auth_password")}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="px-11"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword(!showPassword)}
+              className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
+              aria-label="Toggle password visibility"
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between px-0.5 text-xs">
+            <label className="flex items-center gap-1.5 cursor-pointer select-none text-muted-foreground hover:text-slate-800">
+              <input
+                type="checkbox"
+                className="h-3.5 w-3.5 rounded border-slate-300 text-primary focus:ring-primary accent-primary"
+              />
+              <span>Remember me</span>
+            </label>
+            <Link
+              to={`/forgot-password${govMode ? "?portal=gov" : ""}`}
+              className="font-bold text-primary hover:text-primary/80 hover:underline transition-colors"
+            >
+              {t("auth_forgot_password") || "Forgot password?"}
+            </Link>
+          </div>
         </div>
 
         <Button
           type="submit"
           variant={govMode ? "navy" : "hero"}
           size="xl"
-          className="mt-2 w-full"
+          className="w-full"
           disabled={busy}
         >
-          {busy ? "Signing in…" : "Sign In"} <ArrowRight />
+          {busy ? t("btn_submitting") : t("nav_login")} <ArrowRight />
         </Button>
       </form>
 
