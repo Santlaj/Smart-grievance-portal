@@ -7,6 +7,7 @@ const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore"
 const { createNotification } = require("./notificationController");
 const { assertOwnedUpload, isStorageKey } = require("../lib/cloudinaryStorage");
 const { getOrSetCache, invalidateComplaintCaches, invalidateUserAndDeptCaches } = require("../lib/redisCache");
+const { translateText } = require("../utils/translationService");
 
 // Helper to resolve Department model ID for a department name or keyword
 async function resolveDepartment(deptName) {

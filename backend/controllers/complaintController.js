@@ -8,6 +8,8 @@ const { inMemoryUsers } = require("./authController");
 const { validateCivicComplaint } = require("../utils/aiComplaintValidator");
 const { assertOwnedUpload, getImageDataUrl, isStorageKey } = require("../lib/cloudinaryStorage");
 const { getOrSetCache, invalidateComplaintCaches } = require("../lib/redisCache");
+const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore");
+const { detectLanguage, translateComplaint } = require("../utils/translationService");
 
 // Helper to check citizen ownership matching either user._id or email
 const isCitizenMatch = (citizenField, user) => {

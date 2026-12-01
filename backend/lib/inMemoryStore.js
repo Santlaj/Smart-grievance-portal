@@ -1,11 +1,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DATA_DIR = path.join(__dirname, "..", "data");
+const shouldPersistToDisk =
+  process.env.NODE_ENV !== "production" &&
+  process.env.NEXT_PHASE !== "phase-production-build" &&
+  !process.env.CI;
+
+const DATA_DIR = path.resolve(process.cwd(), "data");
 const STORE_FILE = path.join(DATA_DIR, "inMemoryComplaints.json");
 
-// Ensure data directory exists
-if (!fs.existsSync(DATA_DIR)) {
+if (shouldPersistToDisk && !fs.existsSync(DATA_DIR)) {
   try {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   } catch (err) {
@@ -141,6 +145,7 @@ const DEFAULT_SEED_COMPLAINTS = [
 ];
 
 function saveToDisk(list) {
+  if (!shouldPersistToDisk) return;
   try {
     fs.writeFileSync(STORE_FILE, JSON.stringify(list, null, 2), "utf-8");
   } catch (err) {
@@ -151,7 +156,7 @@ function saveToDisk(list) {
 // Attach to globalThis so across all Next.js API route workers/chunks, the exact same array is used
 if (!globalThis.__smart_inMemoryComplaints__) {
   let loaded = null;
-  if (fs.existsSync(STORE_FILE)) {
+  if (shouldPersistToDisk && fs.existsSync(STORE_FILE)) {
     try {
       const raw = fs.readFileSync(STORE_FILE, "utf-8");
       loaded = JSON.parse(raw);
