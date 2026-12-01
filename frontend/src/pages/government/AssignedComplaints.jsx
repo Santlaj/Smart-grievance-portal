@@ -57,8 +57,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Roads Department", "Roads & Infrastructure", "Roads"],
     icon: Compass,
     description: "Potholes, damaged asphalt, craters, divider repairs & broken footpaths.",
-    defaultOfficer: "Rajesh Sharma",
-    officerEmail: "officer.roads@portal.gov",
   },
   {
     id: "water",
@@ -67,8 +65,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Water Supply Department", "Water Supply & Drainage", "Water Supply"],
     icon: Droplets,
     description: "Water pipeline bursts, low pressure, dirty drinking water & main line leaks.",
-    defaultOfficer: "Priya Verma",
-    officerEmail: "officer.water@portal.gov",
   },
   {
     id: "sanitation",
@@ -77,8 +73,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Sanitation Department", "Sanitation & Waste Management", "Sanitation", "Sanitation & Waste"],
     icon: Trash2,
     description: "Overflowing garbage dumps, uncollected waste, open sewage & bin clearing.",
-    defaultOfficer: "Amit Kumar",
-    officerEmail: "officer.sanitation@portal.gov",
   },
   {
     id: "electricity",
@@ -87,8 +81,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Electricity Department", "Electricity & Power", "Electricity"],
     icon: Zap,
     description: "Damaged cables, live wires, streetlights, transformer sparks & outages.",
-    defaultOfficer: "Sunita Rao",
-    officerEmail: "officer.electricity@portal.gov",
   },
   {
     id: "safety",
@@ -97,8 +89,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Public Safety Department", "Public Health & Safety", "Public Safety"],
     icon: ShieldAlert,
     description: "Deep open manholes, structural collapse risks, fallen trees & hazard sites.",
-    defaultOfficer: "Inspector Meena Joshi",
-    officerEmail: "officer.safety@portal.gov",
   },
   {
     id: "other",
@@ -107,8 +97,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Other Civic Issue", "Other/Unclear", "General", "Drainage Department"],
     icon: Layers,
     description: "Unclassified reports, political/non-civic flagged content & ambiguous issues.",
-    defaultOfficer: "Supervisor Queue",
-    officerEmail: "admin@portal.gov",
   },
 ];
 
@@ -753,7 +741,11 @@ export function AssignedComplaints() {
                     {activeDivision.description}
                   </p>
                   <p className="text-[11px] text-slate-400 font-normal pt-0.5">
-                    Authorized Officer: <strong className="text-white">{activeDivision.defaultOfficer}</strong> ({activeDivision.officerEmail})
+                    {isAdmin ? (
+                      <span>Supervisory Overview: <strong className="text-white">All Division Officers</strong></span>
+                    ) : (
+                      <span>Assigned Officer: <strong className="text-white">{user?.name || "Department Officer"}</strong> ({user?.email})</span>
+                    )}
                   </p>
                 </div>
               </div>
@@ -1052,7 +1044,7 @@ export function AssignedComplaints() {
                     {/* Footer: Officer & CTA Button */}
                     <div className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs mt-auto">
                       <span className="text-[11px] text-slate-400 font-medium truncate max-w-[150px]">
-                        Officer: <strong className="text-slate-700">{division.defaultOfficer}</strong>
+                        Department: <strong className="text-slate-700">{division.shortName}</strong>
                       </span>
                       <span className="text-[11px] font-bold text-slate-500 group-hover:text-blue-600 flex items-center gap-1 transition-colors">
                         <span>Open Queue</span>

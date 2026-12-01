@@ -3,6 +3,7 @@ const User = require("../models/User");
 const Department = require("../models/Department");
 const generateToken = require("../utils/generateToken");
 const { getIsConnected } = require("../config/db");
+const { invalidateUserAndDeptCaches } = require("../lib/redisCache");
 
 // Canonical Municipal Departments
 const DEFAULT_DEPARTMENTS_DATA = [
@@ -248,6 +249,8 @@ const registerUser = async (req, res) => {
         department: null,
       });
 
+      await invalidateUserAndDeptCaches();
+
       return res.status(201).json({
         _id: user._id,
         name: user.name,
@@ -404,10 +407,11 @@ const updateUserProfile = async (req, res) => {
     if (getIsConnected()) {
       const user = await User.findById(req.user._id);
       if (user) {
-        if (name) user.name = name.trim();
+        if (name && user.role !== "officer") user.name = name.trim();
         if (phone !== undefined) user.phone = phone.trim();
         if (address !== undefined) user.address = address.trim();
         const updated = await user.save();
+        await invalidateUserAndDeptCaches();
 
         return res.json({
           _id: updated._id,
@@ -423,7 +427,7 @@ const updateUserProfile = async (req, res) => {
 
     const memUser = inMemoryUsers.find((u) => String(u._id) === String(req.user._id));
     if (memUser) {
-      if (name) memUser.name = name.trim();
+      if (name && memUser.role !== "officer") memUser.name = name.trim();
       if (phone !== undefined) memUser.phone = phone.trim();
       if (address !== undefined) memUser.address = address.trim();
 

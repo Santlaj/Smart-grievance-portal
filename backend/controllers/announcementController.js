@@ -3,6 +3,7 @@ const Notification = require("../models/Notification");
 const User = require("../models/User");
 const Department = require("../models/Department");
 const { getIsConnected } = require("../config/db");
+const { getOrSetCache, invalidateAnnouncementCaches } = require("../lib/redisCache");
 
 // Default initial announcements & directives (with 3-day active window for initial samples)
 const DEFAULT_ANNOUNCEMENTS = [
@@ -214,6 +215,7 @@ const createAnnouncement = async (req, res) => {
         console.error("Notice notification dispatch error:", notifErr);
       }
 
+      await invalidateAnnouncementCaches();
       return res.status(201).json(announcement);
     }
 
@@ -371,10 +373,14 @@ const getAnnouncements = async (req, res) => {
         }
       }
 
-      const announcements = await Announcement.find(query)
-        .populate("createdBy", "name email")
-        .sort({ createdAt: -1 });
-      return res.status(200).json(announcements);
+      const cacheKey = `announcements:${userRole || "anon"}:${userDept || "none"}:${audienceQuery || "all"}:${statusQuery || "default"}`;
+      const { data } = await getOrSetCache(cacheKey, 60, async () => {
+        return Announcement.find(query)
+          .populate("createdBy", "name email")
+          .sort({ createdAt: -1 })
+          .lean();
+      });
+      return res.status(200).json(data);
     }
 
     // In-memory fallback
@@ -448,6 +454,7 @@ const updateAnnouncement = async (req, res) => {
         announcement.expiryDate = calculatedExpiresAt;
       }
       await announcement.save();
+      await invalidateAnnouncementCaches();
       return res.status(200).json(announcement);
     }
 
@@ -478,6 +485,7 @@ const deleteAnnouncement = async (req, res) => {
       // Also delete related notifications
       await Notification.deleteMany({ announcement: announcement._id });
       await announcement.deleteOne();
+      await invalidateAnnouncementCaches();
       return res.status(200).json({ message: "Announcement deleted successfully" });
     }
 

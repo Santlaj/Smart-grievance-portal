@@ -6,6 +6,7 @@ const { createNotification } = require("./notificationController");
 const { inMemoryUsers } = require("./authController");
 const { validateCivicComplaint } = require("../utils/aiComplaintValidator");
 const { assertOwnedUpload, getImageDataUrl, isStorageKey } = require("../lib/cloudinaryStorage");
+const { getOrSetCache, invalidateComplaintCaches } = require("../lib/redisCache");
 
 let inMemoryComplaints = [];
 
@@ -200,6 +201,7 @@ const submitComplaint = async (req, res) => {
         });
       }
 
+      await invalidateComplaintCaches(complaint._id);
       return res.status(201).json(complaint);
     }
 
@@ -301,26 +303,30 @@ const getMyComplaints = async (req, res) => {
     const { history, all } = req.query;
 
     if (getIsConnected()) {
-      let filter = { citizen: req.user._id };
+      const cacheKey = `complaints:my:${req.user._id}:${history === "true"}:${all === "true"}`;
+      const { data } = await getOrSetCache(cacheKey, 45, async () => {
+        let filter = { citizen: req.user._id };
 
-      if (history === "true") {
-        // Only closed or resolved archive
-        filter.$or = [
-          { isClosed: true },
-          { status: "Closed" },
-        ];
-      } else if (all !== "true") {
-        // Default: Active complaints only! (Closed complaints excluded from active dashboard)
-        filter.isClosed = { $ne: true };
-        filter.status = { $ne: "Closed" };
-      }
+        if (history === "true") {
+          // Only closed or resolved archive
+          filter.$or = [
+            { isClosed: true },
+            { status: "Closed" },
+          ];
+        } else if (all !== "true") {
+          // Default: Active complaints only! (Closed complaints excluded from active dashboard)
+          filter.isClosed = { $ne: true };
+          filter.status = { $ne: "Closed" };
+        }
 
-      const complaints = await Complaint.find(filter)
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email")
-        .sort({ createdAt: -1 });
+        return Complaint.find(filter)
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email")
+          .sort({ createdAt: -1 })
+          .lean();
+      });
 
-      return res.status(200).json(complaints);
+      return res.status(200).json(data);
     }
 
     let myItems = inMemoryComplaints.filter(
@@ -344,10 +350,14 @@ const getComplaintById = async (req, res) => {
   try {
     let complaint = null;
     if (getIsConnected()) {
-      complaint = await Complaint.findById(req.params.id)
-        .populate("citizen", "name email")
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email");
+      const { data } = await getOrSetCache(`complaint:${req.params.id}`, 45, async () => {
+        return Complaint.findById(req.params.id)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email")
+          .lean();
+      });
+      complaint = data;
     } else {
       complaint = inMemoryComplaints.find((c) => String(c._id) === String(req.params.id));
     }
@@ -436,6 +446,8 @@ const confirmSatisfaction = async (req, res) => {
           });
         }
 
+        await invalidateComplaintCaches(complaint._id);
+
         return res.status(200).json({
           message: "Satisfaction confirmed. Grievance successfully closed and moved to Complaint History.",
           complaint,
@@ -477,6 +489,8 @@ const confirmSatisfaction = async (req, res) => {
             type: "Complaint",
           });
         }
+
+        await invalidateComplaintCaches(complaint._id);
 
         return res.status(200).json({
           message: "Grievance reopened and returned to active department queue for further action.",
@@ -588,6 +602,8 @@ const provideMoreInfo = async (req, res) => {
         });
       }
 
+      await invalidateComplaintCaches(complaint._id);
+
       return res.status(200).json({ message: "Information submitted successfully. Status updated to Under Manual Review.", complaint });
     }
 
@@ -628,6 +644,7 @@ const deleteComplaint = async (req, res) => {
         return res.status(400).json({ message: "Closed complaints are preserved in official archive and cannot be deleted." });
       }
       await complaint.deleteOne();
+      await invalidateComplaintCaches(req.params.id);
       return res.status(200).json({ message: "Complaint deleted successfully" });
     }
 
@@ -687,6 +704,8 @@ const submitFeedback = async (req, res) => {
           type: "Complaint",
         });
       }
+
+      await invalidateComplaintCaches(complaint._id);
 
       return res.status(200).json({ message: "Citizen rating submitted successfully", feedback: complaint.feedback });
     }
@@ -758,6 +777,8 @@ const reopenComplaint = async (req, res) => {
           type: "Complaint",
         });
       }
+
+      await invalidateComplaintCaches(complaint._id);
 
       return res.status(200).json({ message: "Grievance re-opened successfully", complaint });
     }

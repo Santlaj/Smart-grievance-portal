@@ -2,6 +2,7 @@ const Complaint = require("../models/Complaint");
 const User = require("../models/User");
 const Department = require("../models/Department");
 const { getIsConnected } = require("../config/db");
+const { getOrSetCache } = require("../lib/redisCache");
 const { inMemoryComplaints } = require("./complaintController");
 const { inMemoryUsers } = require("./authController");
 const { inMemoryDepartments } = require("./departmentController");
@@ -12,39 +13,51 @@ const citizenDashboard = async (req, res) => {
     const citizenId = req.user._id;
 
     if (getIsConnected()) {
-      // Exclude closed complaints from active metrics
-      const activeFilter = { citizen: citizenId, isClosed: { $ne: true }, status: { $ne: "Closed" } };
+      const { data } = await getOrSetCache(`dashboard:citizen:${citizenId}`, 45, async () => {
+        const activeFilter = { citizen: citizenId, isClosed: { $ne: true }, status: { $ne: "Closed" } };
 
-      const totalActiveComplaints = await Complaint.countDocuments(activeFilter);
-      const pending = await Complaint.countDocuments({
-        ...activeFilter,
-        status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
-      });
-      const assigned = await Complaint.countDocuments({
-        ...activeFilter,
-        status: { $in: ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"] },
-      });
-      const resolvedAwaitingConfirm = await Complaint.countDocuments({
-        ...activeFilter,
-        status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
-      });
-      const closedCount = await Complaint.countDocuments({
-        citizen: citizenId,
-        $or: [{ isClosed: true }, { status: "Closed" }],
-      });
-      const rejectedCount = await Complaint.countDocuments({
-        citizen: citizenId,
-        status: "Rejected",
+        const [
+          totalActiveComplaints,
+          pending,
+          assigned,
+          resolvedAwaitingConfirm,
+          closedCount,
+          rejectedCount,
+        ] = await Promise.all([
+          Complaint.countDocuments(activeFilter),
+          Complaint.countDocuments({
+            ...activeFilter,
+            status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
+          }),
+          Complaint.countDocuments({
+            ...activeFilter,
+            status: { $in: ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"] },
+          }),
+          Complaint.countDocuments({
+            ...activeFilter,
+            status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
+          }),
+          Complaint.countDocuments({
+            citizen: citizenId,
+            $or: [{ isClosed: true }, { status: "Closed" }],
+          }),
+          Complaint.countDocuments({
+            citizen: citizenId,
+            status: "Rejected",
+          }),
+        ]);
+
+        return {
+          totalComplaints: totalActiveComplaints,
+          pending,
+          assigned,
+          resolved: resolvedAwaitingConfirm,
+          closed: closedCount,
+          rejected: rejectedCount,
+        };
       });
 
-      return res.json({
-        totalComplaints: totalActiveComplaints,
-        pending,
-        assigned,
-        resolved: resolvedAwaitingConfirm,
-        closed: closedCount,
-        rejected: rejectedCount,
-      });
+      return res.json(data);
     }
 
     // Dynamic calculation from session complaints
@@ -79,55 +92,60 @@ const officerDashboard = async (req, res) => {
     const officerId = req.user._id;
 
     if (getIsConnected()) {
-      const officer = await User.findById(officerId);
-      const isSupervisorOrAdmin = req.user.role === "admin";
+      const { data } = await getOrSetCache(`dashboard:officer:${req.user.role}:${officerId}`, 45, async () => {
+        const officer = await User.findById(officerId);
+        const isSupervisorOrAdmin = req.user.role === "admin";
 
-      let query = {
-        isClosed: { $ne: true },
-        status: { $ne: "Closed" },
-      };
+        let query = {
+          isClosed: { $ne: true },
+          status: { $ne: "Closed" },
+        };
 
-      if (!isSupervisorOrAdmin) {
-        const conditions = [{ assignedOfficer: officerId }];
-        if (officer?.department) {
-          conditions.push({ department: officer.department });
+        if (!isSupervisorOrAdmin) {
+          const conditions = [{ assignedOfficer: officerId }];
+          if (officer?.department) {
+            conditions.push({ department: officer.department });
+          }
+          query.$and = [{ $or: conditions }];
         }
-        query.$and = [{ $or: conditions }];
-      }
 
-      const totalActiveAssigned = await Complaint.countDocuments(query);
-      const pending = await Complaint.countDocuments({
-        ...query,
-        status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
-      });
-      const inProgress = await Complaint.countDocuments({
-        ...query,
-        status: { $in: ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"] },
-      });
-      const resolved = await Complaint.countDocuments({
-        ...query,
-        status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
+        let closedQuery = {
+          $or: [{ isClosed: true }, { status: "Closed" }],
+        };
+        if (!isSupervisorOrAdmin) {
+          const conditions = [{ assignedOfficer: officerId }];
+          if (officer?.department) conditions.push({ department: officer.department });
+          closedQuery.$and = [{ $or: conditions }];
+        }
+
+        const [totalActiveAssigned, pending, inProgress, resolved, closed] = await Promise.all([
+          Complaint.countDocuments(query),
+          Complaint.countDocuments({
+            ...query,
+            status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
+          }),
+          Complaint.countDocuments({
+            ...query,
+            status: { $in: ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"] },
+          }),
+          Complaint.countDocuments({
+            ...query,
+            status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
+          }),
+          Complaint.countDocuments(closedQuery),
+        ]);
+
+        return {
+          assigned: totalActiveAssigned,
+          totalComplaints: totalActiveAssigned,
+          pending,
+          inProgress,
+          resolved,
+          closed,
+        };
       });
 
-      // Closed history count for this department/officer
-      let closedQuery = {
-        $or: [{ isClosed: true }, { status: "Closed" }],
-      };
-      if (!isSupervisorOrAdmin) {
-        const conditions = [{ assignedOfficer: officerId }];
-        if (officer?.department) conditions.push({ department: officer.department });
-        closedQuery.$and = [{ $or: conditions }];
-      }
-      const closed = await Complaint.countDocuments(closedQuery);
-
-      return res.json({
-        assigned: totalActiveAssigned,
-        totalComplaints: totalActiveAssigned,
-        pending,
-        inProgress,
-        resolved,
-        closed,
-      });
+      return res.json(data);
     }
 
     // In-memory
@@ -169,35 +187,41 @@ const officerDashboard = async (req, res) => {
 const adminDashboard = async (req, res) => {
   try {
     if (getIsConnected()) {
-      const totalUsers = await User.countDocuments();
-      // Total active complaints excluding closed
-      const totalComplaints = await Complaint.countDocuments({
-        isClosed: { $ne: true },
-        status: { $ne: "Closed" },
-      });
-      const closedComplaints = await Complaint.countDocuments({
-        $or: [{ isClosed: true }, { status: "Closed" }],
-      });
-      const departments = await Department.countDocuments();
-      const resolved = await Complaint.countDocuments({
-        status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
-        isClosed: { $ne: true },
-      });
-      const pending = await Complaint.countDocuments({
-        status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
-        isClosed: { $ne: true },
-      });
-      const officers = await User.countDocuments({ role: "officer" });
+      const { data } = await getOrSetCache("dashboard:admin", 45, async () => {
+        const [totalUsers, totalComplaints, closedComplaints, departments, resolved, pending, officers] =
+          await Promise.all([
+            User.countDocuments(),
+            Complaint.countDocuments({
+              isClosed: { $ne: true },
+              status: { $ne: "Closed" },
+            }),
+            Complaint.countDocuments({
+              $or: [{ isClosed: true }, { status: "Closed" }],
+            }),
+            Department.countDocuments(),
+            Complaint.countDocuments({
+              status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
+              isClosed: { $ne: true },
+            }),
+            Complaint.countDocuments({
+              status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
+              isClosed: { $ne: true },
+            }),
+            User.countDocuments({ role: "officer" }),
+          ]);
 
-      return res.json({
-        totalUsers,
-        totalComplaints,
-        closedComplaints,
-        departments,
-        resolved,
-        pending,
-        officers,
+        return {
+          totalUsers,
+          totalComplaints,
+          closedComplaints,
+          departments,
+          resolved,
+          pending,
+          officers,
+        };
       });
+
+      return res.json(data);
     }
 
     const active = inMemoryComplaints.filter((c) => !c.isClosed && c.status !== "Closed");

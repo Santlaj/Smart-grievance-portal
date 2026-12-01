@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Users,
   Building2,
@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
+import AddOfficerSection from "../../components/admin/AddOfficerSection";
 import { Button } from "../../components/ui/Button";
 import { Input, Label, Textarea } from "../../components/ui/Input";
 import adminService from "../../services/adminService";
@@ -55,6 +56,7 @@ function getDeptKey(name = "") {
 }
 
 export function AdminOfficers() {
+  const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [search, setSearch] = useState("");
@@ -80,17 +82,8 @@ export function AdminOfficers() {
   // Password Reset State
   const [newPassword, setNewPassword] = useState("");
 
-  // Create Officer Modal
-  const [showCreateModal, setShowCreateModal] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const [createForm, setCreateForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-    department: "Roads & Infrastructure",
-    phone: "",
-    address: "",
-  });
+  const [showAddSection, setShowAddSection] = useState(searchParams.get("add") === "true");
+  const [addDeptDefault, setAddDeptDefault] = useState("Roads & Infrastructure");
 
   const loadData = async () => {
     setLoading(true);
@@ -239,39 +232,9 @@ export function AdminOfficers() {
     }
   };
 
-  // POWER 5: COMMISSION NEW OFFICER
-  const handleCreateOfficer = async (e) => {
-    e.preventDefault();
-    if (!createForm.name || !createForm.email || !createForm.password) {
-      toast.error("Please fill in Name, Email, and Password.");
-      return;
-    }
-    setCreating(true);
-    try {
-      await adminService.createOfficer({
-        name: createForm.name.trim(),
-        email: createForm.email.trim().toLowerCase(),
-        password: createForm.password,
-        department: createForm.department,
-        phone: createForm.phone.trim(),
-        address: createForm.address.trim(),
-      });
-      toast.success(`Officer ${createForm.name} commissioned successfully!`);
-      setShowCreateModal(false);
-      setCreateForm({
-        name: "",
-        email: "",
-        password: "",
-        department: "Roads & Infrastructure",
-        phone: "",
-        address: "",
-      });
-      await loadData();
-    } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to create officer");
-    } finally {
-      setCreating(false);
-    }
+  const openAddSection = (deptName = "Roads & Infrastructure") => {
+    setAddDeptDefault(deptName);
+    setShowAddSection(true);
   };
 
   return (
@@ -311,15 +274,22 @@ export function AdminOfficers() {
               </Button>
               <Button
                 size="sm"
-                onClick={() => setShowCreateModal(true)}
+                onClick={() => (showAddSection ? setShowAddSection(false) : openAddSection())}
                 className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30"
               >
                 <PlusCircle className="h-4 w-4 mr-1.5" />
-                <span>Commission New Officer</span>
+                <span>{showAddSection ? "Hide Add Officer Form" : "Add New Officer"}</span>
               </Button>
             </div>
           </div>
         </div>
+
+        <AddOfficerSection
+          isOpen={showAddSection}
+          initialDepartment={addDeptDefault}
+          onClose={() => setShowAddSection(false)}
+          onCreated={loadData}
+        />
 
         {/* ================= 2. DEPARTMENT TABS & SEARCH ================= */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -406,10 +376,7 @@ export function AdminOfficers() {
                       <Button
                         size="xs"
                         variant="outline"
-                        onClick={() => {
-                          setCreateForm((prev) => ({ ...prev, department: dept.name }));
-                          setShowCreateModal(true);
-                        }}
+                        onClick={() => openAddSection(dept.name)}
                         className="text-xs font-bold rounded-lg border-dashed"
                       >
                         <PlusCircle className="h-3.5 w-3.5 mr-1 text-purple-600" />
@@ -425,13 +392,10 @@ export function AdminOfficers() {
                         <Users className="h-6 w-6 mx-auto text-slate-300 mb-1" />
                         <p className="text-xs font-bold text-slate-600">No officers assigned to {dept.name}</p>
                         <button
-                          onClick={() => {
-                            setCreateForm((prev) => ({ ...prev, department: dept.name }));
-                            setShowCreateModal(true);
-                          }}
+                          onClick={() => openAddSection(dept.name)}
                           className="text-xs text-purple-600 font-bold hover:underline mt-1 inline-block"
                         >
-                          Commission First Officer
+                          Add First Officer
                         </button>
                       </div>
                     ) : (
@@ -668,120 +632,6 @@ export function AdminOfficers() {
           </div>
         )}
 
-        {/* ================= MODAL 4: COMMISSION NEW OFFICER ================= */}
-        {showCreateModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-            <div className="relative max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
-              <div className="flex items-center justify-between border-b pb-3">
-                <div className="flex items-center gap-2">
-                  <Shield className="h-5 w-5 text-purple-600" />
-                  <h3 className="font-extrabold text-slate-900 text-base">
-                    Commission Municipal Officer
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowCreateModal(false)}
-                  className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-
-              <form onSubmit={handleCreateOfficer} className="space-y-3 text-xs">
-                <div>
-                  <Label className="font-bold text-slate-700">Full Name *</Label>
-                  <Input
-                    required
-                    value={createForm.name}
-                    onChange={(e) => setCreateForm((prev) => ({ ...prev, name: e.target.value }))}
-                    placeholder="e.g. Priya Verma"
-                    className="mt-1 h-9 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div>
-                  <Label className="font-bold text-slate-700">Official Email *</Label>
-                  <Input
-                    required
-                    type="email"
-                    value={createForm.email}
-                    onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
-                    placeholder="officer.water@example.com"
-                    className="mt-1 h-9 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <Label className="font-bold text-slate-700">Password *</Label>
-                    <Input
-                      required
-                      type="password"
-                      value={createForm.password}
-                      onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
-                      placeholder="Min 6 chars"
-                      className="mt-1 h-9 rounded-xl text-xs"
-                    />
-                  </div>
-
-                  <div>
-                    <Label className="font-bold text-slate-700">Department *</Label>
-                    <select
-                      value={createForm.department}
-                      onChange={(e) => setCreateForm((prev) => ({ ...prev, department: e.target.value }))}
-                      className="mt-1 w-full h-9 px-2.5 text-xs rounded-xl border border-slate-200 bg-white"
-                    >
-                      {CANONICAL_DEPARTMENTS.map((d) => (
-                        <option key={d.name} value={d.name}>{d.name}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <Label className="font-bold text-slate-700">Phone</Label>
-                  <Input
-                    value={createForm.phone}
-                    onChange={(e) => setCreateForm((prev) => ({ ...prev, phone: e.target.value }))}
-                    placeholder="+91 98111 22334"
-                    className="mt-1 h-9 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div>
-                  <Label className="font-bold text-slate-700">Office Location / Ward</Label>
-                  <Input
-                    value={createForm.address}
-                    onChange={(e) => setCreateForm((prev) => ({ ...prev, address: e.target.value }))}
-                    placeholder="e.g. Water Works Division, Jal Board HQ"
-                    className="mt-1 h-9 rounded-xl text-xs"
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setShowCreateModal(false)}
-                    className="rounded-xl text-xs font-bold"
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    size="sm"
-                    disabled={creating}
-                    className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold"
-                  >
-                    {creating ? "Commissioning..." : "Commission Officer"}
-                  </Button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     </AdminLayout>
   );

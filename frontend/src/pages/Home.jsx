@@ -118,10 +118,7 @@ export function Home() {
         <div className="absolute inset-0 bg-hero-fade" />
         <div className="relative mx-auto max-w-7xl px-6 py-20 md:py-28">
           <div className="max-w-2xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-1.5 text-sm font-semibold text-primary shadow-card">
-              <span className="h-2 w-2 rounded-full bg-primary" /> AI-Powered Civic Grievance Platform
-            </span>
-            <h1 className="mt-6 text-5xl font-extrabold leading-[1.08] text-navy md:text-6xl">
+            <h1 className="text-5xl font-extrabold leading-[1.08] text-navy md:text-6xl">
               Smarter Grievance Redressal.
               <br />
               <span className="text-primary">Better Communities.</span>

@@ -11,13 +11,21 @@ import {
   Building2,
   Landmark,
   Users,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
 import AuthShell from "../components/AuthShell";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+
+const GOV_DEMO_ACCOUNTS = [
+  { role: "Water Supply", name: "Priya Verma", email: "officer.water@example.com" },
+  { role: "Roads & Infra", name: "Rajesh Sharma", email: "officer.roads@example.com" },
+  { role: "Sanitation", name: "Amit Kumar", email: "officer.sanitation@example.com" },
+  { role: "Electricity", name: "Sunita Rao", email: "officer.electricity@example.com" },
+  { role: "Public Safety", name: "Meena Joshi", email: "officer.safety@example.com" },
+  { role: "Administrator", name: "All Departments", email: "admin@example.com" },
+];
 
 export function Login() {
   const [searchParams] = useSearchParams();
@@ -178,75 +186,35 @@ export function Login() {
         </Button>
       </form>
 
-      {/* Quick Demo Credentials Autofill */}
-      <div className="mt-6 border-t pt-4">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2.5 flex items-center gap-1.5">
-          <Sparkles className="h-3.5 w-3.5 text-primary" /> Quick Demo Sign In:
+      <div className="mt-6 border-t border-slate-200 pt-4">
+        <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          Demo Sign In
         </p>
 
         {!govMode ? (
-          <div className="flex flex-wrap gap-2 text-xs">
+          <div className="flex justify-center">
             <button
               type="button"
               onClick={() => fillDemo("citizen@example.com", "password123", false)}
-              className="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 px-3.5 py-2 font-bold cursor-pointer transition-colors"
+              className="min-w-[130px] rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-center text-[11px] text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
             >
-              Citizen Demo (Ramesh)
+              <span className="block text-[10px] font-medium text-slate-500">Citizen</span>
+              <span className="font-semibold text-slate-800">Ramesh Sharma</span>
             </button>
           </div>
         ) : (
-          <div className="space-y-2">
-            <p className="text-[10px] text-slate-500 font-medium">Select Department Officer or Administrator:</p>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+            {GOV_DEMO_ACCOUNTS.map((acc) => (
               <button
+                key={acc.email}
                 type="button"
-                onClick={() => fillDemo("officer.water@example.com", "password123", true)}
-                className="rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 p-2 font-bold cursor-pointer transition-colors border border-cyan-200/60 text-left"
+                onClick={() => fillDemo(acc.email, "password123", true)}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
               >
-                <span className="block text-[10px] text-cyan-600 font-medium">💧 Water Supply</span>
-                <span>Priya Verma</span>
+                <span className="block text-[10px] font-medium text-slate-500">{acc.role}</span>
+                <span className="font-semibold text-slate-800">{acc.name}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("officer.roads@example.com", "password123", true)}
-                className="rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 p-2 font-bold cursor-pointer transition-colors border border-amber-200/60 text-left"
-              >
-                <span className="block text-[10px] text-amber-600 font-medium">🛣️ Roads & Infra</span>
-                <span>Rajesh Sharma</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("officer.sanitation@example.com", "password123", true)}
-                className="rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 p-2 font-bold cursor-pointer transition-colors border border-emerald-200/60 text-left"
-              >
-                <span className="block text-[10px] text-emerald-600 font-medium">🗑️ Sanitation</span>
-                <span>Amit Kumar</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("officer.electricity@example.com", "password123", true)}
-                className="rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-800 p-2 font-bold cursor-pointer transition-colors border border-blue-200/60 text-left"
-              >
-                <span className="block text-[10px] text-blue-600 font-medium">⚡ Electricity</span>
-                <span>Sunita Rao</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("officer.safety@example.com", "password123", true)}
-                className="rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-800 p-2 font-bold cursor-pointer transition-colors border border-rose-200/60 text-left"
-              >
-                <span className="block text-[10px] text-rose-600 font-medium">🛡️ Public Safety</span>
-                <span>Meena Joshi</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fillDemo("admin@example.com", "password123", true)}
-                className="rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 p-2 font-bold cursor-pointer transition-colors border border-purple-200/60 text-left"
-              >
-                <span className="block text-[10px] text-purple-600 font-medium">👑 Administrator</span>
-                <span>All Departments</span>
-              </button>
-            </div>
+            ))}
           </div>
         )}
       </div>
@@ -260,7 +228,7 @@ export function Login() {
         </p>
       ) : (
         <p className="mt-5 text-center text-xs text-muted-foreground">
-          Authorized officers only. Department credentials are administrator-provisioned.
+          Authorised officers only.
         </p>
       )}
     </AuthShell>

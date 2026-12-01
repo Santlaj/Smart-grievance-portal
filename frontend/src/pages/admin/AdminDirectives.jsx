@@ -29,11 +29,11 @@ import { Input, Textarea, Label, Badge } from "../../components/ui/Input";
 import announcementService from "../../services/announcementService";
 
 const CANONICAL_DEPARTMENTS = [
-  { name: "Water Supply Department", label: "💧 Water Supply Department (Priya Verma)", officer: "Priya Verma" },
-  { name: "Roads & Infrastructure", label: "🛣️ Roads & Infrastructure (Rajesh Sharma)", officer: "Rajesh Sharma" },
-  { name: "Sanitation Department", label: "🗑️ Sanitation Department (Amit Kumar)", officer: "Amit Kumar" },
-  { name: "Electricity Department", label: "⚡ Electricity Department (Sunita Rao)", officer: "Sunita Rao" },
-  { name: "Public Safety Department", label: "🛡️ Public Safety Department (Meena Joshi)", officer: "Meena Joshi" },
+  { name: "Water Supply Department", label: "💧 Water Supply Department" },
+  { name: "Roads & Infrastructure", label: "🛣️ Roads & Infrastructure" },
+  { name: "Sanitation Department", label: "🗑️ Sanitation Department" },
+  { name: "Electricity Department", label: "⚡ Electricity Department" },
+  { name: "Public Safety Department", label: "🛡️ Public Safety Department" },
 ];
 
 export function AdminDirectives() {

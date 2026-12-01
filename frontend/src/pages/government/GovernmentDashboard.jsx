@@ -36,7 +36,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Roads Department", "Roads & Infrastructure", "Roads"],
     icon: Compass,
     description: "Potholes, damaged asphalt, craters & footpaths.",
-    defaultOfficer: "Rajesh Sharma",
   },
   {
     id: "water",
@@ -45,7 +44,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Water Supply Department", "Water Supply & Drainage", "Water Supply"],
     icon: Droplets,
     description: "Pipeline bursts, low pressure & drinking water.",
-    defaultOfficer: "Priya Verma",
   },
   {
     id: "sanitation",
@@ -54,7 +52,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Sanitation Department", "Sanitation & Waste Management", "Sanitation", "Sanitation & Waste"],
     icon: Trash2,
     description: "Overflowing garbage, waste & open sewage.",
-    defaultOfficer: "Amit Kumar",
   },
   {
     id: "electricity",
@@ -63,7 +60,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Electricity Department", "Electricity & Power", "Electricity"],
     icon: Zap,
     description: "Damaged cables, live wires & streetlight outages.",
-    defaultOfficer: "Sunita Rao",
   },
   {
     id: "safety",
@@ -72,7 +68,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Public Safety Department", "Public Health & Safety", "Public Safety"],
     icon: ShieldAlert,
     description: "Deep open manholes, structural collapse & hazards.",
-    defaultOfficer: "Inspector Meena Joshi",
   },
   {
     id: "other",
@@ -81,7 +76,6 @@ const CANONICAL_DIVISIONS = [
     aliases: ["Other Civic Issue", "Other", "Unclear", "Manual Verification Queue"],
     icon: FolderOpen,
     description: "Unclassified reports, slogans & ambiguous issues.",
-    defaultOfficer: "Supervisor Queue",
   },
 ];
 

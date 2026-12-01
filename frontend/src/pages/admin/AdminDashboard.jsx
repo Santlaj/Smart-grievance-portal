@@ -24,6 +24,7 @@ import {
   Award,
   Sparkles,
   Megaphone,
+  UserPlus,
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -136,6 +137,17 @@ export function AdminDashboard() {
               >
                 <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
                 <span>Refresh Live Metrics</span>
+              </Button>
+
+              <Button
+                asChild
+                size="sm"
+                className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30"
+              >
+                <Link to="/admin/officers?add=true">
+                  <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                  <span>Add Officer</span>
+                </Link>
               </Button>
 
               <Button

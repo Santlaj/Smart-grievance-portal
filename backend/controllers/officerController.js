@@ -5,6 +5,7 @@ const { getIsConnected } = require("../config/db");
 const { inMemoryComplaints } = require("./complaintController");
 const { createNotification } = require("./notificationController");
 const { assertOwnedUpload, isStorageKey } = require("../lib/cloudinaryStorage");
+const { getOrSetCache, invalidateComplaintCaches, invalidateUserAndDeptCaches } = require("../lib/redisCache");
 
 // Helper to resolve Department model ID for a department name or keyword
 async function resolveDepartment(deptName) {
@@ -73,32 +74,32 @@ const getAssignedComplaints = async (req, res) => {
     const isSupervisorOrAdmin = req.user.role === "admin";
 
     if (getIsConnected()) {
-      const officer = await User.findById(req.user._id);
+      const officer = isSupervisorOrAdmin ? null : await User.findById(req.user._id).select("department").lean();
+      const cacheKey = `officer:assigned:${req.user.role}:${officer?.department || req.user._id}`;
 
-      // Base query: Active only (Exclude closed complaints)
-      let query = {
-        isClosed: { $ne: true },
-        status: { $ne: "Closed" },
-      };
+      const { data } = await getOrSetCache(cacheKey, 45, async () => {
+        let query = {
+          isClosed: { $ne: true },
+          status: { $ne: "Closed" },
+        };
 
-      // Role & Department-based access control:
-      // Supervisors/Admins see all departments.
-      // Officers see complaints belonging to any department in their division OR directly assigned to them.
-      if (!isSupervisorOrAdmin) {
-        const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
-        query.$or = [
-          { department: { $in: divisionDeptIds } },
-          { assignedOfficer: req.user._id },
-        ];
-      }
+        if (!isSupervisorOrAdmin) {
+          const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
+          query.$or = [
+            { department: { $in: divisionDeptIds } },
+            { assignedOfficer: req.user._id },
+          ];
+        }
 
-      const complaints = await Complaint.find(query)
-        .populate("citizen", "name email")
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email")
-        .sort({ createdAt: -1 });
+        return Complaint.find(query)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email")
+          .sort({ createdAt: -1 })
+          .lean();
+      });
 
-      return res.status(200).json(complaints);
+      return res.status(200).json(data);
     }
 
     // In-memory fallback
@@ -131,37 +132,37 @@ const getClosedHistory = async (req, res) => {
     const isSupervisorOrAdmin = req.user.role === "admin";
 
     if (getIsConnected()) {
-      const officer = await User.findById(req.user._id);
+      const officer = isSupervisorOrAdmin ? null : await User.findById(req.user._id).select("department").lean();
+      const cacheKey = `officer:closed:${req.user.role}:${officer?.department || req.user._id}`;
 
-      // Closed complaints query
-      let query = {
-        $or: [{ isClosed: true }, { status: "Closed" }],
-      };
+      const { data } = await getOrSetCache(cacheKey, 45, async () => {
+        let query = {
+          $or: [{ isClosed: true }, { status: "Closed" }],
+        };
 
-      // Role & Department-based access control:
-      // Supervisors/Admins see all departments.
-      // Officers see complaints belonging to any department in their division OR directly assigned to them.
-      if (!isSupervisorOrAdmin) {
-        const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
-        query.$and = [
-          { $or: [{ isClosed: true }, { status: "Closed" }] },
-          {
-            $or: [
-              { department: { $in: divisionDeptIds } },
-              { assignedOfficer: req.user._id },
-            ],
-          },
-        ];
-        delete query.$or;
-      }
+        if (!isSupervisorOrAdmin) {
+          const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
+          query.$and = [
+            { $or: [{ isClosed: true }, { status: "Closed" }] },
+            {
+              $or: [
+                { department: { $in: divisionDeptIds } },
+                { assignedOfficer: req.user._id },
+              ],
+            },
+          ];
+          delete query.$or;
+        }
 
-      const closedComplaints = await Complaint.find(query)
-        .populate("citizen", "name email")
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email")
-        .sort({ closedAt: -1, updatedAt: -1 });
+        return Complaint.find(query)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email")
+          .sort({ closedAt: -1, updatedAt: -1 })
+          .lean();
+      });
 
-      return res.status(200).json(closedComplaints);
+      return res.status(200).json(data);
     }
 
     const officerId = String(req.user._id);
@@ -354,6 +355,10 @@ const updateComplaintStatus = async (req, res) => {
       }
 
       await complaint.save();
+      await invalidateComplaintCaches(complaint._id);
+      if (aiAction === "correct_category") {
+        await invalidateUserAndDeptCaches();
+      }
 
       // Notify citizen of the update
       if (complaint.citizen) {

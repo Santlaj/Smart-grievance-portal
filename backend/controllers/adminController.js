@@ -8,22 +8,41 @@ const { inMemoryComplaints } = require("./complaintController");
 const { inMemoryUsers } = require("./authController");
 const { inMemoryDepartments } = require("./departmentController");
 const { createNotification } = require("./notificationController");
+const {
+  getCache,
+  setCache,
+  getOrSetCache,
+  invalidateComplaintCaches,
+  invalidateUserAndDeptCaches,
+  invalidateAnnouncementCaches,
+} = require("../lib/redisCache");
 
 // ====================== Get Admin Performance & Department Analytics ======================
 const getAdminStats = async (req, res) => {
   try {
+    const dbConnected = getIsConnected();
+    if (dbConnected) {
+      const cached = await getCache("admin:stats");
+      if (cached) {
+        return res.status(200).json(cached);
+      }
+    }
+
     let complaints = [];
     let users = [];
     let departments = [];
 
-    if (getIsConnected()) {
-      complaints = await Complaint.find()
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email department")
-        .populate("citizen", "name email")
-        .sort({ createdAt: -1 });
-      users = await User.find().select("-password").populate("department", "departmentName");
-      departments = await Department.find();
+    if (dbConnected) {
+      [complaints, users, departments] = await Promise.all([
+        Complaint.find()
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email department")
+          .populate("citizen", "name email")
+          .sort({ createdAt: -1 })
+          .lean(),
+        User.find().select("-password").populate("department", "departmentName").lean(),
+        Department.find().lean(),
+      ]);
     } else {
       complaints = [...inMemoryComplaints];
       users = inMemoryUsers.map(({ passwordHash, ...rest }) => rest);
@@ -162,7 +181,7 @@ const getAdminStats = async (req, res) => {
       };
     });
 
-    return res.status(200).json({
+    const payload = {
       summary: {
         totalComplaints,
         resolvedCount,
@@ -176,7 +195,13 @@ const getAdminStats = async (req, res) => {
       departmentBreakdown: deptStats,
       officerPerformance: officerStats,
       recentGrievances: complaints.slice(0, 10),
-    });
+    };
+
+    if (dbConnected) {
+      await setCache("admin:stats", payload, 45);
+    }
+
+    return res.status(200).json(payload);
   } catch (error) {
     console.error("Admin stats error:", error);
     res.status(500).json({ message: error.message });
@@ -194,6 +219,7 @@ const assignOfficer = async (req, res) => {
         complaint.assignedOfficer = officerId;
         complaint.status = "Assigned";
         await complaint.save();
+        await invalidateComplaintCaches(complaint._id);
         return res.status(200).json({
           message: "Officer assigned successfully",
           complaint,
@@ -224,21 +250,25 @@ const getAllComplaints = async (req, res) => {
     const { history, active } = req.query;
 
     if (getIsConnected()) {
-      let filter = {};
-      if (history === "true") {
-        filter.$or = [{ isClosed: true }, { status: "Closed" }];
-      } else if (active === "true") {
-        filter.isClosed = { $ne: true };
-        filter.status = { $ne: "Closed" };
-      }
+      const cacheKey = `admin:complaints:${history === "true"}:${active === "true"}`;
+      const { data } = await getOrSetCache(cacheKey, 45, async () => {
+        let filter = {};
+        if (history === "true") {
+          filter.$or = [{ isClosed: true }, { status: "Closed" }];
+        } else if (active === "true") {
+          filter.isClosed = { $ne: true };
+          filter.status = { $ne: "Closed" };
+        }
 
-      const complaints = await Complaint.find(filter)
-        .populate("citizen", "name email")
-        .populate("department", "departmentName")
-        .populate("assignedOfficer", "name email")
-        .sort({ createdAt: -1 });
+        return Complaint.find(filter)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .populate("assignedOfficer", "name email")
+          .sort({ createdAt: -1 })
+          .lean();
+      });
 
-      return res.status(200).json(complaints);
+      return res.status(200).json(data);
     }
 
     let items = [...inMemoryComplaints];
@@ -258,8 +288,10 @@ const getAllComplaints = async (req, res) => {
 const getAllUsers = async (req, res) => {
   try {
     if (getIsConnected()) {
-      const users = await User.find().select("-password").populate("department", "departmentName");
-      return res.status(200).json(users);
+      const { data } = await getOrSetCache("admin:users", 60, async () => {
+        return User.find().select("-password").populate("department", "departmentName").lean();
+      });
+      return res.status(200).json(data);
     }
 
     const sanitized = inMemoryUsers.map(({ passwordHash, ...rest }) => rest);
@@ -269,28 +301,90 @@ const getAllUsers = async (req, res) => {
   }
 };
 
+const DEPT_KEYWORD_RULES = [
+  [/road|pothole|footpath|infra/i, /road/i],
+  [/water|leak|pipeline|drain/i, /water/i],
+  [/garbage|trash|sanitation|waste/i, /sanitat/i],
+  [/electric|power|light|wire/i, /electr/i],
+  [/safety|hazard|danger|collapse/i, /safety/i],
+];
+
+async function resolveDepartmentRecord(department, departmentId, createIfMissing = false) {
+  const idCandidate = departmentId || (typeof department === "string" && /^[0-9a-fA-F]{24}$/.test(department.trim()) ? department.trim() : null);
+  if (idCandidate && /^[0-9a-fA-F]{24}$/.test(String(idCandidate))) {
+    const byId = await Department.findById(idCandidate);
+    if (byId) return byId;
+  }
+
+  const cleanName = typeof department === "string" ? department.trim() : "";
+  if (!cleanName) return null;
+
+  let record = await Department.findOne({
+    departmentName: { $regex: new RegExp(`^${cleanName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i") },
+  });
+
+  if (!record) {
+    for (const [inputRegex, dbRegex] of DEPT_KEYWORD_RULES) {
+      if (inputRegex.test(cleanName)) {
+        record = await Department.findOne({ departmentName: dbRegex });
+        if (record) break;
+      }
+    }
+  }
+
+  if (!record && createIfMissing) {
+    record = await Department.create({
+      departmentName: cleanName,
+      description: `${cleanName} Civic Redressal Queue`,
+      isActive: true,
+    });
+  }
+
+  return record;
+}
+
 // ====================== Create Officer ======================
 const createOfficer = async (req, res) => {
   try {
-    const { name, email, password, phone, address, department } = req.body;
+    const { name, email, password, phone = "", address = "", department, departmentId } = req.body;
+
+    if (!name || !name.trim() || !email || !email.trim() || !password || password.length < 6) {
+      return res.status(400).json({ message: "Name, email, and a password of at least 6 characters are required" });
+    }
+    if (!department && !departmentId) {
+      return res.status(400).json({ message: "Department is required" });
+    }
+
     const cleanEmail = email.trim().toLowerCase();
 
     if (getIsConnected()) {
       const userExists = await User.findOne({ email: cleanEmail });
       if (userExists) {
-        return res.status(400).json({ message: "User already exists" });
+        return res.status(400).json({ message: "User already exists with this email" });
+      }
+
+      const deptRecord = await resolveDepartmentRecord(department, departmentId, true);
+      if (!deptRecord) {
+        return res.status(400).json({ message: "Valid department is required" });
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
       const officer = await User.create({
-        name,
+        name: name.trim(),
         email: cleanEmail,
         password: hashedPassword,
-        phone,
-        address,
-        department,
+        phone: String(phone).trim(),
+        address: String(address).trim(),
+        department: deptRecord._id,
         role: "officer",
       });
+
+      if (!deptRecord.headOfficer) {
+        deptRecord.headOfficer = officer._id;
+        await deptRecord.save();
+      }
+
+      await invalidateUserAndDeptCaches();
 
       return res.status(201).json({
         message: "Officer created successfully",
@@ -299,20 +393,26 @@ const createOfficer = async (req, res) => {
           name: officer.name,
           email: officer.email,
           role: officer.role,
-          department: officer.department,
+          department: deptRecord.departmentName,
         },
       });
     }
 
+    const memExists = inMemoryUsers.some((u) => u.email.toLowerCase() === cleanEmail);
+    if (memExists) {
+      return res.status(400).json({ message: "User already exists with this email" });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 10);
+    const deptName = typeof department === "string" && department.trim() ? department.trim() : "General Department";
     const newOfficer = {
       _id: "officer_" + Date.now(),
-      name,
+      name: name.trim(),
       email: cleanEmail,
       passwordHash: hashedPassword,
-      phone,
-      address,
-      department,
+      phone: String(phone).trim(),
+      address: String(address).trim(),
+      department: deptName,
       role: "officer",
     };
     inMemoryUsers.push(newOfficer);
@@ -469,6 +569,7 @@ const createAnnouncement = async (req, res) => {
         console.error("Notice notification dispatch error:", notifErr);
       }
 
+      await invalidateAnnouncementCaches();
       return res.status(201).json(announcement);
     }
 
@@ -564,8 +665,11 @@ const getAnnouncements = async (req, res) => {
       }
       // Admins (role === 'admin') see ALL announcements & directives without filter!
 
-      const announcements = await Announcement.find(query).sort({ createdAt: -1 });
-      return res.status(200).json(announcements);
+      const cacheKey = `announcements:admin:${userRole || "anon"}:${userDept || "none"}:${audienceQuery || "all"}`;
+      const { data } = await getOrSetCache(cacheKey, 60, async () => {
+        return Announcement.find(query).sort({ createdAt: -1 }).lean();
+      });
+      return res.status(200).json(data);
     }
 
     // In-memory fallback filtering
@@ -600,6 +704,7 @@ const updateAnnouncement = async (req, res) => {
         announcement.title = title || announcement.title;
         announcement.message = message || announcement.message;
         await announcement.save();
+        await invalidateAnnouncementCaches();
         return res.status(200).json({ message: "Announcement updated", announcement });
       }
     }
@@ -622,6 +727,7 @@ const deleteAnnouncement = async (req, res) => {
       const announcement = await Announcement.findById(req.params.id);
       if (announcement) {
         await announcement.deleteOne();
+        await invalidateAnnouncementCaches();
         return res.status(200).json({ message: "Announcement deleted" });
       }
     }
@@ -647,22 +753,9 @@ const updateOfficer = async (req, res) => {
       const officer = await User.findById(officerId);
       if (!officer) return res.status(404).json({ message: "Officer not found" });
 
-      if (departmentId) {
-        officer.department = departmentId;
-      } else if (department) {
-        let record = await Department.findOne({
-          departmentName: { $regex: new RegExp(department.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") },
-        });
-        if (!record) {
-          if (/road|pothole|footpath|infra/i.test(department)) record = await Department.findOne({ departmentName: /road/i });
-          else if (/water|leak|pipeline|drain/i.test(department)) record = await Department.findOne({ departmentName: /water/i });
-          else if (/garbage|trash|sanitation|waste/i.test(department)) record = await Department.findOne({ departmentName: /sanitat/i });
-          else if (/electric|power|light|wire/i.test(department)) record = await Department.findOne({ departmentName: /electr/i });
-          else if (/safety|hazard|danger|collapse/i.test(department)) record = await Department.findOne({ departmentName: /safety/i });
-        }
-        if (record) {
-          officer.department = record._id;
-        }
+      const resolvedDept = await resolveDepartmentRecord(department, departmentId, false);
+      if (resolvedDept) {
+        officer.department = resolvedDept._id;
       }
 
       if (typeof isSuspended === "boolean") {
@@ -676,6 +769,7 @@ const updateOfficer = async (req, res) => {
       if (address !== undefined) officer.address = address.trim();
 
       await officer.save();
+      await invalidateUserAndDeptCaches();
       const updated = await User.findById(officerId).select("-password").populate("department", "departmentName");
       return res.status(200).json({ message: "Officer updated successfully", officer: updated });
     }
@@ -705,6 +799,7 @@ const deleteOfficer = async (req, res) => {
       const officer = await User.findById(officerId);
       if (officer) {
         await officer.deleteOne();
+        await invalidateUserAndDeptCaches();
         return res.status(200).json({ message: "Officer decommissioned successfully" });
       }
     }

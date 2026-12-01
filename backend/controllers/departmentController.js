@@ -1,5 +1,6 @@
 const Department = require("../models/Department");
 const { getIsConnected } = require("../config/db");
+const { getOrSetCache, invalidateUserAndDeptCaches } = require("../lib/redisCache");
 
 const DEFAULT_DEPARTMENTS = [
   { _id: "660000000000000000000011", departmentName: "Roads & Infrastructure", description: "Potholes, footpaths, divider repairs and road maintenance" },
@@ -18,6 +19,7 @@ const createDepartment = async (req, res) => {
 
     if (getIsConnected()) {
       const department = await Department.create({ departmentName, description });
+      await invalidateUserAndDeptCaches();
       return res.status(201).json(department);
     }
 
@@ -37,8 +39,11 @@ const createDepartment = async (req, res) => {
 const getDepartments = async (req, res) => {
   try {
     if (getIsConnected()) {
-      const departments = await Department.find();
-      return res.status(200).json(departments);
+      const { data } = await getOrSetCache("departments:all", 300, async () => {
+        const list = await Department.find().lean();
+        return list;
+      });
+      return res.status(200).json(data);
     }
     res.status(200).json(inMemoryDepartments);
   } catch (error) {
@@ -51,7 +56,10 @@ const updateDepartment = async (req, res) => {
   try {
     if (getIsConnected()) {
       const department = await Department.findByIdAndUpdate(req.params.id, req.body, { new: true });
-      if (department) return res.status(200).json(department);
+      if (department) {
+        await invalidateUserAndDeptCaches();
+        return res.status(200).json(department);
+      }
     }
 
     const idx = inMemoryDepartments.findIndex((d) => d._id === req.params.id);
@@ -71,7 +79,10 @@ const deleteDepartment = async (req, res) => {
   try {
     if (getIsConnected()) {
       const department = await Department.findByIdAndDelete(req.params.id);
-      if (department) return res.status(200).json({ message: "Department deleted successfully" });
+      if (department) {
+        await invalidateUserAndDeptCaches();
+        return res.status(200).json({ message: "Department deleted successfully" });
+      }
     }
 
     inMemoryDepartments = inMemoryDepartments.filter((d) => d._id !== req.params.id);

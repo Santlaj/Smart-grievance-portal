@@ -1,5 +1,6 @@
 const Notification = require("../models/Notification");
 const { getIsConnected } = require("../config/db");
+const { getOrSetCache, deleteCacheKey } = require("../lib/redisCache");
 
 let inMemoryNotifications = [];
 
@@ -8,17 +9,20 @@ const getNotifications = async (req, res) => {
   try {
     const now = new Date();
     if (getIsConnected()) {
-      const list = await Notification.find({
-        user: req.user._id,
-        $or: [
-          { expiresAt: { $exists: false } },
-          { expiresAt: null },
-          { expiresAt: { $gt: now } },
-        ],
-      })
-        .sort({ createdAt: -1 })
-        .limit(30);
-      return res.status(200).json(list);
+      const { data } = await getOrSetCache(`notifications:${req.user._id}`, 20, async () => {
+        return Notification.find({
+          user: req.user._id,
+          $or: [
+            { expiresAt: { $exists: false } },
+            { expiresAt: null },
+            { expiresAt: { $gt: now } },
+          ],
+        })
+          .sort({ createdAt: -1 })
+          .limit(30)
+          .lean();
+      });
+      return res.status(200).json(data);
     }
 
     const myNotes = inMemoryNotifications.filter((n) => {
@@ -41,7 +45,10 @@ const markAsRead = async (req, res) => {
         { isRead: true },
         { new: true }
       );
-      if (note) return res.status(200).json(note);
+      if (note) {
+        await deleteCacheKey(`notifications:${req.user._id}`);
+        return res.status(200).json(note);
+      }
     }
 
     const note = inMemoryNotifications.find((n) => String(n._id) === String(req.params.id));
@@ -61,6 +68,7 @@ const markAllAsRead = async (req, res) => {
   try {
     if (getIsConnected()) {
       await Notification.updateMany({ user: req.user._id, isRead: false }, { isRead: true });
+      await deleteCacheKey(`notifications:${req.user._id}`);
       return res.status(200).json({ message: "All notifications marked as read" });
     }
 
@@ -80,13 +88,15 @@ const markAllAsRead = async (req, res) => {
 const createNotification = async ({ userId, message, type = "Complaint", expiresAt = null, announcementId = null }) => {
   try {
     if (getIsConnected()) {
-      return await Notification.create({
+      const note = await Notification.create({
         user: userId,
         message,
         type,
         expiresAt,
         announcement: announcementId,
       });
+      await deleteCacheKey(`notifications:${userId}`);
+      return note;
     }
 
     const newNote = {
