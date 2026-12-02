@@ -128,7 +128,7 @@ const submitComplaint = async (req, res) => {
     if (getIsConnected()) {
       // 1. Run real server-side AI validation (authenticity, text classification, image relevance, duplicate check, political/non-civic filter)
       const aiValidation = await validateCivicComplaint(
-        { title, description, category, department, location, image: imageForAnalysis },
+        { title, description, category, department, location, coordinates: validCoordinates, image: imageForAnalysis },
         Complaint
       );
 
@@ -140,40 +140,36 @@ const submitComplaint = async (req, res) => {
           : department || category || "Other Civic Issue";
       const departmentRecord = await resolveDepartment(targetDeptName);
 
-      // 3. Find designated authorized officer specifically for this department
-      let designatedOfficer = await User.findOne({
-        role: "officer",
-        department: departmentRecord._id,
-      });
+      // 3. Do not auto-assign a specific officer at submission time (multiple officers may cover different sectors).
+      // Instead, queue the complaint in the department and notify active officers in matching department divisions.
+      let matchingDeptIds = [departmentRecord._id];
+      const dTitle = departmentRecord.departmentName || "";
+      let officerSearchRegex = null;
+      if (/road|infra|pothole/i.test(dTitle)) officerSearchRegex = /road/i;
+      else if (/water|drain|pipeline/i.test(dTitle)) officerSearchRegex = /water/i;
+      else if (/sanitat|waste|garbage/i.test(dTitle)) officerSearchRegex = /sanitat/i;
+      else if (/electr|power/i.test(dTitle)) officerSearchRegex = /electr/i;
+      else if (/safety|hazard/i.test(dTitle)) officerSearchRegex = /safety/i;
 
-      if (!designatedOfficer) {
-        // Fallback: match by division keyword if department was aliased
-        const dTitle = departmentRecord.departmentName || "";
-        let officerSearchRegex = null;
-        if (/road|infra|pothole/i.test(dTitle)) officerSearchRegex = /road/i;
-        else if (/water|drain|pipeline/i.test(dTitle)) officerSearchRegex = /water/i;
-        else if (/sanitat|waste|garbage/i.test(dTitle)) officerSearchRegex = /sanitat/i;
-        else if (/electr|power/i.test(dTitle)) officerSearchRegex = /electr/i;
-        else if (/safety|hazard/i.test(dTitle)) officerSearchRegex = /safety/i;
-
-        if (officerSearchRegex) {
-          const matchingDepts = await Department.find({ departmentName: officerSearchRegex }).select("_id");
-          const ids = matchingDepts.map((d) => d._id);
-          designatedOfficer = await User.findOne({
-            role: "officer",
-            department: { $in: ids },
-          });
+      if (officerSearchRegex) {
+        const matchingDepts = await Department.find({ departmentName: officerSearchRegex }).select("_id");
+        if (matchingDepts.length > 0) {
+          matchingDeptIds = matchingDepts.map((d) => d._id);
         }
       }
 
-      // 4. Initial status derived from AI validation workflow rules:
-      // Valid + designated officer found -> Accepted and Assigned
-      // Valid without officer -> Submitted — Awaiting Validation (in department queue)
-      // Low confidence or Flagged or Possible Duplicate -> Under Manual Review
+      const departmentOfficers = await User.find({
+        role: "officer",
+        department: { $in: matchingDeptIds },
+        isActive: { $ne: false },
+      }).select("_id name email");
+
+      // 4. Initial status derived from AI validation workflow rules without pre-assigning an officer:
+      // Valid -> Submitted — Awaiting Validation (queued for an officer in the department to accept)
+      // Low confidence / Flagged / Possible Duplicate -> Under Manual Review
       // Vague/Missing info -> Needs More Information
-      // Political / Non-civic -> Under Manual Review (with clear warning flag)
       let initialStatus = aiValidation.status || "Submitted — Awaiting Validation";
-      if (initialStatus === "Accepted and Assigned" && !designatedOfficer) {
+      if (initialStatus === "Accepted and Assigned") {
         initialStatus = "Submitted — Awaiting Validation";
       }
 
@@ -298,7 +294,7 @@ const submitComplaint = async (req, res) => {
         remarksTranslations: new Map(),
         category: aiValidation.detectedCategory || category || "General",
         department: departmentRecord._id,
-        assignedOfficer: designatedOfficer ? designatedOfficer._id : null,
+        assignedOfficer: null,
         location: location || "Not specified",
         ...(validCoordinates ? { coordinates: validCoordinates } : {}),
         priority: aiValidation.priority || "Medium",
@@ -324,16 +320,7 @@ const submitComplaint = async (req, res) => {
             description: `Categorized under "${aiValidation.detectedCategory}". Recommended department: "${departmentRecord.departmentName}". ${aiValidation.explanation}`,
             completed: true,
           },
-          ...(initialStatus === "Accepted and Assigned" && designatedOfficer
-            ? [
-                {
-                  title: `Accepted & Assigned to ${designatedOfficer.name}`,
-                  timestamp: new Date().toISOString(),
-                  description: `Routed to ${departmentRecord.departmentName} queue. Assigned officer: ${designatedOfficer.name} (${designatedOfficer.email}).`,
-                  completed: true,
-                },
-              ]
-            : initialStatus === "Needs More Information"
+          ...(initialStatus === "Needs More Information"
             ? [
                 {
                   title: "Action Required: Citizen Details Needed",
@@ -342,11 +329,20 @@ const submitComplaint = async (req, res) => {
                   completed: false,
                 },
               ]
-            : [
+            : initialStatus === "Under Manual Review"
+            ? [
                 {
                   title: "Queued for Manual Officer Review",
                   timestamp: new Date().toISOString(),
-                  description: `Sent to ${departmentRecord.departmentName} manual verification queue. ${aiValidation.explanation}`,
+                  description: `Sent to ${departmentRecord.departmentName} manual verification queue. ${aiValidation.explanation || ""}`.trim(),
+                  completed: false,
+                },
+              ]
+            : [
+                {
+                  title: `Queued in ${departmentRecord.departmentName}`,
+                  timestamp: new Date().toISOString(),
+                  description: `Sent to ${departmentRecord.departmentName} queue for officer acceptance.`,
                   completed: false,
                 },
               ]),
@@ -360,11 +356,11 @@ const submitComplaint = async (req, res) => {
         type: "Complaint",
       });
 
-      // If an officer was assigned, notify officer
-      if (designatedOfficer) {
+      // Notify officers in the matching department division that a new complaint awaits acceptance
+      for (const officer of departmentOfficers) {
         await createNotification({
-          userId: designatedOfficer._id,
-          message: `New grievance assigned: #${complaint.complaintNumber} ("${complaint.title}") under ${departmentRecord.departmentName}.`,
+          userId: officer._id,
+          message: `New grievance queued: #${complaint.complaintNumber} ("${complaint.title}") under ${departmentRecord.departmentName}.`,
           type: "Complaint",
         });
       }
@@ -391,7 +387,7 @@ const submitComplaint = async (req, res) => {
 
     // In-memory fallback
     const aiValidation = await validateCivicComplaint(
-      { title, description, category, department, location, image: imageForAnalysis },
+      { title, description, category, department, location, coordinates: validCoordinates, image: imageForAnalysis },
       null
     );
 
@@ -403,16 +399,10 @@ const submitComplaint = async (req, res) => {
     else if (/electric|power|light|wire/i.test(targetDeptName)) matchedDeptName = "Electricity Department";
     else if (/safety|hazard|danger|collapse/i.test(targetDeptName)) matchedDeptName = "Public Safety Department";
 
-    // Find designated officer in inMemoryUsers matching this department
-    const inMemOfficer = inMemoryUsers.find(
-      (u) =>
-        u.role === "officer" &&
-        u.department &&
-        (u.department.toLowerCase().includes(matchedDeptName.toLowerCase().split(" ")[0]) ||
-         matchedDeptName.toLowerCase().includes(u.department.toLowerCase().split(" ")[0]))
-    );
-
-    const initialStatus = aiValidation.status || (inMemOfficer ? "Accepted and Assigned" : "Submitted — Awaiting Validation");
+    const initialStatus =
+      aiValidation.status && aiValidation.status !== "Accepted and Assigned"
+        ? aiValidation.status
+        : "Submitted — Awaiting Validation";
 
     const inMemDetectedLang = detectLanguage(`${title} ${description}`);
     const inMemCitizenLang = req.body.language || req.user?.preferredLanguage || inMemDetectedLang || "en";
@@ -457,9 +447,7 @@ const submitComplaint = async (req, res) => {
         departmentName: matchedDeptName,
       },
       citizen: { _id: req.user._id, name: req.user.name, email: req.user.email },
-      assignedOfficer: inMemOfficer
-        ? { _id: inMemOfficer._id, name: inMemOfficer.name, email: inMemOfficer.email }
-        : null,
+      assignedOfficer: null,
       location: location || "Not specified",
       ...(validCoordinates ? { coordinates: validCoordinates } : {}),
       priority: aiValidation.priority || "Medium",
@@ -484,20 +472,20 @@ const submitComplaint = async (req, res) => {
           description: `Categorized under "${aiValidation.detectedCategory}". Recommended department: "${matchedDeptName}". ${aiValidation.explanation}`,
           completed: true,
         },
-        ...(inMemOfficer
+        ...(initialStatus === "Needs More Information"
           ? [
               {
-                title: `Accepted & Assigned to ${inMemOfficer.name}`,
+                title: "Action Required: Citizen Details Needed",
                 timestamp: new Date().toISOString(),
-                description: `Routed to ${matchedDeptName} queue. Assigned officer: ${inMemOfficer.name} (${inMemOfficer.email}).`,
-                completed: true,
+                description: aiValidation.explanation || "Complaint lacks sufficient details to initiate action.",
+                completed: false,
               },
             ]
           : [
               {
                 title: `Queued in ${matchedDeptName}`,
                 timestamp: new Date().toISOString(),
-                description: `Sent to ${matchedDeptName} departmental queue.`,
+                description: `Sent to ${matchedDeptName} queue for officer acceptance.`,
                 completed: false,
               },
             ]),

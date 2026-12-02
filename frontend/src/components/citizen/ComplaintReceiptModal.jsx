@@ -30,7 +30,7 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
   const officerName =
     typeof complaint.assignedOfficer === "object"
       ? complaint.assignedOfficer?.name
-      : complaint.assignedOfficer || (isRejected ? "Not Assigned (Rejected)" : "Pending Assignment");
+      : complaint.assignedOfficer || null;
 
   const aiScore =
     typeof complaint.authenticityScore === "number"
@@ -152,10 +152,12 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
                 <span className="font-semibold text-slate-500">Assigned Department:</span>
                 <span className="col-span-2 font-bold text-blue-700">{deptName}</span>
               </div>
-              <div className="grid grid-cols-3 p-3">
-                <span className="font-semibold text-slate-500">Designated Officer:</span>
-                <span className="col-span-2 font-medium text-slate-800">{officerName}</span>
-              </div>
+              {officerName && (
+                <div className="grid grid-cols-3 p-3">
+                  <span className="font-semibold text-slate-500">Assigned Officer:</span>
+                  <span className="col-span-2 font-medium text-slate-800">{officerName}</span>
+                </div>
+              )}
               <div className="grid grid-cols-3 p-3">
                 <span className="font-semibold text-slate-500">Reported Locality / GPS:</span>
                 <span className="col-span-2 font-medium text-slate-800">{complaint.location}</span>

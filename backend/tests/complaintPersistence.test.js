@@ -53,6 +53,11 @@ test("Complaint Lifecycle & Persistence: Submit, View, Update without disappeari
     await submitComplaint(req, res);
     assert.equal(res.statusCode, 201);
     assert.ok(res.body._id);
+    assert.equal(res.body.assignedOfficer, null, "Complaint must not auto-assign an officer on submission");
+    assert.ok(
+      !(res.body.timeline || []).some((step) => /^Accepted & Assigned to/i.test(step.title || "")),
+      "Initial timeline must not show an officer as already assigned"
+    );
     createdId = res.body._id;
   });
 
@@ -94,6 +99,7 @@ test("Complaint Lifecycle & Persistence: Submit, View, Update without disappeari
     assert.equal(res.statusCode, 200);
     assert.equal(res.body.complaint.status, "Needs More Information");
     assert.equal(res.body.complaint.remarks, "done");
+    assert.equal(res.body.complaint.assignedOfficer?.name, roadsOfficer.name);
   });
 
   await t.test("user's exact active complaint from screenshot can be updated without 404", async () => {

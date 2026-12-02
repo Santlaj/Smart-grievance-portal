@@ -1,4 +1,5 @@
 const { analyzeCivicImage, computeHammingDistance } = require("./aiVisionAnalyzer");
+const { isSameLocation, detectIssueTypes } = require("./complaintMerge");
 
 // Department Taxonomy
 const DEPARTMENT_TAXONOMY = {
@@ -244,16 +245,30 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
     let duplicateProbability = 0;
 
     if (Array.isArray(activeList) && activeList.length > 0) {
+      const incomingTypes = detectIssueTypes(fullText);
       for (const existing of activeList) {
-        if (!existing || existing.isClosed) continue;
+        if (!existing || existing.isClosed || existing.isMerged || existing.status === "Rejected") continue;
 
         const existingFull = `${existing.title || ""} ${existing.description || ""}`;
-        const textScore = computeTextSimilarity(fullText, existingFull);
+        const existingTypes = detectIssueTypes(existingFull);
+        if (incomingTypes.size > 0 && existingTypes.size > 0) {
+          let sharesSpecificIssue = false;
+          for (const t of incomingTypes) {
+            if (existingTypes.has(t)) {
+              sharesSpecificIssue = true;
+              break;
+            }
+          }
+          if (!sharesSpecificIssue) continue;
+        }
 
-        // Location proximity match
-        const locA = location.toLowerCase();
-        const locB = (existing.location || "").toLowerCase();
-        const sameLoc = Boolean(locA && locB && (locA.includes(locB) || locB.includes(locA)));
+        const textScore = computeTextSimilarity(fullText, existingFull);
+        const sameLoc = isSameLocation(
+          location,
+          existing.location || "",
+          complaintData.coordinates,
+          existing.coordinates
+        );
 
         // Image dHash comparison
         let imageDuplicate = false;
@@ -267,7 +282,7 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
         if (imageDuplicate) combinedScore += 30;
         combinedScore = Math.min(combinedScore, 98);
 
-        if (combinedScore >= 45 || imageDuplicate) {
+        if ((sameLoc && combinedScore >= 50) || (sameLoc && imageDuplicate && textScore >= 20)) {
           isPossibleDuplicate = true;
           duplicateProbability = Math.max(duplicateProbability, combinedScore);
           matchingComplaints.push({

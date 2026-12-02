@@ -386,7 +386,7 @@ export function RaiseComplaint() {
               Grievance Successfully Filed!
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department officer.
+              Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department queue for officer acceptance.
             </p>
           </div>
 

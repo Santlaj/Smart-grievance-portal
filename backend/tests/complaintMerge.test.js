@@ -190,4 +190,111 @@ test("Officer merge & Admin Auto-Merge ON/OFF consolidate same complaints under 
     assert.equal(toggleOffRes.statusCode, 200);
     assert.equal(toggleOffRes.body.autoMergeEnabled, false);
   });
+
+  await t.test("Auto-Merge merges same pothole in same area, but NEVER merges different issues or different areas", async () => {
+    try {
+      await updateAdminSettings({ user: adminUser, body: { autoMergeEnabled: true } }, mockRes());
+
+      const sharedCampusBase = `Campus Link Road, Law Gate-${Date.now()}, Phagwara, Punjab, 144411`;
+      const sharedCoords = { lat: 31.25641, lng: 75.70496 };
+      const farCoords = { lat: 31.272, lng: 75.725 };
+
+      // 1. Citizen A reports a pothole in Area 1
+      const potholeResA = mockRes();
+      await submitComplaint(
+        {
+          user: citizenA,
+          body: {
+            title: "Deep pothole on main road",
+            description: "Dangerous deep pothole near hostel gate causing accidents.",
+            category: "Roads & Infrastructure",
+            location: `${sharedCampusBase} — Near Gate 1`,
+            coordinates: sharedCoords,
+            image: "",
+          },
+        },
+        potholeResA
+      );
+      assert.equal(potholeResA.statusCode, 201);
+      const potholeA = potholeResA.body;
+
+      // 2. Citizen B reports a DIFFERENT issue (broken footpath) at the EXACT SAME area & coords -> MUST NOT merge
+      const footpathRes = mockRes();
+      await submitComplaint(
+        {
+          user: citizenB,
+          body: {
+            title: "Broken footpath pavement",
+            description: "Pedestrian footpath tiles are damaged near hostel gate.",
+            category: "Roads & Infrastructure",
+            location: `${sharedCampusBase} — Near Gate 1`,
+            coordinates: sharedCoords,
+            image: "",
+          },
+        },
+        footpathRes
+      );
+      assert.equal(footpathRes.statusCode, 201);
+      assert.notEqual(footpathRes.body._id, potholeA._id, "Different issue type in same area must NOT merge");
+
+      // 3. Citizen B reports a pothole at a DIFFERENT landmark / gate -> MUST NOT merge
+      const farLandmarkRes = mockRes();
+      await submitComplaint(
+        {
+          user: citizenB,
+          body: {
+            title: "Deep pothole near gate 3",
+            description: "Large pothole blocking vehicles.",
+            category: "Roads & Infrastructure",
+            location: `${sharedCampusBase} — Near Gate 3`,
+            coordinates: sharedCoords,
+            image: "",
+          },
+        },
+        farLandmarkRes
+      );
+      assert.equal(farLandmarkRes.statusCode, 201);
+      assert.notEqual(farLandmarkRes.body._id, potholeA._id, "Different landmark must NOT merge");
+
+      // 4. Citizen B reports a pothole at far GPS coordinates even with similar address text -> MUST NOT merge
+      const farGpsRes = mockRes();
+      await submitComplaint(
+        {
+          user: citizenB,
+          body: {
+            title: "Big pothole on main road",
+            description: "Deep pothole causing traffic jam.",
+            category: "Roads & Infrastructure",
+            location: sharedCampusBase,
+            coordinates: farCoords,
+            image: "",
+          },
+        },
+        farGpsRes
+      );
+      assert.equal(farGpsRes.statusCode, 201);
+      assert.notEqual(farGpsRes.body._id, potholeA._id, "Distant GPS coordinates (>250m) must NOT merge");
+
+      // 5. Citizen B submits the SAME pothole complaint at the SAME area -> SHOULD auto-merge into potholeA
+      const potholeResB = mockRes();
+      await submitComplaint(
+        {
+          user: citizenB,
+          body: {
+            title: "Huge pothole crater near Gate 1",
+            description: "Deep pothole on road needs urgent filling.",
+            category: "Roads & Infrastructure",
+            location: `${sharedCampusBase} — Near Gate 1`,
+            coordinates: { lat: 31.25645, lng: 75.70499 },
+            image: "",
+          },
+        },
+        potholeResB
+      );
+      assert.equal(potholeResB.statusCode, 201);
+      assert.equal(potholeResB.body._id, potholeA._id, "Same pothole in same area must auto-merge");
+    } finally {
+      await updateAdminSettings({ user: adminUser, body: { autoMergeEnabled: false } }, mockRes());
+    }
+  });
 });

@@ -20,7 +20,12 @@ let inMemorySettings = {
   autoMergeEnabled: false,
 };
 
+function isTestProcess() {
+  return process.env.NODE_ENV === "test" || Boolean(process.env.NODE_TEST_CONTEXT);
+}
+
 function readDiskSettings() {
+  if (isTestProcess()) return null;
   try {
     if (fs.existsSync(SETTINGS_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
@@ -35,7 +40,7 @@ function readDiskSettings() {
 }
 
 function writeDiskSettings(next) {
-  if (process.env.NODE_ENV === "test") return;
+  if (isTestProcess()) return;
   try {
     const dir = path.dirname(SETTINGS_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });

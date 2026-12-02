@@ -589,15 +589,16 @@ export function TrackStatus() {
                     </p>
                   </div>
 
-                  <div>
-                    <span className="text-slate-400 font-bold uppercase text-[10px] block">
-                      Assigned Ward Officer
-                    </span>
-                    <p className="font-bold text-slate-800 mt-0.5">
-                      {selectedComplaint.assignedOfficer?.name ||
-                        (isRejected ? "Not Assigned (Rejected)" : "Pending Assignment")}
-                    </p>
-                  </div>
+                  {selectedComplaint.assignedOfficer?.name && (
+                    <div>
+                      <span className="text-slate-400 font-bold uppercase text-[10px] block">
+                        Assigned Officer
+                      </span>
+                      <p className="font-bold text-slate-800 mt-0.5">
+                        {selectedComplaint.assignedOfficer.name}
+                      </p>
+                    </div>
+                  )}
 
                   <div>
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">

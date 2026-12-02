@@ -894,7 +894,7 @@ export function ComplaintDetails() {
                   <div className="flex items-start gap-3 p-3 rounded-2xl bg-blue-50/50 border border-blue-100">
                     <UserCheck className="h-5 w-5 text-primary shrink-0 mt-0.5" />
                     <div>
-                      <span className="text-muted-foreground block font-medium">Designated Officer</span>
+                      <span className="text-muted-foreground block font-medium">Assigned Officer</span>
                       <span className="font-bold text-navy text-sm">{officerName}</span>
                     </div>
                   </div>

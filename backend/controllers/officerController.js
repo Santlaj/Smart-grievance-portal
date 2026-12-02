@@ -273,14 +273,9 @@ const updateComplaintStatus = async (req, res) => {
 
         complaint.category = newCat;
         complaint.department = newDept._id;
-        complaint.status = "Accepted and Assigned";
+        complaint.status = "Submitted — Awaiting Validation";
         complaint.aiFlag = `Re-routed to ${newDept.departmentName}`;
-
-        // Find available officer in that department
-        const targetOfficer = await User.findOne({ role: "officer", department: newDept._id });
-        if (targetOfficer) {
-          complaint.assignedOfficer = targetOfficer._id;
-        }
+        complaint.assignedOfficer = null;
 
         complaint.timeline.push({
           title: `Category Corrected & Re-routed to ${newDept.departmentName}`,
@@ -293,6 +288,9 @@ const updateComplaintStatus = async (req, res) => {
         const reqReason = (infoRequestReason || remarks || "Please provide clearer photographic evidence or more exact location.").trim();
         complaint.status = "Needs More Information";
         complaint.aiFlag = "Needs More Information from Citizen";
+        if (!complaint.assignedOfficer) {
+          complaint.assignedOfficer = req.user._id;
+        }
         complaint.moreInfoRequested = {
           requested: true,
           requestedAt: new Date(),
@@ -336,6 +334,9 @@ const updateComplaintStatus = async (req, res) => {
       } else if (status === "Resolved" || aiAction === "resolve") {
         // Resolve Complaint -> prompt citizen satisfaction
         complaint.status = "Resolved";
+        if (!complaint.assignedOfficer) {
+          complaint.assignedOfficer = req.user._id;
+        }
         complaint.resolutionDetails = {
           remarks: (remarks || "Grievance resolved by department personnel.").trim(),
           resolutionImage: resolutionImage || "",
@@ -523,12 +524,13 @@ const updateComplaintStatus = async (req, res) => {
         const newDeptName = (correctedDepartment || newCat).trim();
         item.category = newCat;
         item.department = { _id: item.department?._id || newDeptName, departmentName: newDeptName };
-        item.status = "Accepted and Assigned";
+        item.status = "Submitted — Awaiting Validation";
         item.aiFlag = "Category Corrected & Routed by Officer";
+        item.assignedOfficer = null;
         item.timeline.push({
           title: `Re-routed to ${newDeptName}`,
           timestamp: new Date().toISOString(),
-          description: `Officer corrected classification to "${newCat}" and assigned to ${newDeptName}.`,
+          description: `Officer corrected classification to "${newCat}" and routed to ${newDeptName}.`,
           completed: true,
         });
       } else if (aiAction === "mark_duplicate") {
@@ -552,6 +554,9 @@ const updateComplaintStatus = async (req, res) => {
         });
       } else if (status === "Resolved" || aiAction === "resolve") {
         item.status = "Resolved";
+        if (!item.assignedOfficer) {
+          item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
+        }
         item.resolutionDetails = {
           remarks: remarks || "Grievance resolved by department personnel.",
           resolutionImage: resolutionImage || "",
@@ -566,6 +571,9 @@ const updateComplaintStatus = async (req, res) => {
         });
       } else if (status === "Needs More Information" || aiAction === "request_info") {
         item.status = "Needs More Information";
+        if (!item.assignedOfficer) {
+          item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
+        }
         item.aiFlag = "Needs More Information from Citizen";
         item.moreInfoRequested = {
           requested: true,
@@ -580,6 +588,9 @@ const updateComplaintStatus = async (req, res) => {
         });
       } else if (status) {
         item.status = status;
+        if (!item.assignedOfficer) {
+          item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
+        }
         item.timeline.push({
           title: `Status Updated to "${status}"`,
           timestamp: new Date().toISOString(),
