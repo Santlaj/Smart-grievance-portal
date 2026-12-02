@@ -26,13 +26,19 @@ const isCitizenMatch = (citizenField, user) => {
 
 // Helper to resolve Department model ID for a department name or keyword
 async function resolveDepartment(deptName) {
-  if (!deptName) deptName = "Other/Unclear";
+  const rawName = (deptName || "").trim();
+  const cleanName = !rawName || /^other\/unclear$/i.test(rawName) ? "Other Civic Issue" : rawName;
+  const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-  const cleanName = deptName.trim();
-  // 1. Exact or loose substring regex match
+  // 1. Exact case-insensitive match, then loose substring match
   let record = await Department.findOne({
-    departmentName: { $regex: new RegExp(cleanName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i") },
+    departmentName: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, "i") },
   });
+  if (!record) {
+    record = await Department.findOne({
+      departmentName: { $regex: new RegExp(escapeRegex(cleanName), "i") },
+    });
+  }
 
   if (!record) {
     // 2. Keyword fallback matching canonical department names
@@ -40,8 +46,9 @@ async function resolveDepartment(deptName) {
     if (/road|pothole|footpath|asphalt|crater/i.test(cleanName)) search = /road/i;
     else if (/water|leak|pipeline|drain|sewer|jal/i.test(cleanName)) search = /water/i;
     else if (/garbage|trash|sanitation|waste|swachh/i.test(cleanName)) search = /sanitat/i;
-    else if (/electric|power|light|wire|pole/i.test(cleanName)) search = /electr/i;
+    else if (/electric|power|light|wire|pole|short\s*circuit/i.test(cleanName)) search = /electr/i;
     else if (/safety|hazard|danger|collapse/i.test(cleanName)) search = /safety/i;
+    else if (/other|general|misc/i.test(cleanName)) search = /other/i;
 
     if (search) {
       record = await Department.findOne({ departmentName: search });
@@ -49,10 +56,19 @@ async function resolveDepartment(deptName) {
   }
 
   if (!record) {
-    record = await Department.create({
-      departmentName: cleanName === "Other/Unclear" ? "Other Civic Issue" : cleanName,
-      description: `${cleanName} Civic Redressal Queue`,
-    });
+    try {
+      record = await Department.create({
+        departmentName: cleanName,
+        description: `${cleanName} Civic Redressal Queue`,
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        record = await Department.findOne({
+          departmentName: { $regex: new RegExp(`^${escapeRegex(cleanName)}$`, "i") },
+        });
+      }
+      if (!record) throw err;
+    }
   }
 
   return record;
@@ -97,7 +113,11 @@ const submitComplaint = async (req, res) => {
       );
 
       // 2. Resolve target department based on AI recommendation or requested department
-      const targetDeptName = aiValidation.recommendedDepartment || department || category || "Other/Unclear";
+      const aiDept = aiValidation.recommendedDepartment;
+      const targetDeptName =
+        aiDept && aiDept !== "Other/Unclear"
+          ? aiDept
+          : department || category || "Other Civic Issue";
       const departmentRecord = await resolveDepartment(targetDeptName);
 
       // 3. Find designated authorized officer specifically for this department

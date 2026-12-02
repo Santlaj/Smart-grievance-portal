@@ -68,13 +68,37 @@ async function authenticateRequest(request) {
       const { inMemoryUsers } = require("../controllers/authController");
       const mem = inMemoryUsers.find((u) => String(u._id) === String(decoded.id));
       if (mem) {
-        user = {
-          _id: mem._id,
-          name: mem.name,
-          email: mem.email,
-          role: mem.role,
-          department: mem.department,
-        };
+        if (getIsConnected() && mem.email) {
+          try {
+            let dbUser = await User.findOne({ email: mem.email.toLowerCase() }).select("-password");
+            if (!dbUser && mem.passwordHash) {
+              const created = await User.create({
+                name: mem.name,
+                email: mem.email.toLowerCase(),
+                password: mem.passwordHash,
+                phone: mem.phone || "",
+                address: mem.address || "",
+                role: mem.role || "client",
+                department: mem.departmentId || null,
+              });
+              dbUser = await User.findById(created._id).select("-password");
+            }
+            if (dbUser) {
+              user = dbUser;
+            }
+          } catch {
+            // fall back to in-memory user object below
+          }
+        }
+        if (!user) {
+          user = {
+            _id: mem._id,
+            name: mem.name,
+            email: mem.email,
+            role: mem.role,
+            department: mem.department,
+          };
+        }
       }
     }
 

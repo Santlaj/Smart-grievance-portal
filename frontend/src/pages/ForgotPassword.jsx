@@ -86,9 +86,7 @@ export function ForgotPassword() {
     try {
       const data = await authService.forgotPassword({ email: cleanEmail });
       toast.success(data.message || "Verification code sent to your email!");
-      if (data.otp) {
-        setDevOtp(data.otp);
-      }
+      setDevOtp(data.otp || "");
       setStep(2);
       setResendCooldown(60);
     } catch (err) {
@@ -149,10 +147,8 @@ export function ForgotPassword() {
     setBusy(true);
     try {
       const data = await authService.forgotPassword({ email: email.trim() });
-      toast.success("A fresh verification code has been generated!");
-      if (data.otp) {
-        setDevOtp(data.otp);
-      }
+      toast.success("A fresh verification code has been sent to your email!");
+      setDevOtp(data.otp || "");
       setResendCooldown(60);
     } catch (err) {
       const msg = err.response?.data?.message || err.message || "Could not resend verification code.";

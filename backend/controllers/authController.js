@@ -1,9 +1,12 @@
+const fs = require("node:fs");
+const path = require("node:path");
 const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Department = require("../models/Department");
 const generateToken = require("../utils/generateToken");
 const { getIsConnected } = require("../config/db");
 const { invalidateUserAndDeptCaches } = require("../lib/redisCache");
+const { sendPasswordResetEmail } = require("../utils/emailService");
 
 // Canonical Municipal Departments
 const DEFAULT_DEPARTMENTS_DATA = [
@@ -131,8 +134,70 @@ const DEFAULT_USERS = [
   },
 ];
 
-// In-memory runtime store for when MongoDB daemon is not running
-let inMemoryUsers = [...DEFAULT_USERS];
+// In-memory runtime store for when MongoDB daemon is not running (shared via globalThis & persisted in dev)
+const shouldPersistUsers =
+  process.env.NODE_ENV === "development" &&
+  process.env.NEXT_PHASE !== "phase-production-build" &&
+  !process.env.CI;
+const USERS_DATA_DIR = path.resolve(process.cwd(), "data");
+const USERS_STORE_FILE = path.join(USERS_DATA_DIR, "inMemoryUsers.json");
+
+function loadUsersFromDisk() {
+  if (!shouldPersistUsers || !fs.existsSync(USERS_STORE_FILE)) return null;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(USERS_STORE_FILE, "utf-8"));
+    return Array.isArray(parsed) ? parsed : null;
+  } catch (err) {
+    console.warn("Failed to read stored users from disk:", err.message);
+    return null;
+  }
+}
+
+function persistUsers() {
+  if (!shouldPersistUsers) return;
+  try {
+    if (!fs.existsSync(USERS_DATA_DIR)) {
+      fs.mkdirSync(USERS_DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(
+      USERS_STORE_FILE,
+      JSON.stringify(globalThis.__smart_inMemoryUsers__ || [], null, 2),
+      "utf-8"
+    );
+  } catch (err) {
+    console.warn("Failed to persist users to disk:", err.message);
+  }
+}
+
+function mergeUsers(base, incoming) {
+  const byEmail = new Map();
+  for (const u of base) {
+    if (u?.email) byEmail.set(u.email.toLowerCase(), u);
+  }
+  for (const u of incoming) {
+    if (u?.email) byEmail.set(u.email.toLowerCase(), u);
+  }
+  return Array.from(byEmail.values());
+}
+
+if (!globalThis.__smart_inMemoryUsers__) {
+  const loaded = loadUsersFromDisk();
+  globalThis.__smart_inMemoryUsers__ = loaded
+    ? mergeUsers(DEFAULT_USERS, loaded)
+    : [...DEFAULT_USERS];
+  if (!loaded && shouldPersistUsers) {
+    persistUsers();
+  }
+}
+
+const inMemoryUsers = globalThis.__smart_inMemoryUsers__;
+
+function syncUsersFromDisk() {
+  const loaded = loadUsersFromDisk();
+  if (!loaded) return;
+  const merged = mergeUsers(inMemoryUsers, loaded);
+  inMemoryUsers.splice(0, inMemoryUsers.length, ...merged);
+}
 
 // Helper to normalize roles
 const normalizeRole = (r) => {
@@ -264,6 +329,7 @@ const registerUser = async (req, res) => {
     }
 
     // 2. Resilient In-Memory Fallback
+    syncUsersFromDisk();
     const existing = inMemoryUsers.find((u) => u.email.toLowerCase() === cleanEmail);
     if (existing) {
       return res.status(400).json({ message: "User already exists with this email" });
@@ -281,6 +347,7 @@ const registerUser = async (req, res) => {
       department: null,
     };
     inMemoryUsers.push(newUser);
+    persistUsers();
 
     return res.status(201).json({
       _id: newUser._id,
@@ -343,6 +410,7 @@ const loginUser = async (req, res) => {
     }
 
     // 2. Check in-memory store (works if MongoDB is offline or for demo users)
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find(
       (u) => u.email.toLowerCase() === cleanEmail
     );
@@ -357,6 +425,36 @@ const loginUser = async (req, res) => {
             return res.status(401).json({
               message: `This account is registered as '${memUser.role}'. Please use the matching portal tab.`,
             });
+          }
+        }
+
+        // If MongoDB is now connected, migrate this fallback user to MongoDB so they have a real ObjectId
+        if (getIsConnected()) {
+          try {
+            let dbUser = await User.findOne({ email: cleanEmail }).populate("department", "departmentName");
+            if (!dbUser) {
+              dbUser = await User.create({
+                name: memUser.name,
+                email: cleanEmail,
+                password: memUser.passwordHash,
+                phone: memUser.phone || "",
+                address: memUser.address || "",
+                role: memUser.role || "client",
+                department: memUser.departmentId || null,
+              });
+            }
+            return res.json({
+              _id: dbUser._id,
+              name: dbUser.name,
+              email: dbUser.email,
+              phone: dbUser.phone || "",
+              address: dbUser.address || "",
+              role: dbUser.role === "citizen" ? "client" : dbUser.role,
+              department: dbUser.department?.departmentName || null,
+              token: generateToken(dbUser._id),
+            });
+          } catch {
+            // fall back to in-memory response below
           }
         }
 
@@ -388,6 +486,7 @@ const getUserProfile = async (req, res) => {
       const user = await User.findById(req.user._id).select("-password").populate("department", "departmentName");
       if (user) return res.json(user);
     }
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find((u) => String(u._id) === String(req.user._id));
     if (memUser) {
       const { passwordHash, ...rest } = memUser;
@@ -425,11 +524,13 @@ const updateUserProfile = async (req, res) => {
       }
     }
 
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find((u) => String(u._id) === String(req.user._id));
     if (memUser) {
       if (name && memUser.role !== "officer") memUser.name = name.trim();
       if (phone !== undefined) memUser.phone = phone.trim();
       if (address !== undefined) memUser.address = address.trim();
+      persistUsers();
 
       return res.json({
         _id: memUser._id,
@@ -472,6 +573,7 @@ const changePassword = async (req, res) => {
       }
     }
 
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find((u) => String(u._id) === String(req.user._id));
     if (memUser) {
       const isMatch = await bcrypt.compare(currentPassword, memUser.passwordHash);
@@ -479,6 +581,7 @@ const changePassword = async (req, res) => {
         return res.status(400).json({ message: "Current password does not match records" });
       }
       memUser.passwordHash = await bcrypt.hash(newPassword, 10);
+      persistUsers();
       return res.json({ message: "Password updated successfully" });
     }
 
@@ -506,12 +609,16 @@ const forgotPassword = async (req, res) => {
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 mins expiry
 
     let userFound = false;
+    let userName = "";
+    let dbUser = null;
 
     // 1. If MongoDB is connected
     if (getIsConnected()) {
       const user = await User.findOne({ email: cleanEmail });
       if (user) {
         userFound = true;
+        userName = user.name || "";
+        dbUser = user;
         user.resetPasswordOtp = otp;
         user.resetPasswordExpires = expiresAt;
         await user.save();
@@ -519,11 +626,14 @@ const forgotPassword = async (req, res) => {
     }
 
     // 2. Check inMemoryUsers fallback
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find((u) => u.email.toLowerCase() === cleanEmail);
     if (memUser) {
       userFound = true;
+      if (!userName) userName = memUser.name || "";
       memUser.resetPasswordOtp = otp;
       memUser.resetPasswordExpires = expiresAt;
+      persistUsers();
     }
 
     if (!userFound) {
@@ -532,15 +642,58 @@ const forgotPassword = async (req, res) => {
       });
     }
 
-    console.log(`[AUTH] Password reset OTP generated for ${cleanEmail}: ${otp}`);
+    const clearPendingOtp = async () => {
+      if (dbUser) {
+        dbUser.resetPasswordOtp = null;
+        dbUser.resetPasswordExpires = null;
+        await dbUser.save();
+      }
+      if (memUser) {
+        memUser.resetPasswordOtp = null;
+        memUser.resetPasswordExpires = null;
+        persistUsers();
+      }
+    };
 
-    return res.status(200).json({
-      success: true,
-      message: "A 6-digit verification code has been sent to your email.",
-      email: cleanEmail,
-      otp, // Provided for instant demo and local testing
-      expiresInMinutes: 15,
-    });
+    try {
+      const emailResult = await sendPasswordResetEmail({
+        to: cleanEmail,
+        otp,
+        name: userName,
+      });
+
+      if (!emailResult.sent) {
+        if (process.env.ALLOW_DEMO_OTP === "true") {
+          return res.status(200).json({
+            success: true,
+            message: "A 6-digit verification code has been generated.",
+            email: cleanEmail,
+            otp,
+            expiresInMinutes: 15,
+          });
+        }
+        await clearPendingOtp();
+        return res.status(503).json({
+          message: "Email service is not configured. Set SMTP_USER and SMTP_PASS (Gmail App Password) or RESEND_API_KEY in backend/.env.",
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        message: "A 6-digit verification code has been sent to your email.",
+        email: cleanEmail,
+        expiresInMinutes: 15,
+      });
+    } catch (emailErr) {
+      await clearPendingOtp();
+      console.error("[AUTH] Failed to send password reset email:", emailErr.message);
+      return res.status(502).json({
+        message:
+          process.env.NODE_ENV === "production"
+            ? "Could not send verification email right now. Please try again shortly."
+            : `Failed to send verification email: ${emailErr.message}`,
+      });
+    }
   } catch (error) {
     return res.status(500).json({ message: error.message || "Failed to process password reset request." });
   }
@@ -600,6 +753,7 @@ const resetPassword = async (req, res) => {
     }
 
     // 2. Fallback / Sync inMemoryUsers
+    syncUsersFromDisk();
     const memUser = inMemoryUsers.find((u) => u.email.toLowerCase() === cleanEmail);
     if (memUser) {
       userFound = true;
@@ -612,6 +766,7 @@ const resetPassword = async (req, res) => {
         if (new Date() > new Date(memUser.resetPasswordExpires)) {
           memUser.resetPasswordOtp = null;
           memUser.resetPasswordExpires = null;
+          persistUsers();
           return res.status(400).json({
             message: "Verification code has expired. Please request a new one.",
           });
@@ -625,6 +780,7 @@ const resetPassword = async (req, res) => {
       memUser.passwordHash = await bcrypt.hash(newPassword, 10);
       memUser.resetPasswordOtp = null;
       memUser.resetPasswordExpires = null;
+      persistUsers();
       passwordUpdated = true;
     }
 

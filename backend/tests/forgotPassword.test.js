@@ -1,5 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
+
+process.env.NODE_ENV = "test";
+process.env.ALLOW_DEMO_OTP = "true";
+
 const { forgotPassword, resetPassword, loginUser } = require("../controllers/authController");
 
 function mockRes() {

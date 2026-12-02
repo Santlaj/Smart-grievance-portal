@@ -25,6 +25,9 @@ coverage/
 !.env.example
 !.env.production.example
 
+# Local fallback accounts may contain personal data and password hashes
+data/inMemoryUsers.json
+
 # Editor & OS files
 .vscode/*
 !.vscode/extensions.json
