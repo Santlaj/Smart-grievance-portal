@@ -280,7 +280,7 @@ export function AdminOfficers() {
               Manage Officers
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              {officers.length} officers across {liveDepartments.length} departments. Add staff, transfer departments, or update account access.
+              {officers.length} officers across {liveDepartments.filter((d) => (departmentOfficersMap[d.name]?.length || 0) > 0).length} departments. Add staff, transfer departments, or update account access.
             </p>
           </div>
 
@@ -332,6 +332,7 @@ export function AdminOfficers() {
             {liveDepartments.map((dept) => {
               const Icon = dept.icon;
               const count = departmentOfficersMap[dept.name]?.length || 0;
+              if (count === 0) return null;
               return (
                 <button
                   key={dept.name}
@@ -369,6 +370,7 @@ export function AdminOfficers() {
             {liveDepartments.map((dept) => {
               const Icon = dept.icon;
               const deptOfficersList = departmentOfficersMap[dept.name] || [];
+              if (deptOfficersList.length === 0) return null;
               const totalCases = deptOfficersList.reduce((acc, o) => acc + (o.totalCases || 0), 0);
               const resolvedCases = deptOfficersList.reduce((acc, o) => acc + (o.resolvedCases || 0), 0);
               const efficiency = totalCases > 0 ? Math.round((resolvedCases / totalCases) * 100) : 0;
@@ -392,9 +394,11 @@ export function AdminOfficers() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-                        {efficiency}% Resolved
-                      </span>
+                      {totalCases > 0 && (
+                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                          {efficiency}% Resolved
+                        </span>
+                      )}
                       <Button
                         size="sm"
                         variant="outline"
@@ -409,20 +413,7 @@ export function AdminOfficers() {
 
                   {/* Officer Cards Grid */}
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {deptOfficersList.length === 0 ? (
-                      <div className="col-span-full rounded-2xl border border-dashed border-slate-200 p-8 text-center text-slate-400 bg-slate-50/50">
-                        <Users className="h-6 w-6 mx-auto text-slate-300 mb-1" />
-                        <p className="text-xs font-bold text-slate-600">No officers assigned to {dept.name}</p>
-                        <button
-                          onClick={() => openAddSection(dept.name)}
-                          className="text-xs text-purple-600 font-bold hover:underline mt-1 inline-block"
-                        >
-                          Add First Officer
-                        </button>
-                      </div>
-                    ) : (
-                      deptOfficersList.map((off) => renderOfficerCard(off))
-                    )}
+                    {deptOfficersList.map((off) => renderOfficerCard(off))}
                   </div>
                 </div>
               );
@@ -704,10 +695,12 @@ export function AdminOfficers() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1 text-amber-500 font-black text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
-              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              <span>{off.avgRating ?? "N/A"}</span>
-            </div>
+            {off.avgRating != null && off.avgRating !== "" && (
+              <div className="flex items-center gap-1 text-amber-500 font-black text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
+                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
+                <span>{off.avgRating}</span>
+              </div>
+            )}
           </div>
 
           {/* Department Badge */}
@@ -750,20 +743,22 @@ export function AdminOfficers() {
           </div>
 
           {/* Live Workload Metrics */}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t text-center text-xs">
-            <div className="p-2 rounded-xl bg-slate-50">
-              <span className="text-base font-black text-slate-900 block leading-tight">{off.totalCases}</span>
-              <span className="text-[10px] font-semibold text-slate-400">Total Cases</span>
+          {(off.totalCases || 0) > 0 && (
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t text-center text-xs">
+              <div className="p-2 rounded-xl bg-slate-50">
+                <span className="text-base font-black text-slate-900 block leading-tight">{off.totalCases}</span>
+                <span className="text-[10px] font-semibold text-slate-400">Total Cases</span>
+              </div>
+              <div className="p-2 rounded-xl bg-emerald-50">
+                <span className="text-base font-black text-emerald-800 block leading-tight">{off.resolvedCases}</span>
+                <span className="text-[10px] font-bold text-emerald-700">Resolved</span>
+              </div>
+              <div className="p-2 rounded-xl bg-blue-50">
+                <span className="text-base font-black text-blue-800 block leading-tight">{off.resolutionRate}%</span>
+                <span className="text-[10px] font-bold text-blue-700">Efficiency</span>
+              </div>
             </div>
-            <div className="p-2 rounded-xl bg-emerald-50">
-              <span className="text-base font-black text-emerald-800 block leading-tight">{off.resolvedCases}</span>
-              <span className="text-[10px] font-bold text-emerald-700">Resolved</span>
-            </div>
-            <div className="p-2 rounded-xl bg-blue-50">
-              <span className="text-base font-black text-blue-800 block leading-tight">{off.resolutionRate}%</span>
-              <span className="text-[10px] font-bold text-blue-700">Efficiency</span>
-            </div>
-          </div>
+          )}
         </div>
 
         {/* ================= CONTROLS ================= */}

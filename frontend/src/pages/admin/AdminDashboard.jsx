@@ -4,7 +4,6 @@ import {
   Shield,
   Building2,
   Users,
-  ClipboardList,
   CheckCircle2,
   Clock,
   AlertTriangle,
@@ -29,7 +28,6 @@ import {
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { Button } from "../../components/ui/Button";
-import { Badge } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
 
@@ -90,7 +88,6 @@ export function AdminDashboard() {
 
   const departments = stats?.departmentBreakdown || [];
   const officers = stats?.officerPerformance || [];
-  const recentGrievances = stats?.recentGrievances || [];
 
   return (
     <AdminLayout>
@@ -252,28 +249,28 @@ export function AdminDashboard() {
 
           {/* GRAPH A: DEPARTMENT COMPARATIVE RESOLUTION GRAPH */}
           {activeGraphTab === "departments" && (
-            <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+            <div className="space-y-3 animate-in fade-in duration-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pb-1">
                 <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Department Name &amp; Resolution Velocity
+                  Department Resolution Breakdown
                 </span>
-                <div className="flex items-center gap-4 text-xs font-semibold">
+                <div className="flex items-center gap-4 text-[11px] font-semibold">
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     Resolved
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-blue-500" />
+                    <span className="h-2 w-2 rounded-full bg-blue-500" />
                     In Progress
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="h-2.5 w-2.5 rounded-full bg-amber-400" />
+                    <span className="h-2 w-2 rounded-full bg-amber-400" />
                     Pending
                   </span>
                 </div>
               </div>
 
-              <div className="space-y-4">
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-slate-50/40">
                 {departments.map((dept) => {
                   const Icon = DEPARTMENT_ICONS[getDeptKey(dept.departmentName)] || Building2;
                   const total = Math.max(dept.total, 1);
@@ -284,58 +281,58 @@ export function AdminDashboard() {
                   return (
                     <div
                       key={dept._id || dept.departmentName}
-                      className="p-4 rounded-2xl border border-slate-100 hover:border-slate-300 bg-slate-50/70 hover:bg-white transition-all space-y-2.5"
+                      className="px-4 py-3.5 hover:bg-white transition flex flex-col md:flex-row md:items-center justify-between gap-3"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="grid h-8 w-8 place-items-center rounded-xl bg-white border border-slate-200 text-slate-700 shadow-2xs">
-                            <Icon className="h-4 w-4" />
+                      <div className="flex items-center gap-3 min-w-0 md:w-64 shrink-0">
+                        <span className="grid h-8 w-8 place-items-center rounded-xl bg-white border border-slate-200 text-slate-700 shadow-2xs shrink-0">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-bold text-sm text-slate-900 block truncate">
+                            {dept.departmentName}
                           </span>
-                          <div>
-                            <span className="font-extrabold text-sm text-slate-900 block leading-tight">
-                              {dept.departmentName}
-                            </span>
-                            <span className="text-[11px] text-slate-500 font-medium">
-                              {dept.officers?.length > 0
-                                ? `Head: ${dept.officers[0].name}`
-                                : "Department Officer Assigned"}
-                            </span>
-                          </div>
+                          <span className="text-[11px] text-slate-500 block truncate">
+                            {dept.officers?.length > 0
+                              ? `Head: ${dept.officers[0].name}`
+                              : "No officer assigned"}
+                          </span>
                         </div>
+                      </div>
 
-                        <div className="flex items-center gap-3 text-xs">
-                          <span className="font-black text-slate-900">
-                            {dept.total} <span className="font-medium text-slate-500">Cases</span>
-                          </span>
+                      <div className="flex-1 max-w-md space-y-1.5">
+                        <div className="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden flex">
+                          <div
+                            style={{ width: `${resPct}%` }}
+                            className="bg-emerald-500 h-full transition-all duration-500"
+                            title={`Resolved: ${dept.resolved} (${resPct}%)`}
+                          />
+                          <div
+                            style={{ width: `${progPct}%` }}
+                            className="bg-blue-500 h-full transition-all duration-500"
+                            title={`In Progress: ${dept.inProgress} (${progPct}%)`}
+                          />
+                          <div
+                            style={{ width: `${pendPct}%` }}
+                            className="bg-amber-400 h-full transition-all duration-500"
+                            title={`Pending: ${dept.pending} (${pendPct}%)`}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
+                          <span className="text-emerald-700 font-semibold">{dept.resolved} Resolved</span>
+                          <span className="text-blue-700 font-semibold">{dept.inProgress} In Progress</span>
+                          <span className="text-amber-700 font-semibold">{dept.pending} Pending</span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center md:justify-end gap-2.5 text-xs shrink-0 md:w-40">
+                        <span className="font-black text-slate-900">
+                          {dept.total} <span className="font-medium text-slate-500">Cases</span>
+                        </span>
+                        {dept.total > 0 && (
                           <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                            {dept.resolutionRate}% Resolved
+                            {dept.resolutionRate}%
                           </span>
-                        </div>
-                      </div>
-
-                      {/* Multi-Segment Comparative Bar Chart */}
-                      <div className="h-4 w-full rounded-full bg-slate-200 overflow-hidden flex shadow-inner">
-                        <div
-                          style={{ width: `${resPct}%` }}
-                          className="bg-emerald-500 h-full transition-all duration-500 flex items-center justify-center text-[10px] text-white font-bold"
-                          title={`Resolved: ${dept.resolved} (${resPct}%)`}
-                        />
-                        <div
-                          style={{ width: `${progPct}%` }}
-                          className="bg-blue-500 h-full transition-all duration-500 flex items-center justify-center text-[10px] text-white font-bold"
-                          title={`In Progress: ${dept.inProgress} (${progPct}%)`}
-                        />
-                        <div
-                          style={{ width: `${pendPct}%` }}
-                          className="bg-amber-400 h-full transition-all duration-500 flex items-center justify-center text-[10px] text-white font-bold"
-                          title={`Pending: ${dept.pending} (${pendPct}%)`}
-                        />
-                      </div>
-
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium px-1">
-                        <span className="text-emerald-700 font-bold">{dept.resolved} Resolved</span>
-                        <span className="text-blue-700 font-bold">{dept.inProgress} In Progress</span>
-                        <span className="text-amber-700 font-bold">{dept.pending} Pending</span>
+                        )}
                       </div>
                     </div>
                   );
@@ -346,8 +343,8 @@ export function AdminDashboard() {
 
           {/* GRAPH B: OFFICER RESOLUTION PERFORMANCE & LEADERBOARD */}
           {activeGraphTab === "officers" && (
-            <div className="space-y-4 animate-in fade-in duration-200">
-              <div className="flex items-center justify-between text-xs text-slate-500 px-1">
+            <div className="space-y-3 animate-in fade-in duration-200">
+              <div className="flex items-center justify-between text-xs text-slate-500 pb-1">
                 <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
                   Officer Name &amp; Assigned Division
                 </span>
@@ -356,7 +353,7 @@ export function AdminDashboard() {
                 </span>
               </div>
 
-              <div className="space-y-3">
+              <div className="divide-y divide-slate-100 rounded-2xl border border-slate-100 bg-slate-50/40">
                 {officers.map((off) => {
                   const total = Math.max(off.totalCases, 1);
                   const resPct = Math.round((off.resolvedCases / total) * 100);
@@ -364,48 +361,50 @@ export function AdminDashboard() {
                   return (
                     <div
                       key={off._id}
-                      className="p-4 rounded-2xl border border-slate-100 hover:border-slate-300 bg-slate-50/70 hover:bg-white transition-all space-y-2"
+                      className="px-4 py-3.5 hover:bg-white transition flex flex-col md:flex-row md:items-center justify-between gap-3"
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-3">
-                          <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#0E1B38] text-white font-bold text-xs shadow-xs">
-                            {off.name.charAt(0)}
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-extrabold text-sm text-slate-900">{off.name}</span>
-                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
-                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                {off.avgRating ?? "—"}
+                      <div className="flex items-center gap-3 min-w-0 md:w-64 shrink-0">
+                        <div className="grid h-8 w-8 place-items-center rounded-xl bg-[#0E1B38] text-white font-bold text-xs shadow-2xs shrink-0">
+                          {off.name.charAt(0)}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-bold text-sm text-slate-900 truncate">{off.name}</span>
+                            {off.avgRating != null && off.avgRating !== "" && (
+                              <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200 shrink-0">
+                                <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
+                                {off.avgRating}
                               </span>
-                            </div>
-                            <span className="text-xs text-slate-500 font-medium">
-                              {off.department} • {off.email}
-                            </span>
+                            )}
                           </div>
-                        </div>
-
-                        <div className="text-right">
-                          <span className="font-black text-sm text-slate-900 block">
-                            {off.resolvedCases} / {off.totalCases} Resolved
-                          </span>
-                          <span className="text-[11px] font-bold text-emerald-600">
-                            {off.resolutionRate}% Efficiency
+                          <span className="text-[11px] text-slate-500 block truncate">
+                            {off.department}
                           </span>
                         </div>
                       </div>
 
-                      {/* Single Progress Bar */}
-                      <div className="h-3 w-full rounded-full bg-slate-200 overflow-hidden shadow-inner">
-                        <div
-                          style={{ width: `${resPct}%` }}
-                          className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500"
-                        />
+                      <div className="flex-1 max-w-md space-y-1.5">
+                        <div className="h-2 w-full rounded-full bg-slate-200/80 overflow-hidden">
+                          <div
+                            style={{ width: `${resPct}%` }}
+                            className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500"
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
+                          <span>{off.inProgressCases} in progress</span>
+                          <span>{off.pendingCases} pending</span>
+                        </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 font-medium">
-                        <span>Workload: {off.inProgressCases} active cases in progress</span>
-                        <span>Pending action: {off.pendingCases} cases</span>
+                      <div className="flex items-center md:justify-end gap-2.5 text-xs shrink-0 md:w-44">
+                        <span className="font-black text-slate-900">
+                          {off.resolvedCases}/{off.totalCases} <span className="font-medium text-slate-500">Resolved</span>
+                        </span>
+                        {off.totalCases > 0 && (
+                          <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
+                            {off.resolutionRate}%
+                          </span>
+                        )}
                       </div>
                     </div>
                   );
@@ -602,62 +601,6 @@ export function AdminDashboard() {
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-
-        {/* ================= 6. RECENT CIVIC GRIEVANCES STREAM ================= */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-card space-y-4">
-          <div className="flex items-center justify-between border-b pb-3">
-            <div>
-              <h2 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <ClipboardList className="h-5 w-5 text-blue-600" />
-                <span>Recent Complaints</span>
-              </h2>
-              <p className="text-xs text-slate-500">
-                Latest citizen submissions received across all municipal departments.
-              </p>
-            </div>
-            <Button asChild variant="outline" size="sm" className="font-bold rounded-xl text-xs">
-              <Link to="/admin/complaints">Manage All Grievances →</Link>
-            </Button>
-          </div>
-
-          <div className="divide-y divide-slate-100">
-            {recentGrievances.length === 0 ? (
-              <p className="text-center text-xs text-slate-400 py-6">No recent grievances recorded.</p>
-            ) : (
-              recentGrievances.map((c) => {
-                const deptName = typeof c.department === "object" ? c.department?.departmentName : c.department || "General";
-                const officerName = typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : "Department Queue";
-
-                return (
-                  <div key={c._id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                    <div className="space-y-1 max-w-xl">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-black text-blue-700">
-                          {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
-                        </span>
-                        <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-                          {deptName}
-                        </span>
-                        <Badge variant={c.priority}>{c.priority}</Badge>
-                        <Badge variant={c.status}>{c.status}</Badge>
-                      </div>
-                      <p className="font-bold text-slate-900 line-clamp-1">{c.title}</p>
-                      <p className="text-[11px] text-slate-500">
-                        Citizen: <strong>{c.citizen?.name || "Citizen"}</strong> • Location: {c.location} • Assigned Officer: <strong>{officerName}</strong>
-                      </p>
-                    </div>
-
-                    <Button asChild variant="outline" size="sm" className="font-bold text-xs rounded-xl shrink-0">
-                      <Link to={`/admin/complaints?id=${c.complaintNumber || c._id}`}>
-                        Inspect &amp; Supervise →
-                      </Link>
-                    </Button>
-                  </div>
-                );
-              })
-            )}
           </div>
         </div>
       </div>

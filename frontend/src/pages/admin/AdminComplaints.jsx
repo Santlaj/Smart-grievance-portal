@@ -237,59 +237,50 @@ export function AdminComplaints() {
           </div>
         </div>
 
-        {/* Complaints Table */}
-        <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-card">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b">
-                <tr>
-                  <th className="py-3 px-4">Grievance #</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4">Title &amp; Locality</th>
-                  <th className="py-3 px-4">Citizen</th>
-                  <th className="py-3 px-4">Assigned Officer</th>
-                  <th className="py-3 px-4 text-center">Priority</th>
-                  <th className="py-3 px-4 text-center">Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredComplaints.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-400">
-                      No complaints match the specified filter criteria.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredComplaints.map((c) => {
-                    const deptName = typeof c.department === "object" ? c.department?.departmentName : c.department || "General";
-                    const officerName = typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : null;
-                    const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
+        {/* Complaints Cards Grid */}
+        {filteredComplaints.length === 0 ? (
+          <div className="rounded-3xl border border-slate-200 bg-white py-12 px-6 text-center text-xs text-slate-400 shadow-xs">
+            No complaints match the specified filter criteria.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {filteredComplaints.map((c) => {
+              const deptName = typeof c.department === "object" ? c.department?.departmentName : c.department || "General";
+              const officerName = typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : null;
+              const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
 
-                    return (
-                      <tr key={c._id} className="hover:bg-slate-50/80 transition">
-                        <td className="py-3.5 px-4 font-black text-blue-700 whitespace-nowrap">
-                          {code}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <span className="font-bold text-slate-800 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                            {deptName}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 max-w-xs">
-                          <p className="font-extrabold text-slate-900 truncate">{c.title}</p>
-                          <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            <span className="truncate">{c.location}</span>
-                          </p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
-                          <p className="font-semibold text-slate-800">{c.citizen?.name || "Citizen"}</p>
-                          <p className="text-[10px] text-slate-400">{c.citizen?.email || ""}</p>
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+              return (
+                <div
+                  key={c._id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs hover:shadow-md hover:border-slate-300 transition-all flex flex-col justify-between gap-4 text-xs"
+                >
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-black text-blue-700 text-sm">{code}</span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant={c.priority}>{c.priority}</Badge>
+                        <Badge variant={c.status}>{c.status}</Badge>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h3 className="font-extrabold text-sm text-slate-900 leading-snug">
+                        {c.title}
+                      </h3>
+                      {c.location && (
+                        <p className="text-[11px] text-slate-500 flex items-start gap-1 mt-1">
+                          <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400 mt-0.5" />
+                          <span className="line-clamp-2">{c.location}</span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1.5 text-[11px] text-slate-600">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-slate-800">{deptName}</span>
+                        <span>
                           {officerName ? (
-                            <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                            <span className="font-bold text-slate-800 inline-flex items-center gap-1">
                               <UserCheck className="h-3.5 w-3.5 text-emerald-600" />
                               <span>{officerName}</span>
                             </span>
@@ -298,42 +289,39 @@ export function AdminComplaints() {
                               Queue Unassigned
                             </span>
                           )}
-                        </td>
-                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <Badge variant={c.priority}>{c.priority}</Badge>
-                        </td>
-                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
-                          <Badge variant={c.status}>{c.status}</Badge>
-                        </td>
-                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => setInspectModal(c)}
-                              className="font-semibold text-xs text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
-                            >
-                              Inspect
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setReassignModal(c);
-                                setTargetOfficerId(c.assignedOfficer?._id || "");
-                              }}
-                              className="font-semibold text-xs text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition cursor-pointer"
-                            >
-                              Reassign
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+                        </span>
+                      </div>
+                      <p className="text-slate-500 truncate">
+                        Citizen: <strong className="text-slate-800">{c.citizen?.name || "Citizen"}</strong>
+                        {c.citizen?.email ? <span className="text-slate-400"> ({c.citizen.email})</span> : null}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setInspectModal(c)}
+                      className="font-semibold text-xs text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReassignModal(c);
+                        setTargetOfficerId(c.assignedOfficer?._id || "");
+                      }}
+                      className="font-semibold text-xs text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition cursor-pointer"
+                    >
+                      Reassign
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        )}
 
         {/* Modal: Inspect Complaint & Pinpoint Map */}
         {inspectModal && (
