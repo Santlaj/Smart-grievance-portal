@@ -555,26 +555,22 @@ const updateUserProfile = async (req, res) => {
       if (name && memUser.role !== "officer") memUser.name = name.trim();
       if (phone !== undefined) memUser.phone = phone.trim();
       if (address !== undefined) memUser.address = address.trim();
-persistUsers();
-
-if (preferredLanguage && ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(preferredLanguage)) {
-    memUser.preferredLanguage = preferredLanguage;
-}
-
-if (notificationPreferences && typeof notificationPreferences === "object") {
-    memUser.notificationPreferences = {
-        ...(memUser.notificationPreferences || {}),
-        ...notificationPreferences
-    };
-}
-
-if (privacySettings && typeof privacySettings === "object") {
-    memUser.privacySettings = {
-        ...(memUser.privacySettings || {}),
-        ...privacySettings
-    };
-}
->>>>>>> c47e2c90a61f6d2273e743d6bb044e6546c59c40
+      if (preferredLanguage && ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(preferredLanguage)) {
+        memUser.preferredLanguage = preferredLanguage;
+      }
+      if (notificationPreferences && typeof notificationPreferences === "object") {
+        memUser.notificationPreferences = {
+          ...(memUser.notificationPreferences || {}),
+          ...notificationPreferences,
+        };
+      }
+      if (privacySettings && typeof privacySettings === "object") {
+        memUser.privacySettings = {
+          ...(memUser.privacySettings || {}),
+          ...privacySettings,
+        };
+      }
+      persistUsers();
 
       return res.json({
         _id: memUser._id,

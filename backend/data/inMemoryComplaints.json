@@ -1,5 +1,109 @@
 [
   {
+    "_id": "comp_1796218187987",
+    "complaintNumber": "GRV974",
+    "title": "Test Potholes on Main Road",
+    "description": "Large deep potholes near the crossroad",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Test Potholes on Main Road",
+    "translatedDescription": "Large deep potholes near the crossroad",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Roads & Infrastructure",
+    "department": {
+      "_id": "dept_roads___infrastructure",
+      "departmentName": "Roads & Infrastructure"
+    },
+    "citizen": {
+      "_id": "660000000000000000000001",
+      "name": "Ramesh Sharma",
+      "email": "citizen@example.com"
+    },
+    "assignedOfficer": {
+      "_id": "660000000000000000000002",
+      "name": "Rajesh Sharma",
+      "email": "officer.roads@example.com"
+    },
+    "location": "Sector 14 Crossroad",
+    "priority": "High",
+    "status": "Needs More Information",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": ""
+    },
+    "aiFlag": "Needs More Information from Citizen",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": false,
+      "classificationConfidence": 95,
+      "detectedCategory": "Roads & Infrastructure",
+      "recommendedDepartment": "Roads Department",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
+      "recommendedAction": "Request More Information",
+      "status": "Needs More Information",
+      "analyzedAt": "2026-12-02T13:29:47.987Z"
+    },
+    "analysisReasons": [
+      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-02T13:29:47.988Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-02T13:29:47.988Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
+        "completed": true
+      },
+      {
+        "title": "Accepted & Assigned to Rajesh Sharma",
+        "timestamp": "2026-12-02T13:29:47.988Z",
+        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
+        "completed": true
+      },
+      {
+        "title": "Officer Requested More Information",
+        "timestamp": "2026-12-02T13:29:47.990Z",
+        "description": "done",
+        "completed": false
+      }
+    ],
+    "createdAt": "2026-12-02T13:29:47.988Z",
+    "updatedAt": "2026-12-02T13:29:47.988Z",
+    "remarks": "done",
+    "moreInfoRequested": {
+      "requested": true,
+      "requestedAt": "2026-12-02T13:29:47.990Z",
+      "reason": "done"
+    }
+  },
+  {
     "_id": "comp_1794834513067",
     "complaintNumber": "GRV869",
     "title": "Test Potholes on Main Road",
@@ -373,13 +477,19 @@
         "timestamp": "2026-11-16T13:08:33.074Z",
         "description": "done",
         "completed": false
+      },
+      {
+        "title": "Officer Requested More Information",
+        "timestamp": "2026-12-02T13:29:47.991Z",
+        "description": "done",
+        "completed": false
       }
     ],
     "remarks": "done",
     "aiFlag": "Needs More Information from Citizen",
     "moreInfoRequested": {
       "requested": true,
-      "requestedAt": "2026-11-16T13:08:33.074Z",
+      "requestedAt": "2026-12-02T13:29:47.991Z",
       "reason": "done"
     }
   },
