@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import {
   MessageSquare,
   X,
@@ -58,8 +58,10 @@ function renderBoldText(text = "") {
 
 export function CivicSaathi() {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { language, t } = useLanguage();
   const { user } = useAuth();
+  const isStaffPortal = pathname.startsWith("/government") || pathname.startsWith("/admin");
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("chat"); // "chat" | "draft" | "track" | "emergency"
@@ -314,6 +316,8 @@ export function CivicSaathi() {
       handleSend();
     }
   };
+
+  if (isStaffPortal) return null;
 
   return (
     <>

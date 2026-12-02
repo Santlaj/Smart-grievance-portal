@@ -233,6 +233,7 @@ export function GovernmentDashboard() {
 
   const userDeptName =
     typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
+  const isAdmin = user?.role === "admin";
 
   return (
     <GovernmentLayout
@@ -481,7 +482,7 @@ export function GovernmentDashboard() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
               {/* Card 1: Critical & High Priority */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
+                to="/government/complaints?priority=Urgent"
                 className="rounded-2xl border border-rose-200/90 bg-rose-50/40 hover:bg-rose-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -502,7 +503,7 @@ export function GovernmentDashboard() {
 
               {/* Card 2: Pending Review */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
+                to="/government/complaints?tab=review"
                 className="rounded-2xl border border-amber-200/90 bg-amber-50/40 hover:bg-amber-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -521,7 +522,7 @@ export function GovernmentDashboard() {
 
               {/* Card 3: Active In-Progress */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
+                to="/government/complaints?status=active_work"
                 className="rounded-2xl border border-blue-200/90 bg-blue-50/40 hover:bg-blue-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -540,7 +541,7 @@ export function GovernmentDashboard() {
 
               {/* Card 4: Resolved */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
+                to="/government/complaints?tab=closed"
                 className="rounded-2xl border border-emerald-200/90 bg-emerald-50/40 hover:bg-emerald-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -589,20 +590,22 @@ export function GovernmentDashboard() {
                   />
                 </div>
 
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 focus:outline-none focus:border-slate-400"
-                >
-                  <option value="All">All Categories</option>
-                  {categories
-                    .filter((c) => c !== "All")
-                    .map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                </select>
+                {isAdmin && (
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 focus:outline-none focus:border-slate-400"
+                  >
+                    <option value="All">All Categories</option>
+                    {categories
+                      .filter((c) => c !== "All")
+                      .map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                  </select>
+                )}
 
                 <select
                   value={statusFilter}
@@ -641,7 +644,7 @@ export function GovernmentDashboard() {
                     <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
                       <th className="pb-2 px-2 font-medium w-[120px]">ID</th>
                       <th className="pb-2 px-2 font-medium">Title</th>
-                      <th className="pb-2 px-2 font-medium w-[110px]">Category</th>
+                      {isAdmin && <th className="pb-2 px-2 font-medium w-[110px]">Category</th>}
                       <th className="pb-2 px-2 font-medium w-[110px]">Location</th>
                       <th className="pb-2 px-2 font-medium w-[75px]">Priority</th>
                       <th className="pb-2 px-2 font-medium w-[85px]">Status</th>
@@ -652,13 +655,13 @@ export function GovernmentDashboard() {
                   <tbody className="divide-y divide-slate-100">
                     {loading ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center text-slate-400">
+                        <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
                           Loading complaints…
                         </td>
                       </tr>
                     ) : filteredComplaints.length === 0 ? (
                       <tr>
-                        <td colSpan={8} className="py-12 text-center">
+                        <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center">
                           <FileText className="h-8 w-8 mx-auto text-slate-300 mb-2" />
                           <p className="font-semibold text-slate-800 text-sm">No complaints found</p>
                           <p className="text-xs text-slate-400 mt-0.5">
@@ -714,9 +717,11 @@ export function GovernmentDashboard() {
                               </Link>
                             </td>
 
-                            <td className="py-2.5 px-2 text-slate-400 max-w-[110px] truncate text-[11px]">
-                              {c.category || "General"}
-                            </td>
+                            {isAdmin && (
+                              <td className="py-2.5 px-2 text-slate-400 max-w-[110px] truncate text-[11px]">
+                                {c.category || "General"}
+                              </td>
+                            )}
 
                             <td className="py-2.5 px-2 text-slate-400 max-w-[110px] truncate text-[11px]">
                               {c.location}

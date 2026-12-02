@@ -92,7 +92,10 @@ export function ComplaintTranslationCard({ complaint, onUpdate, isOfficer = fals
                 {t("title_multilingual_record", "Multilingual Complaint Record")}
               </h4>
               <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 border border-slate-200">
-                {t("label_original", "Original")}: {originalInfo.native} ({originalInfo.name})
+                {t("label_original", "Original")}:{" "}
+                {originalInfo.native === originalInfo.name
+                  ? originalInfo.name
+                  : `${originalInfo.native} (${originalInfo.name})`}
               </span>
             </div>
             <p className="text-[11px] text-slate-600">

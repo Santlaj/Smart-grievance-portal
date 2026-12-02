@@ -128,15 +128,19 @@ export function AssignedComplaints() {
   const queryDept = searchParams.get("department");
   const querySearch = searchParams.get("search") || "";
   const queryTab = searchParams.get("tab") || "";
+  const queryStatus = searchParams.get("status") || "";
+  const queryPriority = searchParams.get("priority") || "";
 
   const { user } = useAuth();
 
   const [complaints, setComplaints] = useState([]);
   const [departmentsList, setDepartmentsList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewQueue, setViewQueue] = useState(() =>
-    queryTab === "review" ? "review" : "active"
-  ); // "active" | "review" | "closed_history"
+  const [viewQueue, setViewQueue] = useState(() => {
+    if (queryTab === "review") return "review";
+    if (queryTab === "closed" || queryTab === "closed_history") return "closed_history";
+    return "active";
+  }); // "active" | "review" | "closed_history"
 
   // Department Selection State: null = Departments Directory view; string = Department Workspace
   const [selectedDivisionId, setSelectedDivisionId] = useState(() => {
@@ -173,12 +177,17 @@ export function AssignedComplaints() {
 
   // Filters within Department view
   const [search, setSearch] = useState(querySearch);
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [priorityFilter, setPriorityFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState(queryStatus || "All");
+  const [priorityFilter, setPriorityFilter] = useState(queryPriority || "All");
 
   useEffect(() => {
-    setSearch(searchParams.get("search") || "");
-  }, [searchParams]);
+    setSearch(querySearch);
+    setStatusFilter(queryStatus || "All");
+    setPriorityFilter(queryPriority || "All");
+    if (queryTab === "review") setViewQueue("review");
+    else if (queryTab === "closed" || queryTab === "closed_history") setViewQueue("closed_history");
+    else if (!queryId) setViewQueue("active");
+  }, [querySearch, queryStatus, queryPriority, queryTab, queryId]);
 
   // Selected complaint for detailed view (View A)
   const [activeComplaint, setActiveComplaint] = useState(null);
@@ -202,9 +211,18 @@ export function AssignedComplaints() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    if (queryTab === "review") setViewQueue("review");
-  }, [queryTab]);
+  const switchQueueTab = (nextTab) => {
+    setViewQueue(nextTab);
+    setStatusFilter("All");
+    setPriorityFilter("All");
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextTab === "active") nextParams.delete("tab");
+    else if (nextTab === "review") nextParams.set("tab", "review");
+    else nextParams.set("tab", "closed");
+    nextParams.delete("status");
+    nextParams.delete("priority");
+    setSearchParams(nextParams);
+  };
 
   const loadData = async (queueType = viewQueue) => {
     setLoading(true);
@@ -394,8 +412,18 @@ export function AssignedComplaints() {
       code.toLowerCase().includes(search.toLowerCase());
 
     const matchesQueue = viewQueue === "review" ? needsReviewPredicate(c) : true;
-    const matchesStatus = statusFilter === "All" || c.status === statusFilter;
-    const matchesPriority = priorityFilter === "All" || c.priority === priorityFilter;
+    const matchesStatus =
+      statusFilter === "All"
+        ? true
+        : statusFilter === "active_work"
+        ? ["In Progress", "Assigned", "Accepted and Assigned", "Reopened"].includes(c.status)
+        : c.status === statusFilter;
+    const matchesPriority =
+      priorityFilter === "All"
+        ? true
+        : priorityFilter === "Urgent"
+        ? c.priority === "Critical" || c.priority === "High"
+        : c.priority === priorityFilter;
 
     return matchesQueue && matchesSearch && matchesStatus && matchesPriority;
   });
@@ -660,67 +688,90 @@ export function AssignedComplaints() {
                     )}
 
                     {/* Quick Triage & Department Transfer */}
-                    <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={updating}
-                          onClick={() => handleQuickTriage("confirm")}
-                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 px-3 rounded-lg"
-                        >
-                          Confirm &amp; Accept
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={updating}
-                          onClick={() =>
-                            handleQuickTriage("request_info", {
-                              infoRequestReason:
-                                remarks.trim() ||
-                                "Please provide clearer photo evidence or exact landmark details.",
-                            })
-                          }
-                          className="text-amber-800 border-amber-300 hover:bg-amber-50 font-bold text-[11px] h-8 px-3 rounded-lg"
-                        >
-                          Request Info
-                        </Button>
-                      </div>
+                    {(() => {
+                      const isAlreadyAccepted = [
+                        "Accepted and Assigned",
+                        "In Progress",
+                        "Resolved",
+                        "RESOLVED_AWAITING_FEEDBACK",
+                        "Closed",
+                        "Rejected",
+                      ].includes(activeComplaint.status);
+                      const isClosedComplaint = Boolean(
+                        activeComplaint.isClosed || activeComplaint.status === "Closed"
+                      );
+                      return (
+                        <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isAlreadyAccepted ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] h-8 px-3">
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Confirmed in Queue
+                              </span>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                disabled={updating}
+                                onClick={() => handleQuickTriage("confirm")}
+                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 px-3 rounded-lg"
+                              >
+                                Confirm &amp; Accept
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={updating || isClosedComplaint}
+                              onClick={() =>
+                                handleQuickTriage("request_info", {
+                                  infoRequestReason:
+                                    remarks.trim() ||
+                                    "Please provide clearer photo evidence or exact landmark details.",
+                                })
+                              }
+                              className="text-amber-800 border-amber-300 hover:bg-amber-50 font-bold text-[11px] h-8 px-3 rounded-lg"
+                            >
+                              Request Info
+                            </Button>
+                          </div>
 
-                      {departmentsList.length > 0 && (
-                        <div className="flex items-center gap-2">
-                          <select
-                            value={rerouteDept}
-                            onChange={(e) => setRerouteDept(e.target.value)}
-                            className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
-                          >
-                            {departmentsList.map((d) => (
-                              <option key={d._id} value={d.departmentName}>
-                                {d.departmentName}
-                              </option>
-                            ))}
-                          </select>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            disabled={updating || !rerouteDept}
-                            onClick={() =>
-                              handleQuickTriage("correct_category", {
-                                correctedCategory: rerouteDept,
-                                correctedDepartment: rerouteDept,
-                                remarks: remarks.trim() || `Re-routed to ${rerouteDept}.`,
-                              })
-                            }
-                            className="h-8 text-[11px] font-bold shrink-0"
-                          >
-                            Re-route Dept
-                          </Button>
+                          {departmentsList.length > 0 && (
+                            <div className="flex items-center gap-2">
+                              <select
+                                value={rerouteDept}
+                                disabled={updating || isClosedComplaint}
+                                onChange={(e) => setRerouteDept(e.target.value)}
+                                className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
+                              >
+                                {departmentsList.map((d) => (
+                                  <option key={d._id} value={d.departmentName}>
+                                    {d.departmentName}
+                                  </option>
+                                ))}
+                              </select>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                disabled={updating || isClosedComplaint || !rerouteDept}
+                                onClick={() =>
+                                  handleQuickTriage("correct_category", {
+                                    correctedCategory: rerouteDept,
+                                    correctedDepartment: rerouteDept,
+                                    remarks: remarks.trim() || `Re-routed to ${rerouteDept}.`,
+                                  })
+                                }
+                                className="h-8 text-[11px] font-bold shrink-0"
+                              >
+                                Re-route Dept
+                              </Button>
+                            </div>
+                          )}
                         </div>
-                      )}
-                    </div>
+                      );
+                    })()}
                   </div>
                 </div>
 
@@ -842,7 +893,7 @@ export function AssignedComplaints() {
                 )}
                 <span className="text-xs text-slate-400">/</span>
                 <span className="font-extrabold text-slate-800 text-xs">
-                  {activeDivision.name} {!isAdmin && "Exclusive Queue"}
+                  {isAdmin ? activeDivision.name : "Exclusive Field Queue"}
                 </span>
               </div>
 
@@ -900,7 +951,11 @@ export function AssignedComplaints() {
 
               <div className="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0 bg-white/5 backdrop-blur-md p-3 rounded-xl border border-white/10 text-xs">
                 <span className="font-medium text-slate-300 text-[11px]">
-                  {viewQueue === "active" ? "Active Queue" : "Closed Archive"}
+                  {viewQueue === "active"
+                    ? "Active Queue"
+                    : viewQueue === "review"
+                    ? "Needs Review"
+                    : "Closed Archive"}
                 </span>
                 <span className="text-2xl font-bold text-white">
                   {filteredDepartmentComplaints.length}
@@ -912,10 +967,7 @@ export function AssignedComplaints() {
             <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 pb-2">
               <button
                 type="button"
-                onClick={() => {
-                  setViewQueue("active");
-                  setStatusFilter("All");
-                }}
+                onClick={() => switchQueueTab("active")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-xs transition cursor-pointer ${
                   viewQueue === "active"
                     ? "bg-[#0E1B38] text-white shadow-xs"
@@ -928,10 +980,7 @@ export function AssignedComplaints() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setViewQueue("review");
-                  setStatusFilter("All");
-                }}
+                onClick={() => switchQueueTab("review")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-xs transition cursor-pointer ${
                   viewQueue === "review"
                     ? "bg-amber-600 text-white shadow-xs"
@@ -951,10 +1000,7 @@ export function AssignedComplaints() {
 
               <button
                 type="button"
-                onClick={() => {
-                  setViewQueue("closed_history");
-                  setStatusFilter("All");
-                }}
+                onClick={() => switchQueueTab("closed_history")}
                 className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-xs transition cursor-pointer ${
                   viewQueue === "closed_history"
                     ? "bg-[#162544] text-white border border-white/10 shadow-xs"
@@ -985,6 +1031,7 @@ export function AssignedComplaints() {
                   className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
                 >
                   <option value="All">All Statuses</option>
+                  <option value="active_work">Active Work Orders</option>
                   <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
                   <option value="Accepted and Assigned">Accepted and Assigned</option>
                   <option value="In Progress">In Progress</option>
@@ -1003,6 +1050,7 @@ export function AssignedComplaints() {
                   className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
                 >
                   <option value="All">All Priorities</option>
+                  <option value="Urgent">Critical &amp; High</option>
                   <option value="Critical">Critical</option>
                   <option value="High">High</option>
                   <option value="Medium">Medium</option>
@@ -1037,10 +1085,15 @@ export function AssignedComplaints() {
                         <td colSpan={6} className="py-14 text-center">
                           <FolderOpen className="mx-auto h-8 w-8 text-slate-300 mb-2" />
                           <p className="font-bold text-slate-800 text-sm">
-                            No {viewQueue === "active" ? "active" : "closed"} grievances in {activeDivision.name}
+                            {viewQueue === "active"
+                              ? "No active grievances"
+                              : viewQueue === "review"
+                              ? "No grievances needing review"
+                              : "No closed grievances"}{" "}
+                            in {activeDivision.name}
                           </p>
                           <p className="text-xs text-slate-400 mt-1">
-                            {search || statusFilter !== "All"
+                            {search || statusFilter !== "All" || priorityFilter !== "All"
                               ? "No complaints match active filter parameters."
                               : "This department queue is completely up to date."}
                           </p>

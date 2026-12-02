@@ -45,12 +45,15 @@ export function Announcements() {
   // Civic Sub-Filter: "all" | "active" | "expired"
   const [civicFilter, setCivicFilter] = useState("all");
 
+  const userDeptRaw =
+    typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
+
   // Form State for Civic Broadcast with Auto-Disappear Expiration Time
   const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState({
     title: "",
     message: "",
-    category: "Roads & Infrastructure",
+    category: userDeptRaw || "General Civic Notice",
     priority: "Medium",
     targetWard: "All Wards",
     expiresIn: "24_hours", // "1_hour" | "6_hours" | "12_hours" | "24_hours" | "48_hours" | "3_days" | "7_days" | "custom" | "never"
@@ -61,6 +64,17 @@ export function Announcements() {
     departments.length > 0
       ? [...departments.map((d) => d.departmentName), "General Civic Notice"]
       : ["General Civic Notice"];
+
+  const resolveDefaultCategory = (deptList = departments) => {
+    if (userDeptRaw) {
+      const matched = deptList.find(
+        (d) => d.departmentName?.toLowerCase() === userDeptRaw.toLowerCase()
+      );
+      if (matched) return matched.departmentName;
+      if (categories.includes(userDeptRaw)) return userDeptRaw;
+    }
+    return deptList[0]?.departmentName || "General Civic Notice";
+  };
 
   const fetchAnnouncements = async () => {
     try {
@@ -84,12 +98,12 @@ export function Announcements() {
           setDepartments(list);
           setForm((prev) => ({
             ...prev,
-            category: list[0].departmentName || prev.category,
+            category: resolveDefaultCategory(list),
           }));
         }
       })
       .catch(() => {});
-  }, []);
+  }, [userDeptRaw]);
 
   const handleCreateAnnouncement = async (e) => {
     e.preventDefault();
@@ -130,7 +144,7 @@ export function Announcements() {
       setForm({
         title: "",
         message: "",
-        category: "Roads & Infrastructure",
+        category: resolveDefaultCategory(),
         priority: "Medium",
         targetWard: "All Wards",
         expiresIn: "24_hours",
