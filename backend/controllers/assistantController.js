@@ -456,22 +456,19 @@ function isComplaintFlaggedForReview(c) {
 
 function detectOfficerIntent(message = "") {
   const text = String(message || "").toLowerCase();
-  if (/\b(notice|advisory|broadcast|maintenance|shutdown|outage|alert citizen|draft notice)\b/i.test(text)) {
+  if (/\b(notices?|advisory|advisories|broadcasts?|maintenance|shutdowns?|outages?|alert citizens?|draft notice)\b/i.test(text)) {
     return "officer_notice";
   }
-  if (/\b(flag|review|manual|fake|synthetic|warning|verify|suspicious|reopen|need info)\b/i.test(text)) {
+  if (/\b(flag(?:ged|s)?|reviews?|manual|fake|synthetic|warnings?|verif\w+|suspicious|reopen(?:ed)?|needs?\s*info)\b/i.test(text)) {
     return "officer_review";
   }
-  if (/\b(directive|memo|sop|guideline|policy|sla rule|triage|re-?route|reject)\b/i.test(text)) {
+  if (/\b(directives?|memos?|sops?|guidelines?|polic\w+|sla rules?|triage|re-?route|reject\w*)\b/i.test(text)) {
     return "officer_directives";
-  }
-  if (/\b(queue|pending|active|assigned|complaint|status|backlog|urgent|critical|summary|overview)\b/i.test(text)) {
-    return "officer_queue";
   }
   if (/\b(report pothole|file complaint|draft complaint|submit grievance|my grievance)\b/i.test(text)) {
     return "cross_role_citizen";
   }
-  if (/\b(all officer|suspend user|delete officer|system wide|all departments overview)\b/i.test(text)) {
+  if (/\b(all officers?|suspend\w*\s+user|delete officer|system wide|all departments? overview)\b/i.test(text)) {
     return "cross_role_admin";
   }
   return "officer_queue";
@@ -479,14 +476,14 @@ function detectOfficerIntent(message = "") {
 
 function detectAdminIntent(message = "") {
   const text = String(message || "").toLowerCase();
-  if (/\b(directive|memo|order|issue|dispatch|draft directive|instruct officer)\b/i.test(text)) {
+  if (/\b(directives?|memos?|orders?|dispatch|draft directive|instruct officers?)\b/i.test(text)) {
     return "admin_directive";
   }
-  if (/\b(officer|workload|staff|performance|suspend|caseload|department head)\b/i.test(text)) {
-    return "admin_officers";
-  }
-  if (/\b(escalat|critical|reject|manual review|flagged|fake|synthetic|audit|reopen|tamper)\b/i.test(text)) {
+  if (/\b(escalat\w*|critical|reject\w*|manual review|flag(?:ged|s)?|fake|synthetic|reopen\w*|tamper\w*)\b/i.test(text)) {
     return "admin_escalations";
+  }
+  if (/\b(officers?|workloads?|staff|performance|suspend\w*|caseloads?|department heads?)\b/i.test(text)) {
+    return "admin_officers";
   }
   if (/\b(report pothole|file complaint|draft my complaint|112 emergency)\b/i.test(text)) {
     return "cross_role_citizen";
