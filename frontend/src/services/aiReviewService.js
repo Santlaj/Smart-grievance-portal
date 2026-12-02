@@ -1,4 +1,5 @@
 // AI Review Service for Grievance Redressal and Fraud/Duplicate Detection
+import api from "../utils/api";
 
 const CATEGORY_KEYWORDS = {
   "Roads & Infrastructure": ["pothole", "road", "tar", "footpath", "bridge", "divider", "crater", "asphalt", "traffic signal"],
@@ -246,6 +247,17 @@ export const aiReviewService = {
       unclearList,
       reverificationList,
     };
+  },
+
+  // Classify uploaded image with Gemini Vision + forensic check
+  classifyEvidenceImage: async ({ image, title, description, category }) => {
+    const response = await api.post("/ai/classify-image", {
+      image,
+      title,
+      description,
+      category,
+    });
+    return response.data;
   },
 };
 

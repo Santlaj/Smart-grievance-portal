@@ -914,6 +914,36 @@ export function ComplaintDetails() {
                   </span>
                 </div>
 
+                {(() => {
+                  const imgCls = complaint.imageClassification || aiVal.imageClassification;
+                  if (!imgCls?.detected) return null;
+                  return (
+                    <div className="p-3 rounded-xl bg-blue-50/50 border border-blue-100 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-navy">AI Vision Detection</span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            imgCls.matchesComplaint === false
+                              ? "bg-rose-50 text-rose-700 border-rose-200"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                          }`}
+                        >
+                          {imgCls.matchesComplaint === false ? "Mismatch Flagged" : "Verified Match"}
+                          {imgCls.confidence ? ` (${Math.round(imgCls.confidence * 100)}%)` : ""}
+                        </span>
+                      </div>
+                      {Array.isArray(imgCls.objects) && imgCls.objects.length > 0 && (
+                        <p className="text-[11px] text-slate-700">
+                          <strong>Detected Objects:</strong> {imgCls.objects.join(", ")}
+                        </p>
+                      )}
+                      {imgCls.description && (
+                        <p className="text-[11px] text-slate-600">{imgCls.description}</p>
+                      )}
+                    </div>
+                  );
+                })()}
+
                 {aiVal.warnings && aiVal.warnings.length > 0 && (
                   <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
                     <span className="text-[10px] font-black uppercase text-amber-900 block">AI Warnings:</span>

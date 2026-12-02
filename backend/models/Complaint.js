@@ -206,6 +206,11 @@ const complaintSchema = new mongoose.Schema(
       default: null,
     },
 
+    imageClassification: {
+      type: Object,
+      default: null,
+    },
+
     citizenSatisfaction: {
       type: Object,
       default: () => ({

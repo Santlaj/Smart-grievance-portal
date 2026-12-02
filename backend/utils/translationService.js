@@ -239,23 +239,27 @@ async function translateWithGemini(text, targetLang, sourceLang = "auto") {
     const targetLangName = langNames[targetLang] || targetLang;
     const prompt = `Translate the following text accurately into ${targetLangName}. Keep municipal terminology natural and precise. Return ONLY the translated text without explanations, quotes, or formatting:\n\n${text}`;
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1000,
-        },
-      }),
-    });
+    const geminiModels = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite-preview", "gemini-flash-latest"];
+    for (const modelName of geminiModels) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.2,
+            maxOutputTokens: 1000,
+          },
+        }),
+      });
 
-    if (response.ok) {
-      const data = await response.json();
-      const translated = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-      if (translated) return translated;
+      if (response.ok) {
+        const data = await response.json();
+        const translated = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+        if (translated) return translated;
+      }
+      if (![404, 429, 503].includes(response.status)) break;
     }
   } catch (err) {
     console.warn("Gemini translation API request failed, falling back to local engine:", err.message);

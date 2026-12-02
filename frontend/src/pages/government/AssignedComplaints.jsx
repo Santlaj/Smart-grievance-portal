@@ -588,6 +588,44 @@ export function AssignedComplaints() {
                         No photographic evidence attached
                       </div>
                     )}
+                    {(() => {
+                      const imgCls =
+                        activeComplaint.imageClassification ||
+                        activeComplaint.aiValidation?.imageClassification;
+                      if (!imgCls || (!imgCls.detected && !imgCls.description)) return null;
+                      return (
+                        <div
+                          className={`rounded-xl border p-3 text-xs space-y-1 ${
+                            imgCls.matchesComplaint === false
+                              ? "border-rose-200 bg-rose-50 text-rose-900"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                            <span>
+                              AI Vision Analysis:{" "}
+                              {imgCls.matchesComplaint === false
+                                ? "Image Mismatch / Unrelated Evidence"
+                                : "Matches Reported Grievance"}
+                              {imgCls.confidence ? ` (${Math.round(imgCls.confidence * 100)}%)` : ""}
+                            </span>
+                            {imgCls.category && (
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/80 border border-current/20">
+                                {imgCls.category}
+                              </span>
+                            )}
+                          </div>
+                          {Array.isArray(imgCls.objects) && imgCls.objects.length > 0 && (
+                            <p className="text-[11px]">
+                              <strong>Detected Objects:</strong> {imgCls.objects.join(", ")}
+                            </p>
+                          )}
+                          {imgCls.description && (
+                            <p className="text-[11px] opacity-90">{imgCls.description}</p>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   {/* Before / After Resolution Proof if available */}
@@ -701,6 +739,45 @@ export function AssignedComplaints() {
                           : "No Photo"}
                       </span>
                     </div>
+
+                    {(() => {
+                      const imgCls =
+                        activeComplaint.imageClassification ||
+                        activeComplaint.aiValidation?.imageClassification;
+                      if (!imgCls?.detected) return null;
+                      return (
+                        <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5 text-[11px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-700">AI Vision Detection</span>
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                imgCls.matchesComplaint === false
+                                  ? "bg-rose-50 text-rose-700 border-rose-200"
+                                  : "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              }`}
+                            >
+                              {imgCls.matchesComplaint === false ? "Mismatch" : "Matches Report"}
+                              {imgCls.confidence ? ` (${Math.round(imgCls.confidence * 100)}%)` : ""}
+                            </span>
+                          </div>
+                          {Array.isArray(imgCls.objects) && imgCls.objects.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {imgCls.objects.map((obj, idx) => (
+                                <span
+                                  key={idx}
+                                  className="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold"
+                                >
+                                  {obj}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {imgCls.description && (
+                            <p className="text-slate-600 leading-snug">{imgCls.description}</p>
+                          )}
+                        </div>
+                      );
+                    })()}
 
                     {activeComplaint.aiValidation?.warnings?.length > 0 && (
                       <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] space-y-1">

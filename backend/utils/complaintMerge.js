@@ -248,12 +248,35 @@ function areSameComplaints(a, b) {
   const hashB = b.evidenceAnalysis?.dHash;
   const imageMatch = Boolean(hashA && hashB && computeHammingDistance(hashA, hashB) <= 8);
 
-  if (typesA.size > 0 || typesB.size > 0) {
-    // One complaint specifies a clear issue subtype and the other uses custom wording
-    return directOverlap >= 2 && (jaccard >= 0.45 || (imageMatch && jaccard >= 0.25));
+  const clsA = a.imageClassification || a.aiValidation?.imageClassification;
+  const clsB = b.imageClassification || b.aiValidation?.imageClassification;
+  let sharedVisionObject = false;
+  if (clsA?.detected && clsB?.detected) {
+    const objsA = new Set((clsA.objects || []).map((o) => String(o).toLowerCase().trim()).filter(Boolean));
+    const objsB = new Set((clsB.objects || []).map((o) => String(o).toLowerCase().trim()).filter(Boolean));
+    for (const o of objsA) {
+      if (objsB.has(o)) {
+        sharedVisionObject = true;
+        break;
+      }
+    }
+    if (objsA.size > 0 && objsB.size > 0 && !sharedVisionObject && jaccard < 0.35) {
+      return false;
+    }
   }
 
-  return directOverlap >= 2 && (jaccard >= 0.45 || (imageMatch && jaccard >= 0.2));
+  if (typesA.size > 0 || typesB.size > 0) {
+    // One complaint specifies a clear issue subtype and the other uses custom wording
+    return (
+      (directOverlap >= 2 && (jaccard >= 0.45 || (imageMatch && jaccard >= 0.25))) ||
+      (sharedVisionObject && jaccard >= 0.2)
+    );
+  }
+
+  return (
+    (directOverlap >= 2 && (jaccard >= 0.45 || (imageMatch && jaccard >= 0.2))) ||
+    (sharedVisionObject && jaccard >= 0.25)
+  );
 }
 
 function findDuplicateGroups(complaints = []) {

@@ -1,4 +1,5 @@
 const { analyzeCivicImage, computeHammingDistance } = require("./aiVisionAnalyzer");
+const { classifyComplaintImage } = require("./imageClassificationService");
 const { isSameLocation, detectIssueTypes } = require("./complaintMerge");
 
 // Department Taxonomy
@@ -89,7 +90,7 @@ function computeTextSimilarity(textA = "", textB = "") {
  * @param {Array} existingComplaints - Active complaints for duplicate detection
  * @returns {Object} Full AI validation report & recommended workflow status
  */
-async function validateCivicComplaint(complaintData = {}, existingComplaints = []) {
+async function validateCivicComplaint(complaintData = {}, existingComplaints = [], options = {}) {
   try {
     let activeList = [];
     if (Array.isArray(existingComplaints)) {
@@ -197,10 +198,11 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
     }
 
     // =========================================================================
-    // 4. Image Validation & Forensic Relevance
+    // 4. Image Validation, Forensic Checks & Gemini Vision Classification
     // =========================================================================
     let imageRelevance = "Relevant Evidence";
     let authenticityScore = 95;
+    let imageClassification = null;
     const hasImage = Boolean(
       image &&
         typeof image === "string" &&
@@ -215,15 +217,49 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
       authenticityScore = 50;
       warnings.push("No photographic evidence provided; on-site physical verification required.");
     } else {
-      const vision = analyzeCivicImage(image, detectedCategory, title);
+      const [vision, visionClass] = await Promise.all([
+        Promise.resolve(analyzeCivicImage(image, detectedCategory, title)),
+        classifyComplaintImage(
+          {
+            image,
+            title,
+            description,
+            category: selectedCategory || detectedCategory,
+          },
+          options.visionOptions || {}
+        ),
+      ]);
+
       authenticityScore = vision.authenticityScore;
       complaintData.dHash = vision.dHash;
+      imageClassification = visionClass;
 
       if (vision.isSynthetic) {
         imageRelevance = "Synthetic / AI-Generated Graphic";
         warnings.push(
           "Digital metadata audit detected AI-generated / Canva export signatures (not an authentic camera photo)."
         );
+      } else if (
+        visionClass &&
+        visionClass.detected &&
+        (visionClass.matchesComplaint === false || visionClass.category === "Unrelated / Non-Civic")
+      ) {
+        imageRelevance = "Image Mismatch (Unrelated Photo Detected)";
+        authenticityScore = Math.min(authenticityScore, 35);
+        const objectSummary = visionClass.objects?.length
+          ? visionClass.objects.join(", ")
+          : visionClass.category;
+        warnings.push(
+          `AI Vision Mismatch: Image shows "${objectSummary}" (${visionClass.description || visionClass.category}), which does not match "${selectedCategory || detectedCategory}".`
+        );
+      } else if (
+        visionClass &&
+        visionClass.detected &&
+        visionClass.matchesComplaint === true &&
+        visionClass.confidence >= 0.7
+      ) {
+        imageRelevance = "Verified Civic Evidence (AI Vision Confirmed)";
+        authenticityScore = Math.max(authenticityScore, Math.round(visionClass.confidence * 100));
       } else if (vision.isInappropriateOrUnrelated) {
         imageRelevance = "Inappropriate / Unrelated Photo";
         warnings.push(...(vision.reasons || ["Uploaded photo is unrelated to municipal infrastructure issues."]));
@@ -340,11 +376,16 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
       recommendedDepartment: bestDept,
       imageRelevance,
       authenticityScore,
+      imageClassification,
       evidenceAnalysis: {
         imageIntegrity: imageRelevance,
         confidence: authenticityScore >= 70 ? "High" : authenticityScore >= 40 ? "Medium" : "Low",
         duplicateRisk: duplicateProbability >= 70 ? "High" : isPossibleDuplicate ? "Medium" : "Low",
         dHash: complaintData.dHash || "",
+        visualCategory: imageClassification?.detected ? imageClassification.category : "",
+        detectedObjects: imageClassification?.objects || [],
+        visionConfidence: imageClassification?.confidence ?? null,
+        visionDescription: imageClassification?.description || "",
       },
       duplicateProbability,
       isPossibleDuplicate,

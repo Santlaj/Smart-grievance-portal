@@ -195,6 +195,7 @@ const submitComplaint = async (req, res) => {
           location: location || "Not specified",
           coordinates: validCoordinates,
           evidenceAnalysis: aiValidation.evidenceAnalysis,
+          imageClassification: aiValidation.imageClassification || null,
         };
 
         const existingMatch = activeCandidates.find((c) => areSameComplaints(c, candidatePreview));
@@ -315,6 +316,7 @@ const submitComplaint = async (req, res) => {
         priority: aiValidation.priority || "Medium",
         image: storedImage,
         evidenceAnalysis: aiValidation.evidenceAnalysis,
+        imageClassification: aiValidation.imageClassification || null,
         citizen: req.user._id,
         status: initialStatus,
         isClosed: false,
@@ -470,6 +472,7 @@ const submitComplaint = async (req, res) => {
       isClosed: false,
       image: storedImage,
       evidenceAnalysis: aiValidation.evidenceAnalysis,
+      imageClassification: aiValidation.imageClassification || null,
       aiFlag: aiValidation.warnings?.length > 0 ? aiValidation.warnings[0] : "Verified Civic Complaint",
       authenticityScore: aiValidation.authenticityScore || 90,
       aiValidation,

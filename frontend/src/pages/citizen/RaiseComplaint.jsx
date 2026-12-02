@@ -110,6 +110,8 @@ export function RaiseComplaint() {
 
   // AI category suggestion
   const [aiCategory, setAiCategory] = useState(null);
+  const [visionResult, setVisionResult] = useState(null);
+  const [checkingVision, setCheckingVision] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [createdComplaint, setCreatedComplaint] = useState(null);
@@ -156,6 +158,52 @@ export function RaiseComplaint() {
     toast.success(`Category set to "${catName}"`);
   };
 
+  const downscaleDataUrl = (dataUrl) =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 768;
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round((img.width || maxDim) * scale));
+        const h = Math.max(1, Math.round((img.height || maxDim) * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(dataUrl);
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          resolve(canvas.toDataURL("image/jpeg", 0.78));
+        } catch {
+          resolve(dataUrl);
+        }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    });
+
+  const runVisionCheck = async (dataUrl) => {
+    if (!dataUrl) return;
+    setCheckingVision(true);
+    try {
+      const compactImage = await downscaleDataUrl(dataUrl);
+      const res = await aiReviewService.classifyEvidenceImage({
+        image: compactImage,
+        title: formData.title,
+        description: formData.description,
+        category: formData.category || aiCategory?.suggestedCategory || "",
+      });
+      setVisionResult(res);
+      if (res?.detected && res?.matchesComplaint === false) {
+        toast.warning("Photo may not match your reported complaint category. Review the AI Vision note below.");
+      }
+    } catch {
+      setVisionResult(null);
+    } finally {
+      setCheckingVision(false);
+    }
+  };
+
   const processFile = (file) => {
     if (!file) return;
 
@@ -177,7 +225,9 @@ export function RaiseComplaint() {
         name: file.name,
         size: (file.size / (1024 * 1024)).toFixed(2) + " MB",
       });
+      setVisionResult(null);
       toast.success("Photo evidence loaded successfully");
+      runVisionCheck(reader.result);
     };
     reader.readAsDataURL(file);
   };
@@ -430,6 +480,36 @@ export function RaiseComplaint() {
                 {createdComplaint.department?.departmentName || createdComplaint.category}
               </span>
             </div>
+            {createdComplaint.imageClassification?.detected && (
+              <div
+                className={`rounded-xl border p-3 text-[11px] space-y-1 ${
+                  createdComplaint.imageClassification.matchesComplaint === false
+                    ? "border-rose-200 bg-rose-50 text-rose-800"
+                    : "border-emerald-200 bg-emerald-50 text-emerald-800"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 font-bold">
+                  <span>
+                    AI Vision:{" "}
+                    {createdComplaint.imageClassification.matchesComplaint === false
+                      ? "Image Mismatch Flagged (Manual Review)"
+                      : "Photo Verified"}
+                  </span>
+                  {createdComplaint.imageClassification.confidence ? (
+                    <span>{Math.round(createdComplaint.imageClassification.confidence * 100)}%</span>
+                  ) : null}
+                </div>
+                {createdComplaint.imageClassification.objects?.length > 0 && (
+                  <p>
+                    <strong>Detected:</strong> {createdComplaint.imageClassification.objects.join(", ")} (
+                    {createdComplaint.imageClassification.category})
+                  </p>
+                )}
+                {createdComplaint.imageClassification.description && (
+                  <p>{createdComplaint.imageClassification.description}</p>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -456,6 +536,7 @@ export function RaiseComplaint() {
                 setImagePreview(null);
                 setImageFile(null);
                 setImageFileMeta(null);
+                setVisionResult(null);
                 fetchGpsLocation(true);
               }}
               className="flex-1"
@@ -713,46 +794,109 @@ export function RaiseComplaint() {
 
               {/* Thumbnail + Verification Status Strip */}
               {imagePreview ? (
-                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-                  <div className="flex items-center gap-2">
-                    <div className="relative h-12 w-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
-                      <img
-                        src={imagePreview}
-                        alt="Uploaded evidence preview"
-                        className="h-full w-full object-cover"
-                      />
+                <div className="space-y-2.5 pt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5">
+                    <div className="flex items-center gap-2">
+                      <div className="relative h-12 w-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
+                        <img
+                          src={imagePreview}
+                          alt="Uploaded evidence preview"
+                          className="h-full w-full object-cover"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setImagePreview(null);
+                            setImageFile(null);
+                            setImageFileMeta(null);
+                            setVisionResult(null);
+                          }}
+                          className="absolute top-0.5 right-0.5 rounded-full bg-black/75 p-0.5 text-white hover:bg-black cursor-pointer"
+                          title="Remove photo"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
                       <button
                         type="button"
-                        onClick={() => {
-                          setImagePreview(null);
-                          setImageFile(null);
-                          setImageFileMeta(null);
-                        }}
-                        className="absolute top-0.5 right-0.5 rounded-full bg-black/75 p-0.5 text-white hover:bg-black cursor-pointer"
-                        title="Remove photo"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="h-12 px-2.5 rounded-xl border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-blue-600 transition cursor-pointer flex items-center gap-1"
                       >
-                        <X className="h-3 w-3" />
+                        <Plus className="h-3 w-3" />
+                        <span>Replace</span>
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      className="h-12 px-2.5 rounded-xl border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-blue-600 transition cursor-pointer flex items-center gap-1"
-                    >
-                      <Plus className="h-3 w-3" />
-                      <span>Replace</span>
-                    </button>
-                  </div>
 
-                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 flex-1 min-w-[140px]">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                    <div className="min-w-0">
-                      <p className="font-bold text-emerald-900 leading-tight">Attached</p>
-                      <p className="text-[10px] text-emerald-700 truncate">
-                        {imageFileMeta?.size}
-                      </p>
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 flex-1 min-w-[140px]">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="font-bold text-emerald-900 leading-tight">Attached</p>
+                          <p className="text-[10px] text-emerald-700 truncate">
+                            {imageFileMeta?.size}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={checkingVision}
+                        onClick={() => runVisionCheck(imagePreview)}
+                        className="shrink-0 rounded-lg bg-white border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
+                      >
+                        {checkingVision ? "Checking..." : "Re-check"}
+                      </button>
                     </div>
                   </div>
+
+                  {checkingVision && (
+                    <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-medium text-blue-800 flex items-center gap-2">
+                      <Sparkles className="h-3.5 w-3.5 text-blue-600 animate-pulse shrink-0" />
+                      <span>Verifying photo contents with Gemini Vision AI...</span>
+                    </div>
+                  )}
+
+                  {!checkingVision && visionResult && (visionResult.detected || visionResult.isSynthetic || visionResult.matchesComplaint === false) && (
+                    <div
+                      className={`rounded-xl border p-3 text-[11px] space-y-1 ${
+                        visionResult.matchesComplaint === false
+                          ? "border-rose-200 bg-rose-50 text-rose-900"
+                          : "border-emerald-200 bg-emerald-50 text-emerald-900"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-bold">
+                        <span className="inline-flex items-center gap-1.5">
+                          {visionResult.matchesComplaint === false ? (
+                            <AlertTriangle className="h-3.5 w-3.5 text-rose-600 shrink-0" />
+                          ) : (
+                            <Sparkles className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                          )}
+                          <span>
+                            {visionResult.matchesComplaint === false
+                              ? "Wrong / Mismatched Photo Detected"
+                              : `Photo Verified (${Math.round((visionResult.confidence || 0.85) * 100)}%)`}
+                          </span>
+                        </span>
+                        {visionResult.category && visionResult.category !== "Unverified" && (
+                          <span className="text-[10px] font-bold opacity-80">{visionResult.category}</span>
+                        )}
+                      </div>
+                      {visionResult.objects?.length > 0 && (
+                        <p>
+                          <strong>Detected in Photo:</strong> {visionResult.objects.join(", ")}
+                        </p>
+                      )}
+                      {(visionResult.description || visionResult.forensicReasons?.[0]) && (
+                        <p className="opacity-90 leading-snug">
+                          {visionResult.description || visionResult.forensicReasons?.[0]}
+                        </p>
+                      )}
+                      {visionResult.matchesComplaint === false && (
+                        <p className="font-semibold text-rose-700 pt-0.5">
+                          This photo does not appear to match your &ldquo;{formData.category || formData.title || "reported"}&rdquo; issue. Please upload the correct photo or it will be flagged for Manual Review.
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400 text-center">
