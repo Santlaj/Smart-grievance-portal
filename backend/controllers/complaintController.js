@@ -24,6 +24,15 @@ const isCitizenMatch = (citizenField, user) => {
   );
 };
 
+const isComplaintOwnedByCitizen = (complaint, user) => {
+  if (!complaint || !user) return false;
+  if (isCitizenMatch(complaint.citizen, user)) return true;
+  if (Array.isArray(complaint.coCitizens)) {
+    return complaint.coCitizens.some((co) => isCitizenMatch(co, user));
+  }
+  return false;
+};
+
 // Helper to resolve Department model ID for a department name or keyword
 async function resolveDepartment(deptName) {
   const rawName = (deptName || "").trim();
@@ -433,21 +442,23 @@ const getMyComplaints = async (req, res) => {
     if (getIsConnected()) {
       const cacheKey = `complaints:my:${req.user._id}:${history === "true"}:${all === "true"}`;
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
-        let filter = { citizen: req.user._id };
+        const andConditions = [
+          { isMerged: { $ne: true } },
+          { $or: [{ citizen: req.user._id }, { coCitizens: req.user._id }] },
+        ];
 
         if (history === "true") {
-          // Only closed or resolved archive
-          filter.$or = [
-            { isClosed: true },
-            { status: "Closed" },
-          ];
+          andConditions.push({
+            $or: [{ isClosed: true }, { status: "Closed" }],
+          });
         } else if (all !== "true") {
-          // Default: Active complaints only! (Closed complaints excluded from active dashboard)
-          filter.isClosed = { $ne: true };
-          filter.status = { $ne: "Closed" };
+          andConditions.push({ isClosed: { $ne: true } });
+          andConditions.push({ status: { $ne: "Closed" } });
         }
 
-        return Complaint.find(filter)
+        return Complaint.find({ $and: andConditions })
+          .populate("citizen", "name email")
+          .populate("coCitizens", "name email")
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -457,13 +468,9 @@ const getMyComplaints = async (req, res) => {
       return res.status(200).json(data);
     }
 
-    const userId = String(req.user._id || "");
-    const userEmail = String(req.user.email || "").toLowerCase();
-    let myItems = inMemoryComplaints.filter((c) => {
-      const cId = String(c.citizen?._id || c.citizen || "");
-      const cEmail = String(c.citizen?.email || "").toLowerCase();
-      return (userId && cId === userId) || (userEmail && cEmail === userEmail);
-    });
+    let myItems = inMemoryComplaints.filter(
+      (c) => !c.isMerged && isComplaintOwnedByCitizen(c, req.user)
+    );
 
     if (history === "true") {
       myItems = myItems.filter((c) => c.isClosed === true || c.status === "Closed");
@@ -484,17 +491,32 @@ const getComplaintById = async (req, res) => {
     let complaint = null;
     if (getIsConnected() && mongoose.Types.ObjectId.isValid(req.params.id)) {
       const { data } = await getOrSetCache(`complaint:${req.params.id}`, 45, async () => {
-        return Complaint.findById(req.params.id)
+        let doc = await Complaint.findById(req.params.id)
           .populate("citizen", "name email")
+          .populate("coCitizens", "name email")
           .populate("department", "departmentName slaHours slaLabel")
           .populate("assignedOfficer", "name email")
           .lean();
+        if (doc && doc.isMerged && doc.mergedInto) {
+          const primaryDoc = await Complaint.findById(doc.mergedInto)
+            .populate("citizen", "name email")
+            .populate("coCitizens", "name email")
+            .populate("department", "departmentName slaHours slaLabel")
+            .populate("assignedOfficer", "name email")
+            .lean();
+          if (primaryDoc) doc = primaryDoc;
+        }
+        return doc;
       });
       complaint = data;
     } else {
       complaint = inMemoryComplaints.find(
-        (c) => String(c._id) === String(req.params.id) || String(c.complaintNumber || "").toLowerCase() === String(req.params.id).toLowerCase()
+        (c) => String(c._id) === String(req.params.id) || (!c.isMerged && String(c.complaintNumber || "").toLowerCase() === String(req.params.id).toLowerCase())
       );
+      if (complaint && complaint.isMerged && complaint.mergedInto) {
+        const primaryMem = inMemoryComplaints.find((c) => String(c._id) === String(complaint.mergedInto));
+        if (primaryMem) complaint = primaryMem;
+      }
     }
 
     if (!complaint) {
@@ -502,9 +524,9 @@ const getComplaintById = async (req, res) => {
     }
 
     // Role-based authorization: officers & admins can view assigned / permitted;
-    // Citizens can ONLY view their own filed complaints.
+    // Citizens can view complaints they filed or co-filed (via merged duplicates).
     const isOfficer = req.user.role === "officer" || req.user.role === "admin";
-    if (!isOfficer && !isCitizenMatch(complaint.citizen, req.user)) {
+    if (!isOfficer && !isComplaintOwnedByCitizen(complaint, req.user)) {
       return res.status(403).json({
         message: "Access denied. Citizens can only view complaints they are authorized to access.",
       });
@@ -534,7 +556,7 @@ const confirmSatisfaction = async (req, res) => {
     }
 
     if (complaint) {
-      if (!isCitizenMatch(complaint.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(complaint, req.user)) {
         return res.status(403).json({ message: "Unauthorized: You can only confirm satisfaction for your own complaints." });
       }
 
@@ -653,7 +675,7 @@ const confirmSatisfaction = async (req, res) => {
     // In-memory fallback
     const item = inMemoryComplaints.find((c) => String(c._id) === String(id));
     if (!item) return res.status(404).json({ message: "Complaint not found." });
-    if (!isCitizenMatch(item.citizen, req.user)) {
+    if (!isComplaintOwnedByCitizen(item, req.user)) {
       return res.status(403).json({ message: "Unauthorized: You can only confirm satisfaction for your own complaints." });
     }
 
@@ -730,7 +752,7 @@ const provideMoreInfo = async (req, res) => {
     }
 
     if (complaint) {
-      if (!isCitizenMatch(complaint.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(complaint, req.user)) {
         return res.status(403).json({ message: "Unauthorized." });
       }
 
@@ -772,7 +794,7 @@ const provideMoreInfo = async (req, res) => {
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(id));
     if (item) {
-      if (!isCitizenMatch(item.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(item, req.user)) {
         return res.status(403).json({ message: "Unauthorized." });
       }
       item.description = `${item.description}\n\n[Citizen Additional Information]: ${additionalDetails.trim()}`;
@@ -854,7 +876,7 @@ const submitFeedback = async (req, res) => {
     }
 
     if (complaint) {
-      if (!isCitizenMatch(complaint.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(complaint, req.user)) {
         return res.status(403).json({ message: "Unauthorized to submit feedback on this complaint" });
       }
 
@@ -889,7 +911,7 @@ const submitFeedback = async (req, res) => {
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(req.params.id));
     if (item) {
-      if (!isCitizenMatch(item.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(item, req.user)) {
         return res.status(403).json({ message: "Unauthorized to submit feedback on this complaint" });
       }
       item.feedback = {
@@ -928,7 +950,7 @@ const reopenComplaint = async (req, res) => {
     }
 
     if (complaint) {
-      if (!isCitizenMatch(complaint.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(complaint, req.user)) {
         return res.status(403).json({ message: "Unauthorized to re-open this complaint" });
       }
 
@@ -968,7 +990,7 @@ const reopenComplaint = async (req, res) => {
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(req.params.id));
     if (item) {
-      if (!isCitizenMatch(item.citizen, req.user)) {
+      if (!isComplaintOwnedByCitizen(item, req.user)) {
         return res.status(403).json({ message: "Unauthorized to re-open this complaint" });
       }
       item.status = "Reopened";

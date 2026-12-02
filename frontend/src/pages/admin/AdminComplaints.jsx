@@ -18,6 +18,7 @@ import {
   ShieldAlert,
   ArrowLeft,
   ChevronDown,
+  GitMerge,
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -43,19 +44,24 @@ export function AdminComplaints() {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedPriority, setSelectedPriority] = useState("All");
 
-  // Reassignment & Inspection Modal State
+  // Reassignment, Merge & Inspection Modal State
   const [inspectModal, setInspectModal] = useState(null);
   const [reassignModal, setReassignModal] = useState(null); // complaint object
   const [targetOfficerId, setTargetOfficerId] = useState("");
   const [reassigning, setReassigning] = useState(false);
+  const [duplicateGroups, setDuplicateGroups] = useState([]);
+  const [mergeModal, setMergeModal] = useState(null); // duplicate complaint to merge
+  const [mergeTargetId, setMergeTargetId] = useState("");
+  const [merging, setMerging] = useState(false);
 
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [compData, usersData, deptData] = await Promise.all([
+      const [compData, usersData, deptData, dupData] = await Promise.all([
         adminService.getAllComplaints({ all: "true" }),
         adminService.getUsers(),
         departmentService.getDepartments().catch(() => []),
+        adminService.getDuplicateSuggestions().catch(() => ({ groups: [] })),
       ]);
 
       if (Array.isArray(compData)) {
@@ -76,6 +82,7 @@ export function AdminComplaints() {
       if (Array.isArray(deptData)) {
         setDepartments(deptData);
       }
+      setDuplicateGroups(Array.isArray(dupData?.groups) ? dupData.groups : []);
     } catch {
       toast.error("Failed to load grievances.");
     } finally {
@@ -129,6 +136,39 @@ export function AdminComplaints() {
     }
   };
 
+  const handleAutoMergeAll = async () => {
+    setMerging(true);
+    try {
+      const res = await adminService.mergeComplaints({ autoMerge: true });
+      if ((res?.mergedCount || 0) > 0) {
+        toast.success(res.message || `Merged ${res.mergedCount} duplicate complaint(s).`);
+      } else {
+        toast.info("No duplicate complaints detected to merge.");
+      }
+      await loadAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Auto-merge failed.");
+    } finally {
+      setMerging(false);
+    }
+  };
+
+  const handleMergePair = async (primaryId, duplicateId) => {
+    if (!primaryId || !duplicateId || String(primaryId) === String(duplicateId)) return;
+    setMerging(true);
+    try {
+      const res = await adminService.mergeComplaints({ primaryId, duplicateId });
+      toast.success(res?.message || "Complaints merged under one shared ID.");
+      setMergeModal(null);
+      setMergeTargetId("");
+      await loadAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Failed to merge complaints.");
+    } finally {
+      setMerging(false);
+    }
+  };
+
   return (
     <AdminLayout>
       <div className="space-y-6">
@@ -139,21 +179,84 @@ export function AdminComplaints() {
               All Complaints
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-xl">
-              View grievances across all departments and assign or reassign officers.
+              View grievances across all departments, merge duplicates under a shared ID, and assign officers.
             </p>
           </div>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadAll}
-            disabled={loading}
-            className="font-semibold rounded-xl text-xs shrink-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleAutoMergeAll}
+              disabled={merging || loading}
+              className="font-semibold rounded-xl text-xs border-blue-200 text-blue-700 hover:bg-blue-50"
+            >
+              <GitMerge className="h-3.5 w-3.5 mr-1.5" />
+              <span>{merging ? "Merging..." : "Auto-Merge Duplicates"}</span>
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadAll}
+              disabled={loading}
+              className="font-semibold rounded-xl text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </Button>
+          </div>
         </div>
+
+        {/* Smart Duplicate Detection Banner */}
+        {duplicateGroups.length > 0 && (
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 shadow-2xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-extrabold text-amber-900">
+                <GitMerge className="h-4 w-4 text-amber-600" />
+                <span>
+                  {duplicateGroups.length} Duplicate Grievance Group{duplicateGroups.length === 1 ? "" : "s"} Detected (Same Issue &amp; Location)
+                </span>
+              </div>
+              <Button
+                size="sm"
+                onClick={handleAutoMergeAll}
+                disabled={merging}
+                className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs"
+              >
+                <GitMerge className="h-3.5 w-3.5 mr-1.5" />
+                <span>{merging ? "Merging..." : "Auto-Merge All"}</span>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+              {duplicateGroups.map((grp) => (
+                <div
+                  key={grp.primary._id}
+                  className="rounded-xl border border-amber-200 bg-white p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <p className="font-bold text-slate-900 truncate">
+                      <span className="text-blue-700">{grp.primary.complaintNumber}</span> ({grp.primary.title})
+                      {" ↔ "}
+                      {grp.duplicates.map((d) => d.complaintNumber).join(", ")}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                      {grp.primary.department} • {grp.primary.location}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={merging}
+                    onClick={() => handleMergePair(grp.primary._id, grp.duplicates[0]._id)}
+                    className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold text-[11px] transition cursor-pointer"
+                  >
+                    Merge to {grp.primary.complaintNumber}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Filter Controls */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-3">
@@ -256,7 +359,15 @@ export function AdminComplaints() {
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-black text-blue-700 text-sm">{code}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-black text-blue-700 text-sm">{code}</span>
+                        {(c.coCitizens?.length > 0 || c.mergedReports?.length > 0) && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-[10px] font-bold">
+                            <GitMerge className="h-3 w-3" />
+                            Merged ({1 + (c.mergedReports?.length || c.coCitizens?.length || 0)})
+                          </span>
+                        )}
+                      </div>
                       <div className="flex flex-wrap items-center gap-1.5">
                         <Badge variant={c.priority}>{c.priority}</Badge>
                         <Badge variant={c.status}>{c.status}</Badge>
@@ -299,6 +410,17 @@ export function AdminComplaints() {
                   </div>
 
                   <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMergeModal(c);
+                        setMergeTargetId("");
+                      }}
+                      className="font-semibold text-xs text-purple-700 hover:text-purple-900 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-lg transition cursor-pointer inline-flex items-center gap-1"
+                    >
+                      <GitMerge className="h-3.5 w-3.5" />
+                      <span>Merge</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setInspectModal(c)}
@@ -377,6 +499,27 @@ export function AdminComplaints() {
                 location={inspectModal.location}
                 heightClass="h-44"
               />
+
+              {Array.isArray(inspectModal.mergedReports) && inspectModal.mergedReports.length > 0 && (
+                <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3.5 space-y-2 text-xs">
+                  <div className="flex items-center gap-1.5 font-extrabold text-purple-900">
+                    <GitMerge className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Merged Duplicate Reports ({inspectModal.mergedReports.length})</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {inspectModal.mergedReports.map((rep, idx) => (
+                      <div key={idx} className="rounded-lg bg-white border border-purple-100 p-2.5 text-[11px]">
+                        <p className="font-bold text-slate-900">
+                          {rep.originalComplaintNumber || "Merged Report"} — {rep.title}
+                        </p>
+                        <p className="text-slate-500">
+                          Filed by {rep.citizenName || "Citizen"}{rep.citizenEmail ? ` (${rep.citizenEmail})` : ""}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {(inspectModal.image || inspectModal.resolutionImage) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -496,6 +639,88 @@ export function AdminComplaints() {
                     className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
                   >
                     {reassigning ? "Assigning…" : "Confirm Reassignment"}
+                  </Button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Modal: Merge Complaint Into Another (Shared ID & Citizen Visibility) */}
+        {mergeModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+            <div className="relative max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-center justify-between border-b pb-3">
+                <div className="flex items-center gap-2">
+                  <GitMerge className="h-5 w-5 text-purple-600" />
+                  <h3 className="font-extrabold text-slate-900 text-base">
+                    Merge Duplicate Complaint
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setMergeModal(null)}
+                  className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl bg-purple-50/70 border border-purple-100 text-xs space-y-1">
+                <p className="font-bold text-purple-900">
+                  Selected: {mergeModal.complaintNumber || `#GRV-${String(mergeModal._id).slice(-5)}`} — {mergeModal.title}
+                </p>
+                <p className="text-purple-700 text-[11px]">
+                  This complaint will merge into the target complaint below so both citizens share the target complaint ID and see live updates.
+                </p>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleMergePair(mergeTargetId, mergeModal._id);
+                }}
+                className="space-y-4 text-xs"
+              >
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-bold text-slate-700">Merge Into Primary Complaint *</Label>
+                  <select
+                    value={mergeTargetId}
+                    onChange={(e) => setMergeTargetId(e.target.value)}
+                    required
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
+                  >
+                    <option value="">Select primary complaint to keep</option>
+                    {complaints
+                      .filter((c) => String(c._id) !== String(mergeModal._id) && !c.isClosed && c.status !== "Closed")
+                      .map((c) => {
+                        const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
+                        return (
+                          <option key={c._id} value={c._id}>
+                            {code} — {c.title} ({c.citizen?.name || "Citizen"})
+                          </option>
+                        );
+                      })}
+                  </select>
+                </div>
+
+                <div className="pt-2 flex justify-end gap-2 border-t">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMergeModal(null)}
+                    className="font-bold rounded-xl"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={merging || !mergeTargetId}
+                    className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
+                  >
+                    {merging ? "Merging…" : "Confirm Merge"}
                   </Button>
                 </div>
               </form>

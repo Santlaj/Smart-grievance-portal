@@ -21,6 +21,16 @@ export const adminService = {
     return response.data;
   },
 
+  getDuplicateSuggestions: async () => {
+    const response = await api.get("/admin/merge-complaints");
+    return response.data;
+  },
+
+  mergeComplaints: async (payload) => {
+    const response = await api.post("/admin/merge-complaints", payload);
+    return response.data;
+  },
+
   assignOfficer: async ({ complaintId, officerId }) => {
     const response = await api.put("/admin/assign-officer", {
       complaintId,

@@ -308,7 +308,14 @@ export function MyComplaints() {
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-blue-700">{trackingId}</span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-black text-blue-700">{trackingId}</span>
+                            {(c.coCitizens?.length > 0 || c.mergedReports?.length > 0) && (
+                              <span className="rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-[10px] font-bold">
+                                Merged ({1 + (c.mergedReports?.length || c.coCitizens?.length || 0)})
+                              </span>
+                            )}
+                          </div>
                           <Badge variant={c.status}>{formatStatusLabel(c.status)}</Badge>
                         </div>
                         <h3 className="font-extrabold text-sm text-[#0B1736] truncate leading-snug">

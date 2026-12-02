@@ -194,6 +194,7 @@ export function AdminOfficers() {
           ? `Officer ${officer.name} has been SUSPENDED from portal access.`
           : `Officer ${officer.name} commission RESTORED to active service.`
       );
+      setActionType(null);
       await loadData();
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || "Status update failed");
@@ -259,6 +260,7 @@ export function AdminOfficers() {
     try {
       await adminService.deleteOfficer(off._id);
       toast.success(`Officer ${off.name} removed.`);
+      setActionType(null);
       loadData();
     } catch (err) {
       toast.error(err.response?.data?.message || "Failed to remove officer");
@@ -313,42 +315,66 @@ export function AdminOfficers() {
           onCreated={loadData}
         />
 
-        {/* ================= 2. DEPARTMENT TABS & SEARCH ================= */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex items-center gap-2 overflow-x-auto text-xs pb-1 lg:pb-0">
-            <button
-              type="button"
-              onClick={() => setSelectedDeptFilter("All")}
-              className={`px-3.5 py-2 rounded-xl font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                selectedDeptFilter === "All"
-                  ? "bg-[#0E1B38] text-white shadow-xs"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>All ({officers.length})</span>
-            </button>
+        {/* ================= 2. DEPARTMENT ICON FILTERS & SEARCH ================= */}
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center gap-3.5">
+            <div className="relative group">
+              <button
+                type="button"
+                onClick={() => setSelectedDeptFilter("All")}
+                title="All Departments"
+                aria-label="All Departments"
+                className={`relative grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer ${
+                  selectedDeptFilter === "All"
+                    ? "bg-[#0E1B38] text-white border-[#0E1B38] shadow-sm"
+                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                }`}
+              >
+                <Users className="h-5 w-5" />
+                <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
+                  {officers.length}
+                </span>
+              </button>
+              <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 group-hover:opacity-100 transition z-20 shadow-md">
+                All Departments
+              </span>
+            </div>
 
             {liveDepartments.map((dept) => {
               const Icon = dept.icon;
               const count = departmentOfficersMap[dept.name]?.length || 0;
               if (count === 0) return null;
+              const isSelected = selectedDeptFilter === dept.name;
               return (
-                <button
-                  key={dept.name}
-                  type="button"
-                  onClick={() => setSelectedDeptFilter(dept.name)}
-                  className={`px-3.5 py-2 rounded-xl font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                    selectedDeptFilter === dept.name
-                      ? "bg-[#0E1B38] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{dept.name.split(" ")[0]} ({count})</span>
-                </button>
+                <div key={dept.name} className="relative group">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDeptFilter(dept.name)}
+                    title={dept.name}
+                    aria-label={dept.name}
+                    className={`relative grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer ${
+                      isSelected
+                        ? "bg-[#0E1B38] text-white border-[#0E1B38] shadow-sm"
+                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" />
+                    <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
+                      {count}
+                    </span>
+                  </button>
+                  <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 group-hover:opacity-100 transition z-20 shadow-md">
+                    {dept.name}
+                  </span>
+                </div>
               );
             })}
+
+            {selectedDeptFilter !== "All" && (
+              <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
+                {selectedDeptFilter}
+              </span>
+            )}
           </div>
 
           <div className="relative w-full lg:w-72">
@@ -358,79 +384,272 @@ export function AdminOfficers() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search officer name, email, department…"
-              className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-purple-500 focus:bg-white transition"
+              className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
             />
           </div>
         </div>
 
-        {/* ================= 3. DEPARTMENT-WISE OFFICERS SECTIONS ================= */}
-        {selectedDeptFilter === "All" ? (
-          // View by Department Hierarchy
-          <div className="space-y-8">
-            {liveDepartments.map((dept) => {
-              const Icon = dept.icon;
-              const deptOfficersList = departmentOfficersMap[dept.name] || [];
-              if (deptOfficersList.length === 0) return null;
-              const totalCases = deptOfficersList.reduce((acc, o) => acc + (o.totalCases || 0), 0);
-              const resolvedCases = deptOfficersList.reduce((acc, o) => acc + (o.resolvedCases || 0), 0);
-              const efficiency = totalCases > 0 ? Math.round((resolvedCases / totalCases) * 100) : 0;
+        {/* ================= 3. OFFICERS TABLE ================= */}
+        <div className="rounded-3xl border border-slate-200 bg-white overflow-hidden shadow-card">
+          {filteredOfficers.length === 0 ? (
+            <div className="p-12 text-center text-slate-400">
+              <Users className="h-8 w-8 mx-auto text-slate-300 mb-2" />
+              <p className="text-base font-bold text-slate-700">No officers found</p>
+              <p className="text-xs text-slate-400 mt-1">Try switching departments or clearing your search.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-200">
+                  <tr>
+                    <th className="py-3.5 px-4">Officer</th>
+                    <th className="py-3.5 px-4">Department</th>
+                    <th className="py-3.5 px-4">Contact</th>
+                    <th className="py-3.5 px-4">Workload</th>
+                    <th className="py-3.5 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredOfficers.map((off) => {
+                    const isSuspended = !!off.isSuspended;
+                    const deptStyle = getDeptStyle(off.department);
+                    const DeptIcon = deptStyle.icon;
 
-              return (
-                <div key={dept.name} className="space-y-4">
-                  {/* Department Division Header */}
-                  <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-                    <div className="flex items-center gap-3">
-                      <div className={`grid h-10 w-10 place-items-center rounded-xl border ${dept.color}`}>
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h2 className="text-base font-extrabold text-slate-900 leading-tight">
-                          {dept.name}
-                        </h2>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {deptOfficersList.length} Commissioned Staff &bull; {totalCases} Total Grievances Handled
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      {totalCases > 0 && (
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
-                          {efficiency}% Resolved
-                        </span>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => openAddSection(dept.name)}
-                        className="text-xs font-bold rounded-lg border-dashed"
+                    return (
+                      <tr
+                        key={off._id}
+                        className={`transition ${
+                          isSuspended ? "bg-rose-50/30 hover:bg-rose-50/50" : "hover:bg-slate-50/80"
+                        }`}
                       >
-                        <PlusCircle className="h-3.5 w-3.5 mr-1 text-blue-600" />
-                        <span>Add Officer</span>
-                      </Button>
-                    </div>
-                  </div>
+                        {/* Officer Name & Status */}
+                        <td className="py-4 px-4 align-top">
+                          <div className="flex items-start gap-3">
+                            <div
+                              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-white font-extrabold text-xs shadow-2xs ${
+                                isSuspended ? "bg-rose-600" : "bg-[#0E1B38]"
+                              }`}
+                            >
+                              {off.name.charAt(0)}
+                            </div>
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-extrabold text-sm text-slate-900 leading-tight">
+                                  {off.name}
+                                </span>
+                                {isSuspended ? (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                                    <Lock className="h-2.5 w-2.5" /> Suspended
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active
+                                  </span>
+                                )}
+                              </div>
+                              {off.address && (
+                                <p className="text-[11px] text-slate-400 flex items-center gap-1 max-w-[220px] truncate">
+                                  <MapPin className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{off.address}</span>
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
 
-                  {/* Officer Cards Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-                    {deptOfficersList.map((off) => renderOfficerCard(off))}
+                        {/* Department */}
+                        <td className="py-4 px-4 align-top">
+                          <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px]">
+                            <DeptIcon className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                            <span>{off.department}</span>
+                          </span>
+                        </td>
+
+                        {/* Contact */}
+                        <td className="py-4 px-4 align-top space-y-1 text-[11px]">
+                          <p className="flex items-center gap-1.5 text-slate-700 font-medium">
+                            <Mail className="h-3 w-3 text-slate-400 shrink-0" />
+                            <span>{off.email}</span>
+                          </p>
+                          <p className="flex items-center gap-1.5 text-slate-500">
+                            <Phone className="h-3 w-3 text-slate-400 shrink-0" />
+                            <span>{off.phone || "No phone"}</span>
+                          </p>
+                        </td>
+
+                        {/* Workload */}
+                        <td className="py-4 px-4 align-top">
+                          {(off.totalCases || 0) > 0 ? (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <span className="font-extrabold text-slate-900">
+                                  {off.resolvedCases}/{off.totalCases} Resolved
+                                </span>
+                                <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                                  {off.resolutionRate}%
+                                </span>
+                              </div>
+                              {off.avgRating != null && off.avgRating !== "" && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600">
+                                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                  {off.avgRating} Rating
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 font-medium">No cases assigned</span>
+                          )}
+                        </td>
+
+                        {/* Actions */}
+                        <td className="py-4 px-4 align-top text-right">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setActiveOfficer(off);
+                              setActionType("manage");
+                            }}
+                            className="h-8 px-3 rounded-xl text-xs font-bold text-slate-700 hover:text-[#0E1B38] hover:bg-slate-100"
+                          >
+                            <Sliders className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
+                            <span>Manage</span>
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        {/* ================= MODAL 0: MANAGE OFFICER ACTIONS POPUP ================= */}
+        {actionType === "manage" && activeOfficer && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+            <div className="relative max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b pb-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl text-white font-extrabold text-sm ${
+                      activeOfficer.isSuspended ? "bg-rose-600" : "bg-[#0E1B38]"
+                    }`}
+                  >
+                    {activeOfficer.name.charAt(0)}
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-extrabold text-slate-900 text-base truncate">
+                      {activeOfficer.name}
+                    </h3>
+                    <p className="text-xs text-slate-500 truncate">
+                      {activeOfficer.department} • {activeOfficer.email}
+                    </p>
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          // Filtered View for Single Selected Department
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredOfficers.length === 0 ? (
-              <div className="col-span-full rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400">
-                <Users className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-                <p className="text-base font-bold text-slate-700">No officers found in this view</p>
-                <p className="text-xs text-slate-400 mt-1">Try switching departments or clearing search.</p>
+                <button
+                  type="button"
+                  onClick={() => setActionType(null)}
+                  className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
-            ) : (
-              filteredOfficers.map((off) => renderOfficerCard(off))
-            )}
+
+              <div className="grid grid-cols-1 gap-2 text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewDepartment(
+                      liveDepartments.some((d) => d.name === activeOfficer.department)
+                        ? activeOfficer.department
+                        : liveDepartments[0]?.name || ""
+                    );
+                    setActionType("transfer");
+                  }}
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-blue-200 hover:bg-blue-50/70 transition text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 font-bold text-slate-800">
+                    <ArrowRightLeft className="h-4 w-4 text-blue-600" />
+                    <span>Transfer Department</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActionType("directive")}
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-amber-200 hover:bg-amber-50/70 transition text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 font-bold text-slate-800">
+                    <Send className="h-4 w-4 text-amber-600" />
+                    <span>Send Executive Directive</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setActionType("password")}
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 transition text-left cursor-pointer"
+                >
+                  <span className="flex items-center gap-2.5 font-bold text-slate-800">
+                    <KeyRound className="h-4 w-4 text-slate-600" />
+                    <span>Reset Password</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                </button>
+
+                <Link
+                  to={`/admin/complaints?officer=${encodeURIComponent(activeOfficer.name)}`}
+                  className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-blue-200 hover:bg-blue-50/70 transition font-bold text-slate-800"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <ClipboardList className="h-4 w-4 text-blue-600" />
+                    <span>View {activeOfficer.name.split(" ")[0]}'s Assigned Queue</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
+                </Link>
+
+                <button
+                  type="button"
+                  onClick={() => handleToggleSuspend(activeOfficer)}
+                  className={`flex items-center justify-between p-3 rounded-xl border transition text-left cursor-pointer ${
+                    activeOfficer.isSuspended
+                      ? "border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 text-emerald-800"
+                      : "border-rose-200 hover:bg-rose-50/70 text-rose-700"
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5 font-bold">
+                    {activeOfficer.isSuspended ? (
+                      <>
+                        <Unlock className="h-4 w-4 text-emerald-600" />
+                        <span>Restore Officer Commission</span>
+                      </>
+                    ) : (
+                      <>
+                        <Lock className="h-4 w-4 text-rose-600" />
+                        <span>Suspend Officer Access</span>
+                      </>
+                    )}
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 opacity-60" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleDeleteOfficer(activeOfficer)}
+                  className="flex items-center justify-between p-3 rounded-xl border border-rose-200 hover:bg-rose-50 transition text-left cursor-pointer text-rose-700"
+                >
+                  <span className="flex items-center gap-2.5 font-bold">
+                    <Trash2 className="h-4 w-4 text-rose-600" />
+                    <span>Remove Officer</span>
+                  </span>
+                  <ArrowRight className="h-3.5 w-3.5 opacity-60" />
+                </button>
+              </div>
+            </div>
           </div>
         )}
 
@@ -658,211 +877,6 @@ export function AdminOfficers() {
       </div>
     </AdminLayout>
   );
-
-  // Helper renderer for each Officer Card with Admin Powers
-  function renderOfficerCard(off) {
-    const isSuspended = !!off.isSuspended;
-
-    return (
-      <div
-        key={off._id}
-        className={`rounded-3xl border bg-white p-6 shadow-card hover:shadow-lg transition-all space-y-4 flex flex-col justify-between ${
-          isSuspended ? "border-rose-300 bg-rose-50/20" : "border-slate-200"
-        }`}
-      >
-        <div className="space-y-4">
-          {/* Header Row */}
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className={`grid h-12 w-12 place-items-center rounded-2xl text-white font-extrabold text-base shadow-md ${
-                isSuspended ? "bg-rose-600" : "bg-purple-600"
-              }`}>
-                {off.name.charAt(0)}
-              </div>
-              <div>
-                <h3 className="font-extrabold text-base text-slate-900 leading-tight">
-                  {off.name}
-                </h3>
-                {isSuspended ? (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200 mt-0.5">
-                    <Lock className="h-3 w-3" /> Suspended by Admin
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200 mt-0.5">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active Commission
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {off.avgRating != null && off.avgRating !== "" && (
-              <div className="flex items-center gap-1 text-amber-500 font-black text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
-                <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                <span>{off.avgRating}</span>
-              </div>
-            )}
-          </div>
-
-          {/* Department Badge */}
-          <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-between text-xs font-bold text-slate-800">
-            <div className="flex items-center gap-2 truncate">
-              <Building2 className="h-4 w-4 text-purple-600 shrink-0" />
-              <span className="truncate">{off.department}</span>
-            </div>
-            <button
-              onClick={() => {
-                setActiveOfficer(off);
-                setNewDepartment(
-                  liveDepartments.some((d) => d.name === off.department)
-                    ? off.department
-                    : liveDepartments[0]?.name || ""
-                );
-                setActionType("transfer");
-              }}
-              title="Transfer to different department"
-              className="text-[10px] font-bold text-purple-600 hover:text-purple-800 hover:underline shrink-0 cursor-pointer ml-1"
-            >
-              Transfer &rarr;
-            </button>
-          </div>
-
-          {/* Contact Details */}
-          <div className="space-y-1.5 text-xs text-slate-600">
-            <p className="flex items-center gap-2 text-[11px]">
-              <Mail className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">{off.email}</span>
-            </p>
-            <p className="flex items-center gap-2 text-[11px]">
-              <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>{off.phone || "No phone registered"}</span>
-            </p>
-            <p className="flex items-center gap-2 text-[11px]">
-              <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">{off.address || "No office address set"}</span>
-            </p>
-          </div>
-
-          {/* Live Workload Metrics */}
-          {(off.totalCases || 0) > 0 && (
-            <div className="grid grid-cols-3 gap-2 pt-2 border-t text-center text-xs">
-              <div className="p-2 rounded-xl bg-slate-50">
-                <span className="text-base font-black text-slate-900 block leading-tight">{off.totalCases}</span>
-                <span className="text-[10px] font-semibold text-slate-400">Total Cases</span>
-              </div>
-              <div className="p-2 rounded-xl bg-emerald-50">
-                <span className="text-base font-black text-emerald-800 block leading-tight">{off.resolvedCases}</span>
-                <span className="text-[10px] font-bold text-emerald-700">Resolved</span>
-              </div>
-              <div className="p-2 rounded-xl bg-blue-50">
-                <span className="text-base font-black text-blue-800 block leading-tight">{off.resolutionRate}%</span>
-                <span className="text-[10px] font-bold text-blue-700">Efficiency</span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* ================= CONTROLS ================= */}
-        <div className="pt-3 border-t border-slate-100 space-y-2">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-            Actions
-          </p>
-
-          <div className="grid grid-cols-2 gap-1.5">
-            {/* POWER 1: TRANSFER DEPARTMENT */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setActiveOfficer(off);
-                setNewDepartment(
-                  liveDepartments.some((d) => d.name === off.department)
-                    ? off.department
-                    : liveDepartments[0]?.name || ""
-                );
-                setActionType("transfer");
-              }}
-              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-blue-700 hover:bg-blue-50"
-            >
-              <ArrowRightLeft className="h-3 w-3 mr-1.5 text-blue-600" />
-              <span>Transfer</span>
-            </Button>
-
-            {/* POWER 2: DISPATCH DIRECTIVE */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setActiveOfficer(off);
-                setActionType("directive");
-              }}
-              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-amber-700 hover:bg-amber-50"
-            >
-              <Send className="h-3 w-3 mr-1.5 text-amber-600" />
-              <span>Directive</span>
-            </Button>
-
-            {/* POWER 3: RESET PASSWORD */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setActiveOfficer(off);
-                setActionType("password");
-              }}
-              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-blue-700 hover:bg-blue-50"
-            >
-              <KeyRound className="h-3 w-3 mr-1.5 text-blue-600" />
-              <span>Reset Pass</span>
-            </Button>
-
-            {/* POWER 4: SUSPEND / RESTORE */}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => handleToggleSuspend(off)}
-              className={`h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 ${
-                isSuspended
-                  ? "text-emerald-700 hover:bg-emerald-50 border-emerald-300"
-                  : "text-rose-700 hover:bg-rose-50 border-rose-200"
-              }`}
-            >
-              {isSuspended ? (
-                <>
-                  <Unlock className="h-3 w-3 mr-1.5 text-emerald-600" />
-                  <span>Restore</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="h-3 w-3 mr-1.5 text-rose-600" />
-                  <span>Suspend</span>
-                </>
-              )}
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            {/* POWER 5: INSPECT WORK QUEUE */}
-            <Button asChild variant="ghost" size="sm" className="flex-1 h-8 font-bold text-[11px] text-blue-700 hover:bg-blue-50 rounded-xl justify-between px-2">
-              <Link to={`/admin/complaints?officer=${encodeURIComponent(off.name)}`}>
-                <span>View {off.name.split(" ")[0]}'s Queue</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => handleDeleteOfficer(off)}
-              title="Remove officer"
-              className="h-8 px-2.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-xl shrink-0"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 }
 
 export default AdminOfficers;

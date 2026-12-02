@@ -9,6 +9,7 @@ const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore"
 const { inMemoryUsers } = require("./authController");
 const { inMemoryDepartments } = require("./departmentController");
 const { createNotification } = require("./notificationController");
+const { findDuplicateGroups } = require("../utils/complaintMerge");
 const {
   getCache,
   setCache,
@@ -35,7 +36,7 @@ const getAdminStats = async (req, res) => {
 
     if (dbConnected) {
       [complaints, users, departments] = await Promise.all([
-        Complaint.find()
+        Complaint.find({ isMerged: { $ne: true } })
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email department")
           .populate("citizen", "name email")
@@ -45,7 +46,7 @@ const getAdminStats = async (req, res) => {
         Department.find().lean(),
       ]);
     } else {
-      complaints = [...inMemoryComplaints];
+      complaints = inMemoryComplaints.filter((c) => !c.isMerged);
       users = inMemoryUsers.map(({ passwordHash, ...rest }) => rest);
       departments = inMemoryDepartments && inMemoryDepartments.length > 0 ? [...inMemoryDepartments] : [];
     }
@@ -257,6 +258,17 @@ const assignOfficer = async (req, res) => {
           type: "Complaint",
         });
       }
+      if (Array.isArray(complaint.coCitizens)) {
+        for (const coId of complaint.coCitizens) {
+          if (String(coId) !== String(complaint.citizen)) {
+            await createNotification({
+              userId: coId,
+              message: `Your merged grievance #${tracking} ("${complaint.title}") has been assigned to ${officer.name}.`,
+              type: "Complaint",
+            });
+          }
+        }
+      }
 
       const populated = await Complaint.findById(complaint._id)
         .populate("citizen", "name email phone address")
@@ -317,7 +329,7 @@ const getAllComplaints = async (req, res) => {
     if (getIsConnected()) {
       const cacheKey = `admin:complaints:${history === "true"}:${active === "true"}`;
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
-        let filter = {};
+        let filter = { isMerged: { $ne: true } };
         if (history === "true") {
           filter.$or = [{ isClosed: true }, { status: "Closed" }];
         } else if (active === "true") {
@@ -327,6 +339,7 @@ const getAllComplaints = async (req, res) => {
 
         return Complaint.find(filter)
           .populate("citizen", "name email")
+          .populate("coCitizens", "name email")
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -336,7 +349,7 @@ const getAllComplaints = async (req, res) => {
       return res.status(200).json(data);
     }
 
-    let items = [...inMemoryComplaints];
+    let items = inMemoryComplaints.filter((c) => !c.isMerged);
     if (history === "true") {
       items = items.filter((c) => c.isClosed || c.status === "Closed");
     } else if (active === "true") {
@@ -843,10 +856,336 @@ const deleteOfficer = async (req, res) => {
   }
 };
 
+// ====================== Duplicate Detection & Merge Complaints ======================
+async function mergePairInMongo(primary, duplicate) {
+  if (!primary || !duplicate || String(primary._id) === String(duplicate._id)) {
+    return null;
+  }
+
+  const primaryCode = primary.complaintNumber || `#GRV-${String(primary._id).slice(-5).toUpperCase()}`;
+  const dupCode = duplicate.complaintNumber || `#GRV-${String(duplicate._id).slice(-5).toUpperCase()}`;
+
+  primary.coCitizens = Array.isArray(primary.coCitizens) ? primary.coCitizens : [];
+  const primaryOwnerId = String(primary.citizen?._id || primary.citizen || "");
+
+  const addCoCitizen = (cid) => {
+    const idStr = String(cid?._id || cid || "");
+    if (!idStr || idStr === primaryOwnerId) return;
+    if (!primary.coCitizens.some((existing) => String(existing?._id || existing) === idStr)) {
+      primary.coCitizens.push(cid?._id || cid);
+    }
+  };
+
+  if (duplicate.citizen) addCoCitizen(duplicate.citizen);
+  if (Array.isArray(duplicate.coCitizens)) {
+    duplicate.coCitizens.forEach(addCoCitizen);
+  }
+
+  primary.mergedReports = Array.isArray(primary.mergedReports) ? primary.mergedReports : [];
+  primary.mergedReports.push({
+    originalComplaintNumber: dupCode,
+    citizen: duplicate.citizen?._id || duplicate.citizen || null,
+    citizenName: duplicate.citizen?.name || "Citizen",
+    citizenEmail: duplicate.citizen?.email || "",
+    title: duplicate.title,
+    description: duplicate.description,
+    submittedAt: duplicate.createdAt || new Date(),
+  });
+  if (Array.isArray(duplicate.mergedReports) && duplicate.mergedReports.length > 0) {
+    primary.mergedReports.push(...duplicate.mergedReports);
+  }
+
+  primary.timeline = Array.isArray(primary.timeline) ? primary.timeline : [];
+  primary.timeline.push({
+    title: `Merged Duplicate Complaint (${dupCode} → ${primaryCode})`,
+    timestamp: new Date(),
+    description: `Admin merged duplicate grievance ${dupCode} ("${duplicate.title}") into ${primaryCode}. Both citizens can now track updates under ${primaryCode}.`,
+    completed: true,
+  });
+
+  // If primary had been held in Under Manual Review solely due to duplicate warning and has an officer, normalize flag
+  if (primary.aiValidation?.isPossibleDuplicate) {
+    primary.aiValidation.isPossibleDuplicate = false;
+  }
+
+  await primary.save();
+
+  duplicate.complaintNumber = primaryCode;
+  duplicate.isMerged = true;
+  duplicate.mergedInto = primary._id;
+  duplicate.isClosed = true;
+  duplicate.closedAt = new Date();
+  duplicate.timeline = Array.isArray(duplicate.timeline) ? duplicate.timeline : [];
+  duplicate.timeline.push({
+    title: `Merged into ${primaryCode}`,
+    timestamp: new Date(),
+    description: `Consolidated with primary grievance ${primaryCode}.`,
+    completed: true,
+  });
+  await duplicate.save();
+
+  const dupCitizenId = duplicate.citizen?._id || duplicate.citizen;
+  if (dupCitizenId) {
+    await createNotification({
+      userId: dupCitizenId,
+      message: `Your grievance ${dupCode} ("${duplicate.title}") was merged with matching complaint ${primaryCode}. Track joint resolution under ${primaryCode}.`,
+      type: "Complaint",
+    });
+  }
+  const priCitizenId = primary.citizen?._id || primary.citizen;
+  if (priCitizenId && String(priCitizenId) !== String(dupCitizenId)) {
+    await createNotification({
+      userId: priCitizenId,
+      message: `A matching citizen grievance (${dupCode}) was merged into your complaint ${primaryCode}.`,
+      type: "Complaint",
+    });
+  }
+
+  await invalidateComplaintCaches(primary._id);
+  await invalidateComplaintCaches(duplicate._id);
+
+  return { primaryId: primary._id, primaryCode, mergedCode: dupCode };
+}
+
+function mergePairInMemory(primary, duplicate) {
+  if (!primary || !duplicate || String(primary._id) === String(duplicate._id)) {
+    return null;
+  }
+
+  const primaryCode = primary.complaintNumber || `#GRV-${String(primary._id).slice(-5).toUpperCase()}`;
+  const dupCode = duplicate.complaintNumber || `#GRV-${String(duplicate._id).slice(-5).toUpperCase()}`;
+
+  primary.coCitizens = Array.isArray(primary.coCitizens) ? primary.coCitizens : [];
+  const primaryOwnerId = String(primary.citizen?._id || primary.citizen || "");
+
+  const addCoCitizen = (cit) => {
+    if (!cit) return;
+    const idStr = String(cit?._id || cit || "");
+    if (!idStr || idStr === primaryOwnerId) return;
+    if (!primary.coCitizens.some((existing) => String(existing?._id || existing) === idStr)) {
+      primary.coCitizens.push(
+        typeof cit === "object" ? { _id: cit._id, name: cit.name, email: cit.email } : cit
+      );
+    }
+  };
+
+  addCoCitizen(duplicate.citizen);
+  if (Array.isArray(duplicate.coCitizens)) {
+    duplicate.coCitizens.forEach(addCoCitizen);
+  }
+
+  primary.mergedReports = Array.isArray(primary.mergedReports) ? primary.mergedReports : [];
+  primary.mergedReports.push({
+    originalComplaintNumber: dupCode,
+    citizen: duplicate.citizen?._id || duplicate.citizen || null,
+    citizenName: duplicate.citizen?.name || "Citizen",
+    citizenEmail: duplicate.citizen?.email || "",
+    title: duplicate.title,
+    description: duplicate.description,
+    submittedAt: duplicate.createdAt || new Date().toISOString(),
+  });
+  if (Array.isArray(duplicate.mergedReports) && duplicate.mergedReports.length > 0) {
+    primary.mergedReports.push(...duplicate.mergedReports);
+  }
+
+  primary.timeline = Array.isArray(primary.timeline) ? primary.timeline : [];
+  primary.timeline.push({
+    title: `Merged Duplicate Complaint (${dupCode} → ${primaryCode})`,
+    timestamp: new Date().toISOString(),
+    description: `Admin merged duplicate grievance ${dupCode} ("${duplicate.title}") into ${primaryCode}. Both citizens can now track updates under ${primaryCode}.`,
+    completed: true,
+  });
+
+  if (primary.aiValidation?.isPossibleDuplicate) {
+    primary.aiValidation.isPossibleDuplicate = false;
+  }
+
+  duplicate.complaintNumber = primaryCode;
+  duplicate.isMerged = true;
+  duplicate.mergedInto = primary._id;
+  duplicate.isClosed = true;
+  duplicate.closedAt = new Date().toISOString();
+  duplicate.timeline = Array.isArray(duplicate.timeline) ? duplicate.timeline : [];
+  duplicate.timeline.push({
+    title: `Merged into ${primaryCode}`,
+    timestamp: new Date().toISOString(),
+    description: `Consolidated with primary grievance ${primaryCode}.`,
+    completed: true,
+  });
+
+  return { primaryId: primary._id, primaryCode, mergedCode: dupCode };
+}
+
+const getDuplicateSuggestions = async (req, res) => {
+  try {
+    let activeList = [];
+    if (getIsConnected()) {
+      activeList = await Complaint.find({
+        isMerged: { $ne: true },
+        isClosed: { $ne: true },
+        status: { $nin: ["Closed", "Rejected"] },
+      })
+        .populate("citizen", "name email")
+        .populate("department", "departmentName")
+        .sort({ createdAt: 1 })
+        .lean();
+    } else {
+      activeList = inMemoryComplaints.filter(
+        (c) => !c.isMerged && !c.isClosed && c.status !== "Closed" && c.status !== "Rejected"
+      );
+    }
+
+    const groups = findDuplicateGroups(activeList).map((g) => ({
+      primary: {
+        _id: g.primary._id,
+        complaintNumber: g.primary.complaintNumber,
+        title: g.primary.title,
+        location: g.primary.location,
+        citizenName: g.primary.citizen?.name || "Citizen",
+        department: typeof g.primary.department === "object" ? g.primary.department?.departmentName : g.primary.department,
+        createdAt: g.primary.createdAt,
+      },
+      duplicates: g.duplicates.map((d) => ({
+        _id: d._id,
+        complaintNumber: d.complaintNumber,
+        title: d.title,
+        location: d.location,
+        citizenName: d.citizen?.name || "Citizen",
+        createdAt: d.createdAt,
+      })),
+    }));
+
+    return res.status(200).json({ groups });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const mergeComplaints = async (req, res) => {
+  try {
+    const { primaryId, duplicateId, autoMerge } = req.body || {};
+
+    if (getIsConnected()) {
+      if (autoMerge) {
+        const activeList = await Complaint.find({
+          isMerged: { $ne: true },
+          isClosed: { $ne: true },
+          status: { $nin: ["Closed", "Rejected"] },
+        })
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .sort({ createdAt: 1 });
+
+        const groups = findDuplicateGroups(activeList);
+        const merged = [];
+
+        for (const group of groups) {
+          for (const dup of group.duplicates) {
+            const result = await mergePairInMongo(group.primary, dup);
+            if (result) merged.push(result);
+          }
+        }
+
+        return res.status(200).json({
+          message:
+            merged.length > 0
+              ? `Auto-merged ${merged.length} duplicate complaint${merged.length === 1 ? "" : "s"} under shared tracking IDs.`
+              : "No matching duplicate complaints found to merge.",
+          mergedCount: merged.length,
+          merged,
+        });
+      }
+
+      if (!primaryId || !duplicateId || String(primaryId) === String(duplicateId)) {
+        return res.status(400).json({ message: "Two distinct complaint IDs (primaryId and duplicateId) are required." });
+      }
+      if (!mongoose.Types.ObjectId.isValid(primaryId) || !mongoose.Types.ObjectId.isValid(duplicateId)) {
+        return res.status(400).json({ message: "Invalid complaint ID." });
+      }
+
+      const [primary, duplicate] = await Promise.all([
+        Complaint.findById(primaryId).populate("citizen", "name email"),
+        Complaint.findById(duplicateId).populate("citizen", "name email"),
+      ]);
+
+      if (!primary || !duplicate) {
+        return res.status(404).json({ message: "One or both complaints were not found." });
+      }
+      if (primary.isMerged || duplicate.isMerged) {
+        return res.status(400).json({ message: "One of the selected complaints has already been merged." });
+      }
+
+      const result = await mergePairInMongo(primary, duplicate);
+      const populated = await Complaint.findById(primary._id)
+        .populate("citizen", "name email")
+        .populate("coCitizens", "name email")
+        .populate("department", "departmentName")
+        .populate("assignedOfficer", "name email");
+
+      return res.status(200).json({
+        message: `Merged ${result.mergedCode} into ${result.primaryCode}. Both citizens can now view ${result.primaryCode}.`,
+        mergedCount: 1,
+        merged: [result],
+        complaint: populated,
+      });
+    }
+
+    // In-memory fallback
+    if (autoMerge) {
+      const groups = findDuplicateGroups(inMemoryComplaints);
+      const merged = [];
+      for (const group of groups) {
+        for (const dup of group.duplicates) {
+          const result = mergePairInMemory(group.primary, dup);
+          if (result) merged.push(result);
+        }
+      }
+      if (merged.length > 0) {
+        persistComplaints();
+      }
+      return res.status(200).json({
+        message:
+          merged.length > 0
+            ? `Auto-merged ${merged.length} duplicate complaint${merged.length === 1 ? "" : "s"} under shared tracking IDs.`
+            : "No matching duplicate complaints found to merge.",
+        mergedCount: merged.length,
+        merged,
+      });
+    }
+
+    if (!primaryId || !duplicateId || String(primaryId) === String(duplicateId)) {
+      return res.status(400).json({ message: "Two distinct complaint IDs (primaryId and duplicateId) are required." });
+    }
+
+    const primary = inMemoryComplaints.find((c) => String(c._id) === String(primaryId));
+    const duplicate = inMemoryComplaints.find((c) => String(c._id) === String(duplicateId));
+    if (!primary || !duplicate) {
+      return res.status(404).json({ message: "One or both complaints were not found." });
+    }
+    if (primary.isMerged || duplicate.isMerged) {
+      return res.status(400).json({ message: "One of the selected complaints has already been merged." });
+    }
+
+    const result = mergePairInMemory(primary, duplicate);
+    persistComplaints();
+
+    return res.status(200).json({
+      message: `Merged ${result.mergedCode} into ${result.primaryCode}. Both citizens can now view ${result.primaryCode}.`,
+      mergedCount: 1,
+      merged: [result],
+      complaint: primary,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to merge complaints." });
+  }
+};
+
 module.exports = {
   getAdminStats,
   assignOfficer,
   getAllComplaints,
+  getDuplicateSuggestions,
+  mergeComplaints,
   getAllUsers,
   createOfficer,
   updateOfficer,

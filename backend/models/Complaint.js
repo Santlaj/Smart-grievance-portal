@@ -30,6 +30,37 @@ const complaintSchema = new mongoose.Schema(
       required: true,
     },
 
+    coCitizens: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+      },
+    ],
+
+    isMerged: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+
+    mergedInto: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Complaint",
+      default: null,
+    },
+
+    mergedReports: [
+      {
+        originalComplaintNumber: { type: String, default: "" },
+        citizen: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+        citizenName: { type: String, default: "" },
+        citizenEmail: { type: String, default: "" },
+        title: { type: String, default: "" },
+        description: { type: String, default: "" },
+        submittedAt: { type: Date, default: Date.now },
+      },
+    ],
+
     department: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Department",

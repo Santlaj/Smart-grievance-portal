@@ -81,6 +81,7 @@ const getAssignedComplaints = async (req, res) => {
 
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
         let query = {
+          isMerged: { $ne: true },
           isClosed: { $ne: true },
           status: { $ne: "Closed" },
         };
@@ -95,6 +96,7 @@ const getAssignedComplaints = async (req, res) => {
 
         return Complaint.find(query)
           .populate("citizen", "name email")
+          .populate("coCitizens", "name email")
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -109,7 +111,7 @@ const getAssignedComplaints = async (req, res) => {
     const officerEmail = String(req.user.email || "").toLowerCase();
     const officerDept = req.user.department;
     const assigned = inMemoryComplaints.filter((c) => {
-      if (c.isClosed || c.status === "Closed") return false;
+      if (c.isMerged || c.isClosed || c.status === "Closed") return false;
       if (isSupervisorOrAdmin) return true;
 
       const assignedId = String(c.assignedOfficer?._id || c.assignedOfficer || "");
@@ -147,12 +149,14 @@ const getClosedHistory = async (req, res) => {
 
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
         let query = {
+          isMerged: { $ne: true },
           $or: [{ isClosed: true }, { status: "Closed" }],
         };
 
         if (!isSupervisorOrAdmin) {
           const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
           query.$and = [
+            { isMerged: { $ne: true } },
             { $or: [{ isClosed: true }, { status: "Closed" }] },
             {
               $or: [
@@ -162,10 +166,12 @@ const getClosedHistory = async (req, res) => {
             },
           ];
           delete query.$or;
+          delete query.isMerged;
         }
 
         return Complaint.find(query)
           .populate("citizen", "name email")
+          .populate("coCitizens", "name email")
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ closedAt: -1, updatedAt: -1 })
@@ -178,7 +184,7 @@ const getClosedHistory = async (req, res) => {
     const officerId = String(req.user._id);
     const officerDept = req.user.department;
     const closed = inMemoryComplaints.filter((c) => {
-      if (!c.isClosed && c.status !== "Closed") return false;
+      if (c.isMerged || (!c.isClosed && c.status !== "Closed")) return false;
       if (isSupervisorOrAdmin) return true;
       const cDeptName = typeof c.department === "object" ? c.department?.departmentName : c.department;
       if (officerDept) {
@@ -398,9 +404,15 @@ const updateComplaintStatus = async (req, res) => {
         await invalidateUserAndDeptCaches();
       }
 
-      // Notify citizen of the update
-      if (complaint.citizen) {
-        const citizenId = complaint.citizen._id || complaint.citizen;
+      // Notify primary and co-citizens of the update
+      const notifyIds = new Set();
+      if (complaint.citizen) notifyIds.add(String(complaint.citizen._id || complaint.citizen));
+      if (Array.isArray(complaint.coCitizens)) {
+        complaint.coCitizens.forEach((co) => {
+          if (co) notifyIds.add(String(co._id || co));
+        });
+      }
+      if (notifyIds.size > 0) {
         let notifMsg = `Update on grievance #${complaint.complaintNumber}: Status is now "${complaint.status}".`;
         if (complaint.status === "Resolved") {
           notifMsg = `Grievance #${complaint.complaintNumber} has been marked Resolved. Please confirm your satisfaction to close or reopen.`;
@@ -410,11 +422,13 @@ const updateComplaintStatus = async (req, res) => {
           notifMsg = `Grievance #${complaint.complaintNumber} was rejected. Reason: ${complaint.rejectionReason}`;
         }
 
-        await createNotification({
-          userId: citizenId,
-          message: notifMsg,
-          type: "Complaint",
-        });
+        for (const uid of notifyIds) {
+          await createNotification({
+            userId: uid,
+            message: notifMsg,
+            type: "Complaint",
+          });
+        }
       }
 
       // Notify target officer & admins when department is re-routed or complaint is escalated/rejected
@@ -441,6 +455,7 @@ const updateComplaintStatus = async (req, res) => {
 
       const populated = await Complaint.findById(complaint._id)
         .populate("citizen", "name email")
+        .populate("coCitizens", "name email")
         .populate("department", "departmentName slaHours slaLabel")
         .populate("assignedOfficer", "name email");
 
@@ -574,10 +589,16 @@ const updateComplaintStatus = async (req, res) => {
       }
 
       persistComplaints();
-      const citizenId = item.citizen?._id || item.citizen;
-      if (citizenId) {
+      const memNotifyIds = new Set();
+      if (item.citizen) memNotifyIds.add(String(item.citizen._id || item.citizen));
+      if (Array.isArray(item.coCitizens)) {
+        item.coCitizens.forEach((co) => {
+          if (co) memNotifyIds.add(String(co._id || co));
+        });
+      }
+      for (const uid of memNotifyIds) {
         await createNotification({
-          userId: citizenId,
+          userId: uid,
           message:
             item.status === "Rejected"
               ? `Grievance #${item.complaintNumber} was rejected. Reason: ${item.rejectionReason}`

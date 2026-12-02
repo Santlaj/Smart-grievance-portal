@@ -14,7 +14,15 @@ const citizenDashboard = async (req, res) => {
 
     if (getIsConnected()) {
       const { data } = await getOrSetCache(`dashboard:citizen:${citizenId}`, 45, async () => {
-        const activeFilter = { citizen: citizenId, isClosed: { $ne: true }, status: { $ne: "Closed" } };
+        const ownerScope = {
+          isMerged: { $ne: true },
+          $or: [{ citizen: citizenId }, { coCitizens: citizenId }],
+        };
+        const activeFilter = {
+          ...ownerScope,
+          isClosed: { $ne: true },
+          status: { $ne: "Closed" },
+        };
 
         const [
           totalActiveComplaints,
@@ -38,11 +46,13 @@ const citizenDashboard = async (req, res) => {
             status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
           }),
           Complaint.countDocuments({
-            citizen: citizenId,
-            $or: [{ isClosed: true }, { status: "Closed" }],
+            $and: [
+              ownerScope,
+              { $or: [{ isClosed: true }, { status: "Closed" }] },
+            ],
           }),
           Complaint.countDocuments({
-            citizen: citizenId,
+            ...ownerScope,
             status: "Rejected",
           }),
         ]);
@@ -61,9 +71,11 @@ const citizenDashboard = async (req, res) => {
     }
 
     // Dynamic calculation from session complaints
-    const myComplaints = inMemoryComplaints.filter(
-      (c) => String(c.citizen?._id || c.citizen) === String(citizenId)
-    );
+    const myComplaints = inMemoryComplaints.filter((c) => {
+      if (c.isMerged) return false;
+      if (String(c.citizen?._id || c.citizen) === String(citizenId)) return true;
+      return Array.isArray(c.coCitizens) && c.coCitizens.some((co) => String(co?._id || co) === String(citizenId));
+    });
     const active = myComplaints.filter((c) => !c.isClosed && c.status !== "Closed");
 
     res.json({
@@ -97,6 +109,7 @@ const officerDashboard = async (req, res) => {
         const isSupervisorOrAdmin = req.user.role === "admin";
 
         let query = {
+          isMerged: { $ne: true },
           isClosed: { $ne: true },
           status: { $ne: "Closed" },
         };
@@ -110,6 +123,7 @@ const officerDashboard = async (req, res) => {
         }
 
         let closedQuery = {
+          isMerged: { $ne: true },
           $or: [{ isClosed: true }, { status: "Closed" }],
         };
         if (!isSupervisorOrAdmin) {
@@ -166,11 +180,11 @@ const officerDashboard = async (req, res) => {
     };
 
     const assignedComplaints = inMemoryComplaints.filter((c) => {
-      if (c.isClosed || c.status === "Closed") return false;
+      if (c.isMerged || c.isClosed || c.status === "Closed") return false;
       return isScopedMatch(c);
     });
     const closedComplaintsCount = inMemoryComplaints.filter(
-      (c) => (c.isClosed || c.status === "Closed") && isScopedMatch(c)
+      (c) => !c.isMerged && (c.isClosed || c.status === "Closed") && isScopedMatch(c)
     ).length;
 
     const resolved = assignedComplaints.filter((c) => ["Resolved", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status)).length;
@@ -206,18 +220,22 @@ const adminDashboard = async (req, res) => {
           await Promise.all([
             User.countDocuments(),
             Complaint.countDocuments({
+              isMerged: { $ne: true },
               isClosed: { $ne: true },
               status: { $ne: "Closed" },
             }),
             Complaint.countDocuments({
+              isMerged: { $ne: true },
               $or: [{ isClosed: true }, { status: "Closed" }],
             }),
             Department.countDocuments(),
             Complaint.countDocuments({
+              isMerged: { $ne: true },
               status: { $in: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"] },
               isClosed: { $ne: true },
             }),
             Complaint.countDocuments({
+              isMerged: { $ne: true },
               status: { $in: ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"] },
               isClosed: { $ne: true },
             }),
@@ -238,12 +256,12 @@ const adminDashboard = async (req, res) => {
       return res.json(data);
     }
 
-    const active = inMemoryComplaints.filter((c) => !c.isClosed && c.status !== "Closed");
+    const active = inMemoryComplaints.filter((c) => !c.isMerged && !c.isClosed && c.status !== "Closed");
 
     res.json({
       totalUsers: inMemoryUsers.length,
       totalComplaints: active.length,
-      closedComplaints: inMemoryComplaints.filter((c) => c.isClosed || c.status === "Closed").length,
+      closedComplaints: inMemoryComplaints.filter((c) => !c.isMerged && (c.isClosed || c.status === "Closed")).length,
       departments: (inMemoryDepartments || []).length,
       resolved: active.filter((c) => ["Resolved", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status)).length,
       pending: active.filter((c) => ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"].includes(c.status)).length,
