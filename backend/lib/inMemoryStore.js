@@ -55,7 +55,7 @@ const DEFAULT_SEED_COMPLAINTS = [
       {
         title: "AI Classification & Validation (95% Confidence)",
         timestamp: new Date().toISOString(),
-        description: 'Categorized under "Roads & Infrastructure". Recommended department: "Roads & Infrastructure". Evidence image flagged for inspection.',
+        description: 'Categorized under "Roads & Infrastructure". Recommended department: "Roads & Infrastructure".',
         completed: true,
       },
       {
@@ -165,12 +165,7 @@ if (!globalThis.__smart_inMemoryComplaints__) {
     }
   }
 
-  if (Array.isArray(loaded) && loaded.length > 0) {
-    // Ensure the user's active complaint is present in loaded list
-    const hasUserActive = loaded.some((c) => String(c._id) === "comp_1794833375043");
-    if (!hasUserActive) {
-      loaded.unshift(DEFAULT_SEED_COMPLAINTS[0]);
-    }
+  if (Array.isArray(loaded)) {
     globalThis.__smart_inMemoryComplaints__ = loaded;
   } else {
     globalThis.__smart_inMemoryComplaints__ = [...DEFAULT_SEED_COMPLAINTS];

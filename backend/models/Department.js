@@ -17,10 +17,18 @@ const departmentSchema = new mongoose.Schema(
       ref: "User",
       default: null,
     },
+    slaHours: {
+      type: Number,
+      default: 48,
+    },
+    slaLabel: {
+      type: String,
+      default: "Within 48 hours",
+    },
     isActive: {
-    type: Boolean,
-    default: true
-}
+      type: Boolean,
+      default: true,
+    },
   },
   {
     timestamps: true,

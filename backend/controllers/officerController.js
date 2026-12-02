@@ -233,8 +233,10 @@ const updateComplaintStatus = async (req, res) => {
           const officer = await User.findById(req.user._id).select("department");
           const assignedOfficerId = complaint.assignedOfficer?._id || complaint.assignedOfficer;
           const complaintDepartmentId = complaint.department?._id || complaint.department;
-          const hasDepartmentAccess = officer?.department
-            && String(officer.department) === String(complaintDepartmentId);
+          const allowedDeptIds = await getOfficerDivisionDepartmentIds(officer);
+          const hasDepartmentAccess = allowedDeptIds.some(
+            (id) => String(id) === String(complaintDepartmentId)
+          );
           if (String(assignedOfficerId || "") !== String(req.user._id) && !hasDepartmentAccess) {
             return res.status(403).json({ message: "You may only update complaints assigned to you or your department." });
           }
@@ -344,10 +346,19 @@ const updateComplaintStatus = async (req, res) => {
           completed: true,
         });
       } else if (status) {
-        // Standard status change (e.g. In Progress)
+        // Standard status change (e.g. In Progress, Rejected, Needs More Information)
         complaint.status = status;
         if (remarks !== undefined) complaint.remarks = remarks;
         if (resolutionImage) complaint.resolutionImage = resolutionImage;
+        if (status === "Rejected") {
+          complaint.rejectionReason = (rejectionReason || remarks || "Rejected by municipal officer after verification.").trim();
+        } else if (status === "Needs More Information") {
+          complaint.moreInfoRequested = {
+            requested: true,
+            requestedAt: new Date(),
+            reason: (infoRequestReason || remarks || "Please provide clearer evidence or location details.").trim(),
+          };
+        }
 
         if (!complaint.assignedOfficer) {
           complaint.assignedOfficer = req.user._id;
@@ -356,8 +367,11 @@ const updateComplaintStatus = async (req, res) => {
         complaint.timeline.push({
           title: `Status Updated to "${status}"`,
           timestamp: new Date().toISOString(),
-          description: remarks || `Officer status update: ${status}`,
-          completed: status === "Resolved",
+          description:
+            status === "Rejected"
+              ? complaint.rejectionReason
+              : remarks || `Officer status update: ${status}`,
+          completed: status === "Resolved" || status === "Rejected",
         });
       }
 
@@ -403,9 +417,14 @@ const updateComplaintStatus = async (req, res) => {
         });
       }
 
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email");
+
       return res.status(200).json({
         message: "Complaint updated successfully",
-        complaint,
+        complaint: populated || complaint,
       });
     }
   }
@@ -418,6 +437,24 @@ const updateComplaintStatus = async (req, res) => {
     );
 
     if (item) {
+      if (req.user.role !== "admin") {
+        const offDept =
+          typeof req.user.department === "object"
+            ? req.user.department?.departmentName
+            : req.user.department;
+        const itemDept =
+          typeof item.department === "object" ? item.department?.departmentName : item.department;
+        const assignedOffId = item.assignedOfficer?._id || item.assignedOfficer;
+        const sameDept =
+          offDept &&
+          itemDept &&
+          (itemDept.toLowerCase().includes(offDept.toLowerCase().split(" ")[0]) ||
+            offDept.toLowerCase().includes(itemDept.toLowerCase().split(" ")[0]));
+        if (String(assignedOffId || "") !== String(req.user._id) && !sameDept) {
+          return res.status(403).json({ message: "You may only update complaints assigned to you or your department." });
+        }
+      }
+
       if (status) item.status = status;
       if (remarks !== undefined) {
         item.remarks = remarks;
@@ -427,7 +464,7 @@ const updateComplaintStatus = async (req, res) => {
             const translatedRemark = await translateText(remarks.trim(), citizenLang, "en");
             item.remarksTranslations = item.remarksTranslations || {};
             item.remarksTranslations[citizenLang] = translatedRemark;
-          } catch (tErr) {}
+          } catch {}
         }
       }
       if (resolutionImage) item.resolutionImage = resolutionImage;
@@ -437,15 +474,39 @@ const updateComplaintStatus = async (req, res) => {
       if (aiAction === "confirm") {
         item.status = "Accepted and Assigned";
         item.aiFlag = "Verified & Confirmed by Officer";
+        item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
         item.timeline.push({
           title: "Officer Confirmed & Assigned",
           timestamp: new Date().toISOString(),
           description: remarks || "Officer verified AI validation and accepted complaint for field resolution.",
           completed: true,
         });
-      } else if (aiAction === "reject") {
+      } else if (aiAction === "correct_category") {
+        const newCat = (correctedCategory || item.category || "General").trim();
+        const newDeptName = (correctedDepartment || newCat).trim();
+        item.category = newCat;
+        item.department = { _id: item.department?._id || newDeptName, departmentName: newDeptName };
+        item.status = "Accepted and Assigned";
+        item.aiFlag = "Category Corrected & Routed by Officer";
+        item.timeline.push({
+          title: `Re-routed to ${newDeptName}`,
+          timestamp: new Date().toISOString(),
+          description: `Officer corrected classification to "${newCat}" and assigned to ${newDeptName}.`,
+          completed: true,
+        });
+      } else if (aiAction === "mark_duplicate") {
         item.status = "Rejected";
-        item.rejectionReason = rejectionReason || remarks || "Rejected by officer";
+        item.rejectionReason = (rejectionReason || remarks || "Marked as duplicate of an existing municipal complaint.").trim();
+        item.aiFlag = "Duplicate Complaint";
+        item.timeline.push({
+          title: "Marked as Duplicate & Rejected",
+          timestamp: new Date().toISOString(),
+          description: item.rejectionReason,
+          completed: true,
+        });
+      } else if (aiAction === "reject" || status === "Rejected") {
+        item.status = "Rejected";
+        item.rejectionReason = (rejectionReason || remarks || "Rejected by officer").trim();
         item.timeline.push({
           title: "Complaint Rejected",
           timestamp: new Date().toISOString(),
@@ -491,6 +552,19 @@ const updateComplaintStatus = async (req, res) => {
       }
 
       persistComplaints();
+      const citizenId = item.citizen?._id || item.citizen;
+      if (citizenId) {
+        await createNotification({
+          userId: citizenId,
+          message:
+            item.status === "Rejected"
+              ? `Grievance #${item.complaintNumber} was rejected. Reason: ${item.rejectionReason}`
+              : item.status === "Resolved"
+              ? `Grievance #${item.complaintNumber} has been marked Resolved. Please confirm your satisfaction to close or reopen.`
+              : `Update on grievance #${item.complaintNumber}: Status is now "${item.status}".`,
+          type: "Complaint",
+        });
+      }
       return res.status(200).json({ message: "Complaint updated successfully", complaint: item });
     }
 

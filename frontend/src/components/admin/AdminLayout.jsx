@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ShieldCheck,
@@ -21,6 +21,8 @@ import {
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import LanguageSelector from "../LanguageSelector";
+import departmentService from "../../services/departmentService";
+import api from "../../utils/api";
 
 const ADMIN_NAV = [
   { to: "/admin/dashboard", label: "Executive Dashboard", icon: LayoutDashboard },
@@ -34,8 +36,31 @@ export function AdminLayout({ children, title, subtitle }) {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [departments, setDepartments] = useState([]);
+  const [hqOnline, setHqOnline] = useState(null);
 
-  const cleanName = user?.name ? user.name.replace(/\s*\(Admin\)/i, "").trim() : "Anita Deshmukh";
+  useEffect(() => {
+    departmentService
+      .getDepartments()
+      .then((list) => {
+        if (Array.isArray(list)) setDepartments(list);
+      })
+      .catch(() => {});
+
+    api
+      .get("/health")
+      .then((res) => {
+        setHqOnline(res?.data?.status === "healthy");
+      })
+      .catch(() => {
+        setHqOnline(false);
+      });
+  }, []);
+
+  const cleanName = user?.name ? user.name.replace(/\s*\(Admin\)/i, "").trim() : "Administrator";
+  const deptCount = departments.length;
+  const deptNamesText =
+    deptCount > 0 ? departments.map((d) => d.departmentName).join(", ") : "Loading departments…";
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#0B152B] p-5 text-white">
@@ -69,7 +94,7 @@ export function AdminLayout({ children, title, subtitle }) {
             <Building2 className="h-3.5 w-3.5" /> Central Headquarters
           </p>
           <p className="text-[11px] text-purple-200/80 leading-relaxed">
-            Full supervisory oversight across 5 municipal departments &amp; active officers.
+            Full supervisory oversight across {deptCount > 0 ? deptCount : "all"} municipal departments &amp; active officers.
           </p>
         </div>
 
@@ -194,8 +219,8 @@ export function AdminLayout({ children, title, subtitle }) {
               <Sparkles className="h-3 w-3 text-purple-600" />
               <span>Municipal Central Administration</span>
             </span>
-            <span className="text-xs text-slate-400 hidden md:inline">
-              Supervising: Jal Board, PWD Roads, Swachhata, Power &amp; Safety
+            <span className="text-xs text-slate-400 hidden md:inline max-w-[340px] truncate" title={deptNamesText}>
+              Supervising: {deptNamesText}
             </span>
           </div>
 
@@ -204,8 +229,18 @@ export function AdminLayout({ children, title, subtitle }) {
             <LanguageSelector />
 
             <div className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full bg-slate-100/80 border border-slate-200/80 text-xs">
-              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-semibold text-slate-700">Live HQ Status: Online</span>
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  hqOnline === false
+                    ? "bg-rose-500"
+                    : hqOnline === true
+                    ? "bg-emerald-500 animate-pulse"
+                    : "bg-amber-400"
+                }`}
+              />
+              <span className="font-semibold text-slate-700">
+                Live HQ Status: {hqOnline === false ? "Offline" : hqOnline === true ? "Online" : "Checking"}
+              </span>
             </div>
 
             <Link

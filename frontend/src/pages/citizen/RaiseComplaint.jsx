@@ -26,21 +26,13 @@ import { uploadEvidence } from "../../services/uploadService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 
-const CATEGORIES = [
+const DEFAULT_CATEGORIES = [
   "Roads & Infrastructure",
-  "Sanitation & Waste Management",
-  "Water Supply & Drainage",
-  "Electricity & Power",
-  "Public Health & Safety",
+  "Water Supply Department",
+  "Sanitation Department",
+  "Electricity Department",
+  "Public Safety Department",
   "Other Civic Issue",
-];
-
-const LOCALITY_PRESETS = [
-  "Main Market, Sector 14",
-  "Metro Station Road, Gate 2",
-  "Civil Hospital Area",
-  "Central Ward Ring Road",
-  "Block C Residential Colony",
 ];
 
 export function RaiseComplaint() {
@@ -49,6 +41,7 @@ export function RaiseComplaint() {
   const { user, selectedLocation } = useAuth();
   const { t } = useLanguage();
   const [departments, setDepartments] = useState([]);
+  const [recentLocations, setRecentLocations] = useState([]);
   const [formData, setFormData] = useState({
     title: searchParams.get("title") || "",
     description: searchParams.get("description") || "",
@@ -78,7 +71,31 @@ export function RaiseComplaint() {
         if (Array.isArray(data)) setDepartments(data);
       })
       .catch(() => {});
+
+    complaintService
+      .getMyComplaints({ all: "true" })
+      .then((items) => {
+        if (!Array.isArray(items)) return;
+        const unique = Array.from(
+          new Set(
+            [
+              selectedLocation,
+              user?.address,
+              ...items.map((c) => c.location),
+            ]
+              .map((l) => (l || "").trim())
+              .filter((l) => l && l !== "Select Location")
+          )
+        ).slice(0, 5);
+        setRecentLocations(unique);
+      })
+      .catch(() => {});
   }, []);
+
+  const categoryOptions =
+    departments.length > 0
+      ? [...departments.map((d) => d.departmentName), "Other Civic Issue"]
+      : DEFAULT_CATEGORIES;
 
   // Run dynamic AI Categorization and Priority suggestion as citizen types
   useEffect(() => {
@@ -260,7 +277,9 @@ export function RaiseComplaint() {
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-500">Assigned Department:</span>
               <span className="font-bold text-slate-700">
-                {createdComplaint.department?.departmentName || createdComplaint.category}
+                {createdComplaint.department?.departmentName ||
+                  departments.find((d) => String(d._id) === String(createdComplaint.department))?.departmentName ||
+                  createdComplaint.category}
               </span>
             </div>
             <div className="flex items-center justify-between">
@@ -405,7 +424,7 @@ export function RaiseComplaint() {
                   required
                 >
                   <option value="">Select civic category</option>
-                  {CATEGORIES.map((cat) => (
+                  {categoryOptions.map((cat) => (
                     <option key={cat} value={cat}>
                       {cat}
                     </option>
@@ -543,24 +562,26 @@ export function RaiseComplaint() {
               />
             </div>
 
-            {/* Quick Landmark Presets */}
-            <div className="space-y-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                Quick Locality Presets:
-              </span>
-              <div className="flex flex-wrap gap-2 text-xs">
-                {LOCALITY_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setFormData({ ...formData, location: preset })}
-                    className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors cursor-pointer"
-                  >
-                    + {preset}
-                  </button>
-                ))}
+            {/* Quick Landmark Presets (from user's saved & past locations) */}
+            {recentLocations.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                  Saved &amp; Recent Locations:
+                </span>
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {recentLocations.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setFormData({ ...formData, location: preset })}
+                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors cursor-pointer"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* Submission Bar */}

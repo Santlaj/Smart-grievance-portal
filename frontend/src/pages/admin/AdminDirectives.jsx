@@ -27,19 +27,13 @@ import AdminLayout from "../../components/admin/AdminLayout";
 import { Button } from "../../components/ui/Button";
 import { Input, Textarea, Label, Badge } from "../../components/ui/Input";
 import announcementService from "../../services/announcementService";
+import departmentService from "../../services/departmentService";
 import { useLanguage } from "../../context/LanguageContext";
-
-const CANONICAL_DEPARTMENTS = [
-  { name: "Water Supply Department", label: "💧 Water Supply Department" },
-  { name: "Roads & Infrastructure", label: "🛣️ Roads & Infrastructure" },
-  { name: "Sanitation Department", label: "🗑️ Sanitation Department" },
-  { name: "Electricity Department", label: "⚡ Electricity Department" },
-  { name: "Public Safety Department", label: "🛡️ Public Safety Department" },
-];
 
 export function AdminDirectives() {
   const { t } = useLanguage();
   const [directives, setDirectives] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -50,7 +44,7 @@ export function AdminDirectives() {
     title: "",
     message: "",
     targetAudience: "department_officers", // "department_officers" | "all_officers"
-    targetDepartmentName: "Water Supply Department",
+    targetDepartmentName: "",
     directiveType: "Inspection Order",
     priority: "High",
     deadlineDate: "",
@@ -59,10 +53,20 @@ export function AdminDirectives() {
   const loadDirectives = async () => {
     setLoading(true);
     try {
-      const data = await announcementService.getAnnouncements();
+      const [data, deptList] = await Promise.all([
+        announcementService.getAnnouncements(),
+        departmentService.getDepartments().catch(() => []),
+      ]);
+      if (Array.isArray(deptList) && deptList.length > 0) {
+        setDepartments(deptList);
+        setForm((prev) => ({
+          ...prev,
+          targetDepartmentName: prev.targetDepartmentName || deptList[0].departmentName,
+        }));
+      }
       if (Array.isArray(data)) {
-        // Filter out purely citizen public notices to show officer directives
-        setDirectives(data);
+        // Filter out citizen public notices so only officer/admin directives are shown
+        setDirectives(data.filter((d) => d.targetAudience !== "citizens"));
       }
     } catch {
       toast.error("Failed to load directives.");
@@ -107,7 +111,7 @@ export function AdminDirectives() {
         title: "",
         message: "",
         targetAudience: "department_officers",
-        targetDepartmentName: "Water Supply Department",
+        targetDepartmentName: departments[0]?.departmentName || "",
         directiveType: "Inspection Order",
         priority: "High",
         deadlineDate: "",
@@ -305,7 +309,7 @@ export function AdminDirectives() {
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-500">
                     <div className="flex items-center gap-4">
                       <span className="font-medium">
-                        Issued by: <strong className="text-slate-800">Municipal Central Administration</strong>
+                        Issued by: <strong className="text-slate-800">{d.createdBy?.name || "Municipal Administration"}</strong>
                       </span>
                       {d.deadlineDate && (
                         <span className="text-amber-700 font-bold flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
@@ -384,7 +388,7 @@ export function AdminDirectives() {
                     >
                       <span className="block text-xs font-black">🏛️ All Municipal Officers</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        All 5 departments simultaneously
+                        All {departments.length || "municipal"} departments simultaneously
                       </span>
                     </button>
                   </div>
@@ -399,9 +403,9 @@ export function AdminDirectives() {
                       onChange={(e) => setForm({ ...form, targetDepartmentName: e.target.value })}
                       className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-purple-600"
                     >
-                      {CANONICAL_DEPARTMENTS.map((dept) => (
-                        <option key={dept.name} value={dept.name}>
-                          {dept.label}
+                      {departments.map((dept) => (
+                        <option key={dept._id} value={dept.departmentName}>
+                          {dept.departmentName}
                         </option>
                       ))}
                     </select>

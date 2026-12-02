@@ -20,6 +20,7 @@ import {
   ChevronRight,
   FileText,
 } from "lucide-react";
+import { toast } from "sonner";
 import GovernmentLayout from "../../components/government/GovernmentLayout";
 import { Badge } from "../../components/ui/Input";
 import { Button } from "../../components/ui/Button";
@@ -114,13 +115,27 @@ export function GovernmentDashboard() {
 
     async function loadDashboard() {
       try {
-        const compRes = await complaintService.getAssignedComplaints();
+        const [activeRes, closedRes] = await Promise.allSettled([
+          complaintService.getAssignedComplaints(),
+          complaintService.getOfficerClosedHistory(),
+        ]);
         if (!mounted) return;
-        if (Array.isArray(compRes)) {
-          setComplaints(compRes);
+        const activeList =
+          activeRes.status === "fulfilled" && Array.isArray(activeRes.value) ? activeRes.value : [];
+        const closedList =
+          closedRes.status === "fulfilled" && Array.isArray(closedRes.value) ? closedRes.value : [];
+
+        if (activeRes.status === "rejected") {
+          toast.error(activeRes.reason?.response?.data?.message || "Failed to load dashboard complaints.");
         }
+
+        const mergedMap = new Map();
+        [...activeList, ...closedList].forEach((item) => {
+          if (item?._id) mergedMap.set(String(item._id), item);
+        });
+        setComplaints(Array.from(mergedMap.values()));
       } catch (err) {
-        console.error("Government dashboard load error", err);
+        toast.error(err.response?.data?.message || "Failed to load dashboard.");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -166,17 +181,45 @@ export function GovernmentDashboard() {
     return matchesSearch && matchesCategory && matchesStatus && matchesPriority;
   });
 
-  // Needs Attention: Strictly UNRESOLVED complaints with High/Critical priority, Pending, or AI Flag
-  const needsAttention = complaints
-    .filter(
-      (c) =>
-        c.status !== "Resolved" &&
-        c.status !== "Rejected" &&
-        (c.priority === "Critical" ||
-          c.priority === "High" ||
-          c.status === "Pending" ||
-          (c.aiFlag && c.aiFlag !== "Clean" && c.aiFlag !== "Verified by Officer"))
-    )
+  // Needs Attention: Strictly UNRESOLVED complaints with High/Critical priority, Pending/Review status, or AI Flag
+  const allNeedsAttention = complaints.filter(
+    (c) =>
+      !c.isClosed &&
+      !["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK", "Rejected"].includes(c.status) &&
+      (c.priority === "Critical" ||
+        c.priority === "High" ||
+        ["Pending", "Submitted — Awaiting Validation", "Under Manual Review", "Needs More Information", "Reopened"].includes(c.status) ||
+        (c.aiFlag && c.aiFlag !== "Clean" && c.aiFlag !== "Verified by Officer" && c.aiFlag !== "Verified Civic Complaint" && c.aiFlag !== "Verified & Confirmed by Officer"))
+  );
+  const needsAttention = allNeedsAttention.slice(0, 5);
+
+  const recentActivities = complaints
+    .flatMap((c) => {
+      const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
+      if (Array.isArray(c.timeline) && c.timeline.length > 0) {
+        return c.timeline.map((ev, idx) => ({
+          key: `${c._id}_${idx}`,
+          complaintId: c._id,
+          code,
+          title: ev.title || c.status,
+          location: c.location,
+          timestamp: ev.timestamp || c.updatedAt || c.createdAt,
+          status: c.status,
+        }));
+      }
+      return [
+        {
+          key: c._id,
+          complaintId: c._id,
+          code,
+          title: `Status: ${c.status}`,
+          location: c.location,
+          timestamp: c.updatedAt || c.createdAt,
+          status: c.status,
+        },
+      ];
+    })
+    .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
     .slice(0, 5);
 
   // Activity status dot with soft glow indicator
@@ -187,6 +230,9 @@ export function GovernmentDashboard() {
     if (s.includes("progress") || s.includes("assigned")) return "bg-amber-500 ring-4 ring-amber-100";
     return "bg-blue-500 ring-4 ring-blue-100";
   };
+
+  const userDeptName =
+    typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
 
   return (
     <GovernmentLayout
@@ -213,7 +259,7 @@ export function GovernmentDashboard() {
             </span>
             <div>
               <span className="block font-bold text-slate-900 leading-tight">
-                {user?.address || (user?.department ? `${user.department} Division` : "Municipal Civic Operations")}
+                {user?.address || (userDeptName ? `${userDeptName} Division` : "Municipal Civic Operations")}
               </span>
               <span className="block text-[10px] text-slate-400 font-medium">
                 Civic Grievance Redressal
@@ -230,13 +276,13 @@ export function GovernmentDashboard() {
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
               {user?.role === "admin"
                 ? "Municipal Operations Command"
-                : `${user?.department || "Department"} Operations`}
+                : `${userDeptName || "Department"} Operations`}
             </h1>
 
             <p className="text-xs text-slate-500 leading-relaxed font-normal max-w-md">
               {user?.role === "admin"
                 ? "Supervisory overview across all municipal departments, field officers, and live AI validation."
-                : `Assigned operational queue and field resolution center for ${user?.department || "your municipal division"}.`}
+                : `Assigned operational queue and field resolution center for ${userDeptName || "your municipal division"}.`}
             </p>
 
             {/* Quick Action */}
@@ -264,9 +310,9 @@ export function GovernmentDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">Total Complaints</p>
               </div>
             </div>
-            <svg className="w-12 h-6 text-slate-400 group-hover:text-blue-600 transition-colors shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 24 C 20 22, 35 15, 50 18 C 58 20, 64 6, 68 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {totalCount > 0 ? "Live" : "0"}
+            </span>
           </div>
 
           {/* Card 2: Pending Review */}
@@ -280,9 +326,9 @@ export function GovernmentDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">Pending Review</p>
               </div>
             </div>
-            <svg className="w-12 h-6 text-slate-400 group-hover:text-blue-600 transition-colors shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 18 C 18 20, 30 26, 45 15 C 55 7, 62 12, 68 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-bold text-amber-600">
+              {totalCount > 0 ? `${Math.round((pendingCount / totalCount) * 100)}%` : "0%"}
+            </span>
           </div>
 
           {/* Card 3: In Progress */}
@@ -296,9 +342,9 @@ export function GovernmentDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">In Progress</p>
               </div>
             </div>
-            <svg className="w-12 h-6 text-slate-300 group-hover:text-blue-500 transition-colors shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 15 C 20 15, 35 15, 50 15 C 58 15, 64 15, 68 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 3" />
-            </svg>
+            <span className="text-[11px] font-bold text-blue-600">
+              {totalCount > 0 ? `${Math.round((inProgressCount / totalCount) * 100)}%` : "0%"}
+            </span>
           </div>
 
           {/* Card 4: Resolved */}
@@ -312,9 +358,9 @@ export function GovernmentDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">Resolved</p>
               </div>
             </div>
-            <svg className="w-12 h-6 text-slate-400 group-hover:text-emerald-600 transition-colors shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 26 C 22 24, 38 18, 52 10 C 58 6, 64 8, 68 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-bold text-emerald-600">
+              {totalCount > 0 ? `${Math.round((resolvedCount / totalCount) * 100)}%` : "0%"}
+            </span>
           </div>
 
           {/* Card 5: Fake / Flagged */}
@@ -325,12 +371,12 @@ export function GovernmentDashboard() {
               </span>
               <div>
                 <p className="text-2xl font-bold text-slate-900 leading-tight">{fakeOrRejectedCount}</p>
-                <p className="text-[11px] text-slate-400 font-medium">Flagged by AI</p>
+                <p className="text-[11px] text-slate-400 font-medium">Flagged / Rejected</p>
               </div>
             </div>
-            <svg className="w-12 h-6 text-slate-400 group-hover:text-rose-600 transition-colors shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 20 C 18 16, 32 24, 48 12 C 58 6, 64 8, 68 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-bold text-rose-600">
+              {totalCount > 0 ? `${Math.round((fakeOrRejectedCount / totalCount) * 100)}%` : "0%"}
+            </span>
           </div>
         </div>
 
@@ -406,21 +452,21 @@ export function GovernmentDashboard() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-                  <span>{user?.department || "Department"} Operational Workspace</span>
+                  <span>{userDeptName || "Department"} Operational Workspace</span>
                   <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-200">
                     Department Exclusive
                   </span>
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Live workflow pipeline and grievance tracking exclusively for {user?.department || "your department"}
+                  Live workflow pipeline and grievance tracking exclusively for {userDeptName || "your department"}
                 </p>
               </div>
 
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: user?.department })}`}
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
                 className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
               >
-                <span>Open {user?.department || "Department"} Queue</span>
+                <span>Open {userDeptName || "Department"} Queue</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -429,7 +475,7 @@ export function GovernmentDashboard() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
               {/* Card 1: Critical & High Priority */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: user?.department })}`}
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
                 className="rounded-2xl border border-rose-200/90 bg-rose-50/40 hover:bg-rose-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -450,7 +496,7 @@ export function GovernmentDashboard() {
 
               {/* Card 2: Pending Review */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: user?.department })}`}
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
                 className="rounded-2xl border border-amber-200/90 bg-amber-50/40 hover:bg-amber-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -469,7 +515,7 @@ export function GovernmentDashboard() {
 
               {/* Card 3: Active In-Progress */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: user?.department })}`}
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
                 className="rounded-2xl border border-blue-200/90 bg-blue-50/40 hover:bg-blue-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -488,7 +534,7 @@ export function GovernmentDashboard() {
 
               {/* Card 4: Resolved */}
               <Link
-                to={`/government/complaints?department=${getComplaintDivisionId({ department: user?.department })}`}
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
                 className="rounded-2xl border border-emerald-200/90 bg-emerald-50/40 hover:bg-emerald-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -558,10 +604,15 @@ export function GovernmentDashboard() {
                   className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 focus:outline-none focus:border-slate-400"
                 >
                   <option value="All">All Statuses</option>
-                  <option value="Pending">Pending</option>
-                  <option value="Assigned">Assigned</option>
+                  <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
+                  <option value="Accepted and Assigned">Accepted and Assigned</option>
+                  <option value="Under Manual Review">Under Manual Review</option>
+                  <option value="Needs More Information">Needs More Information</option>
                   <option value="In Progress">In Progress</option>
+                  <option value="Reopened">Reopened</option>
                   <option value="Resolved">Resolved</option>
+                  <option value="Closed">Closed</option>
+                  <option value="Rejected">Rejected</option>
                 </select>
 
                 <select
@@ -718,9 +769,9 @@ export function GovernmentDashboard() {
                   <AlertTriangle className="h-4 w-4 text-amber-500" />
                   <h4>Needs Attention</h4>
                 </div>
-                {needsAttention.length > 0 && (
+                {allNeedsAttention.length > 0 && (
                   <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200 shadow-2xs">
-                    {needsAttention.length} Urgent
+                    {allNeedsAttention.length} Urgent
                   </span>
                 )}
               </div>
@@ -788,7 +839,7 @@ export function GovernmentDashboard() {
                 </Link>
               </div>
 
-              {complaints.length === 0 ? (
+              {recentActivities.length === 0 ? (
                 <div className="py-6 text-center space-y-1 text-slate-400">
                   <Clock className="h-7 w-7 mx-auto text-slate-300" />
                   <p className="text-xs font-medium text-slate-700">No activity yet</p>
@@ -796,21 +847,24 @@ export function GovernmentDashboard() {
                 </div>
               ) : (
                 <div className="space-y-2.5">
-                  {complaints.slice(0, 4).map((c) => (
-                    <div key={c._id} className="flex items-start gap-2.5 text-xs">
-                      <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${getActivityDot(c.status)}`} />
+                  {recentActivities.map((act) => (
+                    <div key={act.key} className="flex items-start gap-2.5 text-xs">
+                      <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${getActivityDot(act.status)}`} />
                       <div className="min-w-0 flex-1">
                         <p className="text-slate-700 leading-snug">
                           <Link
-                            to={`/government/complaints?id=${c._id}`}
+                            to={`/government/complaints?id=${act.complaintId}`}
                             className="font-medium text-slate-900 hover:text-blue-600 hover:underline font-mono text-[11px]"
                           >
-                            {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
+                            {act.code}
                           </Link>{" "}
-                          is <span className="font-medium text-slate-900">{c.status}</span>
+                          — <span className="font-medium text-slate-900">{act.title}</span>
                         </p>
                         <p className="text-[10px] text-slate-400 mt-0.5">
-                          {c.location} • {new Date(c.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}
+                          {act.location} •{" "}
+                          {act.timestamp
+                            ? new Date(act.timestamp).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                            : "Recent"}
                         </p>
                       </div>
                     </div>

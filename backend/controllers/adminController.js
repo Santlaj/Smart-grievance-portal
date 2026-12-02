@@ -127,11 +127,13 @@ const getAdminStats = async (req, res) => {
         _id: d._id,
         departmentName: deptName,
         description: d.description,
+        slaHours: d.slaHours || 48,
+        slaLabel: d.slaLabel || "Within 48 hours",
         total: deptComplaints.length,
         resolved,
         inProgress,
         pending,
-        resolutionRate: deptComplaints.length > 0 ? Math.round((resolved / deptComplaints.length) * 100) : 100,
+        resolutionRate: deptComplaints.length > 0 ? Math.round((resolved / deptComplaints.length) * 100) : 0,
         officers: deptOfficers.map((o) => ({ _id: o._id, name: o.name, email: o.email, phone: o.phone || "" })),
       };
     });
@@ -143,12 +145,7 @@ const getAdminStats = async (req, res) => {
 
       const offComplaints = complaints.filter((c) => {
         const cOffId = c.assignedOfficer?._id ? String(c.assignedOfficer._id) : String(c.assignedOfficer || "");
-        if (cOffId === offId) return true;
-        const cDept = typeof c.department === "object" ? c.department?.departmentName : c.department;
-        return !c.assignedOfficer && offDept && cDept && (
-          cDept.toLowerCase().includes(offDept.toLowerCase().split(" ")[0]) ||
-          offDept.toLowerCase().includes(cDept.toLowerCase().split(" ")[0])
-        );
+        return cOffId === offId;
       });
 
       const resolved = offComplaints.filter(
@@ -162,22 +159,22 @@ const getAdminStats = async (req, res) => {
       ).length;
 
       const rated = offComplaints.filter((c) => c.feedback?.rating || c.citizenSatisfaction?.feedbackRating);
-      const totalStars = rated.reduce((acc, c) => acc + (c.feedback?.rating || c.citizenSatisfaction?.feedbackRating || 5), 0);
-      const avgRating = rated.length > 0 ? (totalStars / rated.length).toFixed(1) : "4.9";
+      const totalStars = rated.reduce((acc, c) => acc + (c.feedback?.rating || c.citizenSatisfaction?.feedbackRating || 0), 0);
+      const avgRating = rated.length > 0 ? (totalStars / rated.length).toFixed(1) : null;
 
       return {
         _id: off._id,
         name: off.name,
         email: off.email,
-        phone: off.phone || "+91 98111 22334",
-        address: off.address || "Zonal Municipal Office",
+        phone: off.phone || "",
+        address: off.address || "",
         department: offDept || "Unassigned",
         isSuspended: !!off.isSuspended,
         totalCases: offComplaints.length,
         resolvedCases: resolved,
         inProgressCases: inProgress,
         pendingCases: pending,
-        resolutionRate: offComplaints.length > 0 ? Math.round((resolved / offComplaints.length) * 100) : 100,
+        resolutionRate: offComplaints.length > 0 ? Math.round((resolved / offComplaints.length) * 100) : 0,
         avgRating,
       };
     });
@@ -189,7 +186,7 @@ const getAdminStats = async (req, res) => {
         inProgressCount,
         pendingCount,
         rejectedCount,
-        overallResolutionRate: totalComplaints > 0 ? Math.round((resolvedCount / totalComplaints) * 100) : 100,
+        overallResolutionRate: totalComplaints > 0 ? Math.round((resolvedCount / totalComplaints) * 100) : 0,
         totalDepartments: departments.length,
         totalOfficers: officers.length,
       },
@@ -213,27 +210,93 @@ const getAdminStats = async (req, res) => {
 const assignOfficer = async (req, res) => {
   try {
     const { complaintId, officerId } = req.body;
+    if (!complaintId || !officerId) {
+      return res.status(400).json({ message: "complaintId and officerId are required" });
+    }
 
     if (getIsConnected() && mongoose.Types.ObjectId.isValid(complaintId)) {
-      const complaint = await Complaint.findById(complaintId);
-      if (complaint) {
-        complaint.assignedOfficer = officerId;
-        complaint.status = "Assigned";
-        await complaint.save();
-        await invalidateComplaintCaches(complaint._id);
-        return res.status(200).json({
-          message: "Officer assigned successfully",
-          complaint,
+      if (!mongoose.Types.ObjectId.isValid(officerId)) {
+        return res.status(400).json({ message: "Invalid officer ID" });
+      }
+      const [complaint, officer] = await Promise.all([
+        Complaint.findById(complaintId),
+        User.findById(officerId).populate("department", "departmentName"),
+      ]);
+      if (!complaint) {
+        return res.status(404).json({ message: "Complaint not found" });
+      }
+      if (!officer || officer.role !== "officer") {
+        return res.status(404).json({ message: "Target officer not found" });
+      }
+
+      complaint.assignedOfficer = officer._id;
+      if (officer.department?._id) {
+        complaint.department = officer.department._id;
+      }
+      complaint.status = "Accepted and Assigned";
+      complaint.timeline = complaint.timeline || [];
+      complaint.timeline.push({
+        title: `Assigned to ${officer.name}`,
+        timestamp: new Date(),
+        description: `Central Admin assigned grievance to ${officer.name} (${officer.department?.departmentName || "Department Officer"}).`,
+        completed: true,
+      });
+      await complaint.save();
+      await invalidateComplaintCaches(complaint._id);
+
+      const tracking = complaint.complaintNumber || `#GRV-${String(complaint._id).slice(-5).toUpperCase()}`;
+      await createNotification({
+        userId: officer._id,
+        message: `New Grievance #${tracking} ("${complaint.title}") has been assigned to you by Central Administration.`,
+        type: "Complaint",
+      });
+      if (complaint.citizen) {
+        await createNotification({
+          userId: complaint.citizen,
+          message: `Your grievance #${tracking} ("${complaint.title}") has been assigned to ${officer.name}.`,
+          type: "Complaint",
         });
       }
+
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email phone address")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email phone");
+
+      return res.status(200).json({
+        message: "Officer assigned successfully",
+        complaint: populated,
+      });
     }
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(complaintId));
     if (item) {
       const officer = inMemoryUsers.find((u) => String(u._id) === String(officerId));
-      item.assignedOfficer = officer ? { _id: officer._id, name: officer.name, email: officer.email } : null;
-      item.status = "Assigned";
+      if (!officer) {
+        return res.status(404).json({ message: "Target officer not found" });
+      }
+      item.assignedOfficer = { _id: officer._id, name: officer.name, email: officer.email };
+      if (officer.department) {
+        item.department = {
+          _id: item.department?._id || officer.department,
+          departmentName: officer.department,
+        };
+      }
+      item.status = "Accepted and Assigned";
+      item.timeline = item.timeline || [];
+      item.timeline.push({
+        title: `Assigned to ${officer.name}`,
+        timestamp: new Date().toISOString(),
+        description: `Central Admin assigned grievance to ${officer.name} (${officer.department || "Department Officer"}).`,
+        completed: true,
+      });
       persistComplaints();
+      const tracking = item.complaintNumber || `#GRV-${String(item._id).slice(-5).toUpperCase()}`;
+      await createNotification({
+        userId: officer._id,
+        message: `New Grievance #${tracking} ("${item.title}") has been assigned to you by Central Administration.`,
+        type: "Complaint",
+      });
       return res.status(200).json({
         message: "Officer assigned successfully",
         complaint: item,
@@ -631,7 +694,10 @@ const createAnnouncement = async (req, res) => {
 const getAnnouncements = async (req, res) => {
   try {
     const userRole = req.user?.role;
-    const userDept = req.user?.department;
+    const userDept =
+      typeof req.user?.department === "object"
+        ? req.user?.department?.departmentName
+        : req.user?.department;
     const audienceQuery = req.query.audience; // optional filter
 
     if (getIsConnected()) {
@@ -752,6 +818,9 @@ const updateOfficer = async (req, res) => {
     }
 
     if (getIsConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(officerId)) {
+        return res.status(404).json({ message: "Officer not found" });
+      }
       const officer = await User.findById(officerId);
       if (!officer) return res.status(404).json({ message: "Officer not found" });
 
@@ -787,8 +856,10 @@ const updateOfficer = async (req, res) => {
     }
     if (name) mem.name = name.trim();
     if (phone !== undefined) mem.phone = phone.trim();
+    if (address !== undefined) mem.address = address.trim();
 
-    res.status(200).json({ message: "Officer updated successfully", officer: mem });
+    const { passwordHash, ...safeOfficer } = mem;
+    res.status(200).json({ message: "Officer updated successfully", officer: safeOfficer });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -797,7 +868,7 @@ const updateOfficer = async (req, res) => {
 const deleteOfficer = async (req, res) => {
   try {
     const officerId = req.params?.id;
-    if (getIsConnected()) {
+    if (getIsConnected() && mongoose.Types.ObjectId.isValid(officerId)) {
       const officer = await User.findById(officerId);
       if (officer) {
         await officer.deleteOne();

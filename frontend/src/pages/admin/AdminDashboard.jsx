@@ -83,21 +83,12 @@ export function AdminDashboard() {
     inProgressCount: 0,
     pendingCount: 0,
     rejectedCount: 0,
-    overallResolutionRate: 100,
-    totalDepartments: 5,
-    totalOfficers: 5,
+    overallResolutionRate: 0,
+    totalDepartments: 0,
+    totalOfficers: 0,
   };
 
-  const departments = useMemo(() => {
-    const list = stats?.departmentBreakdown || [];
-    const seen = new Set();
-    return list.filter((dept) => {
-      const key = getDeptKey(dept.departmentName);
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }, [stats?.departmentBreakdown]);
+  const departments = stats?.departmentBreakdown || [];
   const officers = stats?.officerPerformance || [];
   const recentGrievances = stats?.recentGrievances || [];
 
@@ -125,7 +116,7 @@ export function AdminDashboard() {
                 Municipal Command &amp; Officer Performance
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-                Real-time oversight of all 5 municipal divisions, assigned field officers, live grievance routing, and cross-departmental resolution velocity.
+                Real-time oversight across all {summary.totalDepartments || departments.length} municipal divisions, assigned field officers, live grievance routing, and cross-departmental resolution velocity.
               </p>
             </div>
 
@@ -217,7 +208,7 @@ export function AdminDashboard() {
             <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider block">
               Departments
             </span>
-            <p className="text-2xl font-black text-purple-900">{departments.length || 5}</p>
+            <p className="text-2xl font-black text-purple-900">{summary.totalDepartments ?? departments.length}</p>
             <p className="text-[11px] text-purple-700 font-medium">All queues active</p>
           </div>
 
@@ -225,7 +216,7 @@ export function AdminDashboard() {
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Active Officers
             </span>
-            <p className="text-2xl font-black text-slate-900">{officers.length || 5}</p>
+            <p className="text-2xl font-black text-slate-900">{summary.totalOfficers ?? officers.length}</p>
             <p className="text-[11px] text-slate-500 font-medium">Commissioned staff</p>
           </div>
         </div>
@@ -457,8 +448,8 @@ export function AdminDashboard() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {departments.map((dept) => {
               const Icon = DEPARTMENT_ICONS[getDeptKey(dept.departmentName)] || Building2;
-              const officerName = dept.officers?.[0]?.name || "Assigned Officer";
-              const officerEmail = dept.officers?.[0]?.email || "officer@portal.gov";
+              const officerName = dept.officers?.[0]?.name || "Unassigned";
+              const officerEmail = dept.officers?.[0]?.email || "No officer assigned";
 
               return (
                 <div

@@ -8,7 +8,7 @@
  */
 
 function analyzeCivicImage(base64Image, category = "", title = "") {
-  if (!base64Image || typeof base64Image !== "string" || base64Image.length < 100) {
+  if (!base64Image || typeof base64Image !== "string" || base64Image.trim().length < 10) {
     return {
       isValid: false,
       authenticityScore: 20,
@@ -16,11 +16,50 @@ function analyzeCivicImage(base64Image, category = "", title = "") {
       reasons: ["No valid image payload received."],
       isSynthetic: false,
       isRelevant: false,
+      isInappropriateOrUnrelated: false,
       dHash: null,
     };
   }
 
-  const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, "");
+  const trimmedImage = base64Image.trim();
+  const isRemoteOrStorageRef =
+    /^https?:\/\//i.test(trimmedImage) ||
+    trimmedImage.startsWith("evidence/") ||
+    (!trimmedImage.startsWith("data:image/") && trimmedImage.length < 300);
+
+  if (isRemoteOrStorageRef) {
+    const lowerRef = trimmedImage.toLowerCase();
+    const isSyntheticRef = ["canva", "midjourney", "dall-e", "meme"].some((sig) => lowerRef.includes(sig));
+    return {
+      isValid: true,
+      authenticityScore: isSyntheticRef ? 25 : 85,
+      aiFlag: isSyntheticRef ? "Flagged: Synthetic / AI-Generated Graphic" : "Clean",
+      reasons: [
+        isSyntheticRef
+          ? "Image reference filename/URL contains graphic/AI tool signature."
+          : "Photographic evidence reference registered for departmental verification.",
+      ],
+      isSynthetic: isSyntheticRef,
+      isRelevant: !isSyntheticRef,
+      isInappropriateOrUnrelated: false,
+      dHash: "",
+    };
+  }
+
+  if (trimmedImage.length < 100) {
+    return {
+      isValid: false,
+      authenticityScore: 20,
+      aiFlag: "Flagged: Missing or Unreadable Photographic Evidence",
+      reasons: ["No valid image payload received."],
+      isSynthetic: false,
+      isRelevant: false,
+      isInappropriateOrUnrelated: false,
+      dHash: null,
+    };
+  }
+
+  const cleanBase64 = trimmedImage.replace(/^data:image\/[\w.+-]+;base64,/, "");
   const buffer = Buffer.from(cleanBase64, "base64");
   const asciiHeader = buffer.slice(0, 4000).toString("ascii").toLowerCase();
 
@@ -193,6 +232,7 @@ function analyzeCivicImage(base64Image, category = "", title = "") {
   }
 
   return {
+    isValid: true,
     authenticityScore,
     aiFlag,
     reasons,

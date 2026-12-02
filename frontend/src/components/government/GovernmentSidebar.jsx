@@ -23,20 +23,21 @@ export function GovernmentSidebar() {
   const { t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const rawDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
   const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : "Government Official";
   const officerRoleLabel = user?.role === "admin"
     ? "Administrator (All)"
-    : (user?.department ? user.department : "Department Officer");
+    : (rawDept || "Department Officer");
 
   const navItems = [
     { to: "/government/dashboard", label: t("nav_dashboard"), icon: LayoutDashboard },
     {
       to: "/government/complaints",
-      label: user?.role === "admin" ? t("gov_assigned_queue") : t("gov_assigned_queue"),
+      label: t("gov_assigned_queue"),
       icon: ClipboardList,
     },
     ...(user?.role === "admin"
-      ? [{ to: "/admin/officers", label: "Department Officers & Powers", icon: ShieldCheck }]
+      ? [{ to: "/admin/officers", label: t("Department Officers & Powers"), icon: ShieldCheck }]
       : []),
     { to: "/government/ai-review", label: t("gov_ai_review"), icon: Sparkles },
     { to: "/government/reports", label: t("gov_reports"), icon: FileBarChart },

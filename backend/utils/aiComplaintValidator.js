@@ -200,7 +200,14 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
     // =========================================================================
     let imageRelevance = "Relevant Evidence";
     let authenticityScore = 95;
-    const hasImage = Boolean(image && image.length > 500);
+    const hasImage = Boolean(
+      image &&
+        typeof image === "string" &&
+        (image.startsWith("data:image/") ||
+          /^https?:\/\//i.test(image) ||
+          image.startsWith("evidence/") ||
+          image.length > 500)
+    );
 
     if (!hasImage) {
       imageRelevance = "Missing Photo";
@@ -222,7 +229,7 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
       } else if (!vision.isRelevant) {
         imageRelevance = "Image Mismatch (Texture / Category Discrepancy)";
         warnings.push(...(vision.reasons || [`Visual mismatch: Image lacks textures required for '${detectedCategory}'.`]));
-      } else if (!vision.isValid) {
+      } else if (vision.isValid === false) {
         imageRelevance = "Unreadable / Corrupt Image Evidence";
         warnings.push("Uploaded image payload could not be decoded or is unreadable.");
       } else {
@@ -321,7 +328,7 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
       evidenceAnalysis: {
         imageIntegrity: imageRelevance,
         confidence: authenticityScore >= 70 ? "High" : authenticityScore >= 40 ? "Medium" : "Low",
-        duplicateRisk: "Low",
+        duplicateRisk: duplicateProbability >= 70 ? "High" : isPossibleDuplicate ? "Medium" : "Low",
         dHash: complaintData.dHash || "",
       },
       duplicateProbability,

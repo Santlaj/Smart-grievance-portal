@@ -28,14 +28,18 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // ignore
     }
-    return "Indiranagar, Bengaluru";
+    return "";
   });
 
   const setSelectedLocation = (newLoc) => {
-    const loc = (newLoc || "").trim() || "Indiranagar, Bengaluru";
+    const loc = (newLoc || "").trim();
     setSelectedLocationState(loc);
     try {
-      localStorage.setItem("citizenSelectedLocation", loc);
+      if (loc) {
+        localStorage.setItem("citizenSelectedLocation", loc);
+      } else {
+        localStorage.removeItem("citizenSelectedLocation");
+      }
     } catch {
       // ignore
     }
@@ -64,6 +68,14 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.login(credentials);
       setUser(data);
+      if (data?.address && data.address.trim()) {
+        setSelectedLocation(data.address.trim());
+      } else {
+        setSelectedLocationState("");
+        try {
+          localStorage.removeItem("citizenSelectedLocation");
+        } catch {}
+      }
       return data;
     } finally {
       setLoading(false);
@@ -75,6 +87,9 @@ export const AuthProvider = ({ children }) => {
     try {
       const data = await authService.register(payload);
       setUser(data);
+      if (data?.address && data.address.trim()) {
+        setSelectedLocation(data.address.trim());
+      }
       return data;
     } finally {
       setLoading(false);
@@ -84,6 +99,10 @@ export const AuthProvider = ({ children }) => {
   const logout = () => {
     authService.logout();
     setUser(null);
+    setSelectedLocationState("");
+    try {
+      localStorage.removeItem("citizenSelectedLocation");
+    } catch {}
   };
 
   const updateUser = (userData) => {

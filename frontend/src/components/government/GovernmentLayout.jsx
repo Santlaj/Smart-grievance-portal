@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import GovernmentSidebar from "./GovernmentSidebar";
-import { Bell, Shield, Search, User, Calendar, ChevronDown } from "lucide-react";
+import { Bell, Shield, Search, User, Calendar, ChevronDown, CheckCheck, Check } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import notificationService from "../../services/notificationService";
@@ -11,13 +11,19 @@ export function GovernmentLayout({ children, title, subtitle }) {
   const { user } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef(null);
 
   const fetchNotifications = async () => {
     try {
       const data = await notificationService.getNotifications();
       if (Array.isArray(data)) {
-        setUnreadCount(data.filter((n) => !n.isRead).length);
+        const nowMs = Date.now();
+        const active = data.filter((n) => !n.expiresAt || new Date(n.expiresAt).getTime() > nowMs);
+        setNotifications(active);
+        setUnreadCount(active.filter((n) => !n.isRead).length);
       }
     } catch {
       // ignore
@@ -28,11 +34,34 @@ export function GovernmentLayout({ children, title, subtitle }) {
     fetchNotifications();
     const interval = setInterval(fetchNotifications, 20000);
     window.addEventListener("notifications_updated", fetchNotifications);
+    const onOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
     return () => {
       clearInterval(interval);
       window.removeEventListener("notifications_updated", fetchNotifications);
+      document.removeEventListener("mousedown", onOutside);
     };
   }, []);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await notificationService.markAsRead(id);
+      setNotifications((prev) => prev.map((n) => (n._id === id ? { ...n, isRead: true } : n)));
+      setUnreadCount((c) => Math.max(0, c - 1));
+    } catch {}
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllAsRead();
+      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadCount(0);
+    } catch {}
+  };
 
   const handleGlobalSearch = (e) => {
     if (e.key === "Enter" && e.target.value.trim()) {
@@ -47,8 +76,9 @@ export function GovernmentLayout({ children, title, subtitle }) {
     year: "numeric",
   });
 
+  const rawDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
   const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : "Government Official";
-  const deptLabel = user?.department || (user?.role === "admin" ? "All Departments (Admin)" : "Municipal Division");
+  const deptLabel = rawDept || (user?.role === "admin" ? "All Departments (Admin)" : "Municipal Division");
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] font-sans text-slate-800 overflow-x-hidden w-full">
@@ -84,18 +114,79 @@ export function GovernmentLayout({ children, title, subtitle }) {
               <span className="max-w-[170px] truncate">{deptLabel}</span>
             </div>
 
-            {/* Notifications Bell with unread dot */}
-            <div className="relative">
-              <Link
-                to="/government/announcements"
+            {/* Notifications Bell with live dropdown & unread count */}
+            <div className="relative" ref={notifRef}>
+              <button
+                type="button"
+                onClick={() => setNotifOpen((prev) => !prev)}
                 className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-2xs hover:bg-slate-50 relative cursor-pointer"
-                title="Announcements & Alerts"
+                title="Officer Notifications & Alerts"
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
                 )}
-              </Link>
+              </button>
+
+              {notifOpen && (
+                <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50">
+                    <span className="text-xs font-extrabold text-slate-800">
+                      Alerts ({unreadCount} Unread)
+                    </span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
+                      >
+                        <CheckCheck className="h-3 w-3" /> Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    {notifications.length === 0 ? (
+                      <p className="p-4 text-center text-xs text-slate-400">
+                        No live notifications yet.
+                      </p>
+                    ) : (
+                      notifications.slice(0, 10).map((n) => (
+                        <div
+                          key={n._id}
+                          className={`p-3 text-xs space-y-1.5 ${n.isRead ? "bg-white text-slate-600" : "bg-blue-50/40 text-slate-900"}`}
+                        >
+                          <p className="leading-snug">{n.message}</p>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400">
+                            <span>
+                              {n.createdAt
+                                ? new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+                                : ""}
+                            </span>
+                            {!n.isRead && (
+                              <button
+                                type="button"
+                                onClick={() => handleMarkRead(n._id)}
+                                className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline cursor-pointer"
+                              >
+                                <Check className="h-3 w-3" /> Mark read
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  <div className="border-t border-slate-100 px-4 py-2 bg-slate-50 text-center">
+                    <Link
+                      to="/government/announcements"
+                      onClick={() => setNotifOpen(false)}
+                      className="text-[11px] font-bold text-blue-700 hover:underline"
+                    >
+                      Open Directives &amp; Civic Notices →
+                    </Link>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Officer Profile Avatar Chip */}
@@ -111,7 +202,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                   {cleanName}
                 </p>
                 <p className="text-[10px] text-blue-600 font-bold truncate max-w-[130px]">
-                  {user?.role === "admin" ? "Administrator" : (user?.department ? user.department.split(" ")[0] + " Officer" : "Officer")}
+                  {user?.role === "admin" ? "Administrator" : (rawDept ? rawDept.split(" ")[0] + " Officer" : "Officer")}
                 </p>
               </div>
               <ChevronDown className="h-3 w-3 text-slate-400 hidden xl:block" />

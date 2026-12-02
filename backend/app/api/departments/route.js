@@ -6,5 +6,5 @@ export async function GET(request, context) {
 }
 
 export async function POST(request, context) {
-  return runHandler(createDepartment, request, context, { protect: true });
+  return runHandler(createDepartment, request, context, { protect: true, role: "admin" });
 }

@@ -58,48 +58,37 @@ async function authenticateRequest(request) {
     let user = null;
     if (getIsConnected()) {
       try {
-        user = await User.findById(decoded.id).select("-password");
+        user = await User.findById(decoded.id)
+          .select("-password")
+          .populate("department", "departmentName slaHours slaLabel");
       } catch {
         user = null;
       }
-    }
-
-    if (!user) {
+      if (!user) {
+        return { error: "Not authorized, user not found", status: 401 };
+      }
+      if (user.isSuspended) {
+        return { error: "This account has been suspended by an administrator.", status: 403 };
+      }
+    } else {
       const { inMemoryUsers } = require("../controllers/authController");
       const mem = inMemoryUsers.find((u) => String(u._id) === String(decoded.id));
       if (mem) {
-        if (getIsConnected() && mem.email) {
-          try {
-            let dbUser = await User.findOne({ email: mem.email.toLowerCase() }).select("-password");
-            if (!dbUser && mem.passwordHash) {
-              const created = await User.create({
-                name: mem.name,
-                email: mem.email.toLowerCase(),
-                password: mem.passwordHash,
-                phone: mem.phone || "",
-                address: mem.address || "",
-                role: mem.role || "client",
-                department: mem.departmentId || null,
-              });
-              dbUser = await User.findById(created._id).select("-password");
-            }
-            if (dbUser) {
-              user = dbUser;
-            }
-          } catch {
-            // fall back to in-memory user object below
-          }
-        }
-        if (!user) {
-          user = {
-            _id: mem._id,
-            name: mem.name,
-            email: mem.email,
-            role: mem.role,
-            department: mem.department,
-          };
-        }
-      }
+    if (mem.isSuspended) {
+        return {
+            error: "This account has been suspended by an administrator.",
+            status: 403
+        };
+    }
+
+    user = {
+        _id: mem._id,
+        name: mem.name,
+        email: mem.email,
+        role: mem.role,
+        department: mem.department,
+    };
+}
     }
 
     if (!user) {

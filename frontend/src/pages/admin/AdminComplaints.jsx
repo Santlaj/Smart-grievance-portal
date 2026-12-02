@@ -25,6 +25,7 @@ import { Button } from "../../components/ui/Button";
 import { Badge, Input, Label } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
+import departmentService from "../../services/departmentService";
 
 export function AdminComplaints() {
   const { t } = useLanguage();
@@ -35,6 +36,7 @@ export function AdminComplaints() {
   const [loading, setLoading] = useState(true);
   const [complaints, setComplaints] = useState([]);
   const [officers, setOfficers] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [search, setSearch] = useState(searchParams.get("id") || queryOfficer || "");
   const [selectedDept, setSelectedDept] = useState(queryDept);
   const [selectedStatus, setSelectedStatus] = useState("All");
@@ -48,16 +50,20 @@ export function AdminComplaints() {
   const loadAll = async () => {
     setLoading(true);
     try {
-      const [compData, usersData] = await Promise.all([
+      const [compData, usersData, deptData] = await Promise.all([
         adminService.getAllComplaints({ all: "true" }),
         adminService.getUsers(),
+        departmentService.getDepartments().catch(() => []),
       ]);
 
       if (Array.isArray(compData)) {
         setComplaints(compData);
       }
       if (Array.isArray(usersData)) {
-        setOfficers(usersData.filter((u) => u.role === "officer"));
+        setOfficers(usersData.filter((u) => u.role === "officer" && !u.isSuspended));
+      }
+      if (Array.isArray(deptData)) {
+        setDepartments(deptData);
       }
     } catch {
       toast.error("Failed to load grievances.");
@@ -162,11 +168,11 @@ export function AdminComplaints() {
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
               >
                 <option value="All">All Departments</option>
-                <option value="Roads">Roads &amp; Infrastructure</option>
-                <option value="Water">Water Supply</option>
-                <option value="Sanitation">Sanitation</option>
-                <option value="Electricity">Electricity</option>
-                <option value="Safety">Public Safety</option>
+                {departments.map((dept) => (
+                  <option key={dept._id} value={dept.departmentName}>
+                    {dept.departmentName}
+                  </option>
+                ))}
               </select>
 
               <select
@@ -175,12 +181,15 @@ export function AdminComplaints() {
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
               >
                 <option value="All">All Statuses</option>
+                <option value="Pending">Pending (Legacy)</option>
+                <option value="Assigned">Assigned (Legacy)</option>
                 <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
                 <option value="Accepted and Assigned">Accepted &amp; Assigned</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Under Manual Review">Under Manual Review</option>
                 <option value="Needs More Information">Needs Info</option>
                 <option value="Resolved">Resolved</option>
+                <option value="RESOLVED_AWAITING_FEEDBACK">Awaiting Feedback</option>
                 <option value="Closed">Closed</option>
                 <option value="Reopened">Reopened</option>
                 <option value="Rejected">Rejected</option>

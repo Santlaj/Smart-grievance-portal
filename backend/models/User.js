@@ -54,6 +54,16 @@ const userSchema = new mongoose.Schema(
       default: "en",
     },
 
+    notificationPreferences: {
+      type: Object,
+      default: () => ({}),
+    },
+
+    privacySettings: {
+      type: Object,
+      default: () => ({}),
+    },
+
     resetPasswordOtp: {
       type: String,
       default: null,

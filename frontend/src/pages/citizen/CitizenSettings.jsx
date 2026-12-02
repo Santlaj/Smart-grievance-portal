@@ -24,10 +24,11 @@ import {
 import { Button } from "../../components/ui/Button";
 import { Input, Label } from "../../components/ui/Input";
 import authService from "../../services/authService";
+import complaintService from "../../services/complaintService";
 import { toast } from "sonner";
 
 export function CitizenSettings() {
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, selectedLocation } = useAuth();
   const { language, setLanguage, languages, t } = useLanguage();
 
   const [activeTab, setActiveTab] = useState("language"); // "language" | "notifications" | "security" | "privacy"
@@ -42,8 +43,18 @@ export function CitizenSettings() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
 
-  // Notification Toggles State (persisted to localStorage)
+  // Notification Toggles State (persisted to backend profile + localStorage mirror)
   const [notificationSettings, setNotificationSettings] = useState(() => {
+    if (user?.notificationPreferences && Object.keys(user.notificationPreferences).length > 0) {
+      return {
+        smsUpdates: true,
+        emailUpdates: true,
+        emergencyAlerts: true,
+        officerRemarksAlert: true,
+        weeklySummary: false,
+        ...user.notificationPreferences,
+      };
+    }
     try {
       const saved = localStorage.getItem("citizen_notification_settings");
       if (saved) return JSON.parse(saved);
@@ -61,6 +72,15 @@ export function CitizenSettings() {
 
   // Privacy & Location Settings
   const [privacySettings, setPrivacySettings] = useState(() => {
+    if (user?.privacySettings && Object.keys(user.privacySettings).length > 0) {
+      return {
+        anonymousFiling: false,
+        autoTagGps: true,
+        preferredWard: user?.address || selectedLocation || "",
+        autoReadVoice: false,
+        ...user.privacySettings,
+      };
+    }
     try {
       const saved = localStorage.getItem("citizen_privacy_settings");
       if (saved) return JSON.parse(saved);
@@ -70,27 +90,51 @@ export function CitizenSettings() {
     return {
       anonymousFiling: false,
       autoTagGps: true,
-      preferredWard: "Ward 12 - Central Municipal Division",
+      preferredWard: user?.address || selectedLocation || "",
       autoReadVoice: false,
     };
   });
 
-  const handleToggleNotification = (key) => {
-    setNotificationSettings((prev) => {
-      const updated = { ...prev, [key]: !prev[key] };
-      localStorage.setItem("citizen_notification_settings", JSON.stringify(updated));
+  useEffect(() => {
+    authService
+      .getProfile()
+      .then((profile) => {
+        if (!profile?._id) return;
+        updateUser(profile);
+        if (profile.notificationPreferences && Object.keys(profile.notificationPreferences).length > 0) {
+          setNotificationSettings((prev) => ({ ...prev, ...profile.notificationPreferences }));
+        }
+        if (profile.privacySettings && Object.keys(profile.privacySettings).length > 0) {
+          setPrivacySettings((prev) => ({ ...prev, ...profile.privacySettings }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleToggleNotification = async (key) => {
+    const updated = { ...notificationSettings, [key]: !notificationSettings[key] };
+    setNotificationSettings(updated);
+    localStorage.setItem("citizen_notification_settings", JSON.stringify(updated));
+    try {
+      const saved = await authService.updateProfile({ notificationPreferences: updated });
+      updateUser(saved);
       toast.success(t("msg_settings_saved", "Notification preferences saved"));
-      return updated;
-    });
+    } catch {
+      toast.error("Saved locally, failed to sync notification settings to server");
+    }
   };
 
-  const handleTogglePrivacy = (key) => {
-    setPrivacySettings((prev) => {
-      const updated = { ...prev, [key]: !prev[key] };
-      localStorage.setItem("citizen_privacy_settings", JSON.stringify(updated));
+  const handleTogglePrivacy = async (key) => {
+    const updated = { ...privacySettings, [key]: !privacySettings[key] };
+    setPrivacySettings(updated);
+    localStorage.setItem("citizen_privacy_settings", JSON.stringify(updated));
+    try {
+      const saved = await authService.updateProfile({ privacySettings: updated });
+      updateUser(saved);
       toast.success(t("msg_settings_saved", "Privacy settings updated"));
-      return updated;
-    });
+    } catch {
+      toast.error("Saved locally, failed to sync privacy settings to server");
+    }
   };
 
   const handlePasswordSubmit = async (e) => {
@@ -127,30 +171,45 @@ export function CitizenSettings() {
     }
   };
 
-  const handleExportData = () => {
-    const exportData = {
-      user: {
-        name: user?.name,
-        email: user?.email,
-        phone: user?.phone,
-        address: user?.address,
-      },
-      settings: {
-        language,
-        notifications: notificationSettings,
-        privacy: privacySettings,
-      },
-      exportedAt: new Date().toISOString(),
-    };
+  const handleExportData = async () => {
+    try {
+      const [profileRes, complaintsRes] = await Promise.allSettled([
+        authService.getProfile(),
+        complaintService.getMyComplaints({ all: "true" }),
+      ]);
+      const liveUser = profileRes.status === "fulfilled" ? profileRes.value : user;
+      const complaintsList =
+        complaintsRes.status === "fulfilled" && Array.isArray(complaintsRes.value)
+          ? complaintsRes.value
+          : [];
 
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
-    const downloadAnchor = document.createElement("a");
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `citizen_settings_archive_${Date.now()}.json`);
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
-    toast.success(t("msg_export_success", "Settings archive exported successfully"));
+      const exportData = {
+        user: {
+          name: liveUser?.name,
+          email: liveUser?.email,
+          phone: liveUser?.phone,
+          address: liveUser?.address,
+        },
+        settings: {
+          language,
+          notifications: notificationSettings,
+          privacy: privacySettings,
+        },
+        complaints: complaintsList,
+        exportedAt: new Date().toISOString(),
+      };
+
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(exportData, null, 2));
+      const downloadAnchor = document.createElement("a");
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `citizen_account_archive_${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+      toast.success(t("msg_export_success", "Account & grievance archive exported successfully"));
+    } catch {
+      toast.error("Failed to export live account archive");
+    }
   };
 
   const tabs = [

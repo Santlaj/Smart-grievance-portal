@@ -220,21 +220,30 @@ export function CivicSaathi() {
         mode,
       });
 
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: "ai",
-          text: response.reply,
-          draft: response.draft,
-          checklist: response.checklist || response.draft?.checklist,
-          action: response.action,
-          complaints: response.complaints,
-          intent: response.intent,
-          requiresAuth: response.requiresAuth,
-          quickPrompts: response.quickPrompts,
-          timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-        },
-      ]);
+      const aiReply = {
+        sender: "ai",
+        text: response.reply,
+        draft: response.draft,
+        checklist: response.checklist || response.draft?.checklist,
+        action: response.action,
+        complaints: response.complaints,
+        intent: response.intent,
+        requiresAuth: response.requiresAuth,
+        quickPrompts: response.quickPrompts,
+        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      };
+
+      setMessages((prev) => {
+        const next = [...prev, aiReply];
+        try {
+          const savedPrivacy = JSON.parse(localStorage.getItem("citizen_privacy_settings") || "{}");
+          const autoRead = user?.privacySettings?.autoReadVoice ?? savedPrivacy?.autoReadVoice ?? false;
+          if (autoRead && response.reply) {
+            handleSpeak(response.reply, next.length - 1);
+          }
+        } catch {}
+        return next;
+      });
     } catch (err) {
       const status = err?.response?.status;
       const data = err?.response?.data;
@@ -406,7 +415,15 @@ export function CivicSaathi() {
               type="button"
               onClick={() => {
                 setActiveTab("draft");
-                handleSend(null, "draft");
+                setMessages((prev) => [
+                  ...prev,
+                  {
+                    sender: "ai",
+                    text: "Please describe the civic issue you want to report (for example: location and problem details), and I will prepare a complaint draft for you.",
+                    quickPrompts: QUICK_PROMPTS_BY_LANG[language]?.slice(0, 3) || QUICK_PROMPTS_BY_LANG.en.slice(0, 3),
+                    timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  },
+                ]);
               }}
               className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
                 activeTab === "draft"

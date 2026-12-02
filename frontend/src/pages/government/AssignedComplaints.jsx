@@ -124,6 +124,7 @@ export function AssignedComplaints() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryId = searchParams.get("id");
   const queryDept = searchParams.get("department");
+  const querySearch = searchParams.get("search") || "";
 
   const { user } = useAuth();
 
@@ -139,9 +140,10 @@ export function AssignedComplaints() {
       );
       if (match) return match.id;
     }
+    const rawUserDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
     // Auto-lock to officer's own department if logged in as department officer
-    if (user?.role !== "admin" && user?.department) {
-      const dName = user.department.toLowerCase();
+    if (user?.role !== "admin" && rawUserDept) {
+      const dName = rawUserDept.toLowerCase();
       if (dName.includes("water") || dName.includes("drain")) return "water";
       if (dName.includes("road") || dName.includes("infra")) return "roads";
       if (dName.includes("sanitation") || dName.includes("waste")) return "sanitation";
@@ -152,8 +154,9 @@ export function AssignedComplaints() {
   });
 
   useEffect(() => {
-    if (user?.role !== "admin" && user?.department && !selectedDivisionId) {
-      const dName = user.department.toLowerCase();
+    const rawUserDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
+    if (user?.role !== "admin" && rawUserDept && !selectedDivisionId) {
+      const dName = rawUserDept.toLowerCase();
       if (dName.includes("water") || dName.includes("drain")) setSelectedDivisionId("water");
       else if (dName.includes("road") || dName.includes("infra")) setSelectedDivisionId("roads");
       else if (dName.includes("sanitation") || dName.includes("waste")) setSelectedDivisionId("sanitation");
@@ -163,9 +166,13 @@ export function AssignedComplaints() {
   }, [user]);
 
   // Filters within Department view
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(querySearch);
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
+
+  useEffect(() => {
+    setSearch(searchParams.get("search") || "");
+  }, [searchParams]);
 
   // Selected complaint for detailed view (View A)
   const [activeComplaint, setActiveComplaint] = useState(null);
@@ -206,7 +213,7 @@ export function AssignedComplaints() {
         }
       }
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to load complaints queue.");
     } finally {
       setLoading(false);
     }
@@ -280,7 +287,7 @@ export function AssignedComplaints() {
         payload.rejectionReason = remarks.trim() || "Rejected by municipal department authority.";
       }
 
-      await complaintService.updateComplaintStatus(activeComplaint._id, payload);
+      const res = await complaintService.updateComplaintStatus(activeComplaint._id, payload);
 
       toast.success(
         updateStatus === "Resolved"
@@ -289,13 +296,11 @@ export function AssignedComplaints() {
       );
       await loadData();
       setResolutionImageFile(null);
-      // Keep active complaint updated in state
-      setActiveComplaint((prev) => ({
-        ...prev,
-        status: updateStatus,
-        remarks: remarks.trim(),
-        resolutionImage: resolutionImage || prev?.resolutionImage,
-      }));
+      // Use server-returned populated complaint (preserving signed resolutionImage & timeline)
+      if (res?.complaint) {
+        setActiveComplaint(res.complaint);
+        setResolutionImage(res.complaint.resolutionImage || "");
+      }
     } catch (err) {
       toast.error(err.response?.data?.message || err.message || "Failed to update complaint");
     } finally {
@@ -305,8 +310,9 @@ export function AssignedComplaints() {
 
   const isAdmin = user?.role === "admin";
   const userDivisionId = (() => {
-    if (!user?.department) return "water";
-    const dName = user.department.toLowerCase();
+    const rawUserDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
+    if (!rawUserDept) return null;
+    const dName = rawUserDept.toLowerCase();
     if (dName.includes("water") || dName.includes("drain")) return "water";
     if (dName.includes("road") || dName.includes("infra")) return "roads";
     if (dName.includes("sanitation") || dName.includes("waste")) return "sanitation";
@@ -347,13 +353,16 @@ export function AssignedComplaints() {
     return { total, inProgress, pendingReview, resolvedOrClosed };
   };
 
+  const userDeptName =
+    typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
+
   return (
     <GovernmentLayout
-      title={isAdmin ? "Government Grievance Management" : `${user?.department || "Department"} Grievance Queue`}
+      title={isAdmin ? "Government Grievance Management" : `${userDeptName || "Department"} Grievance Queue`}
       subtitle={
         isAdmin
           ? "Department-based routing and grievance queues across all divisions."
-          : `Direct field queue and work order resolution center exclusively for ${user?.department || "your department"}.`
+          : `Direct field queue and work order resolution center exclusively for ${userDeptName || "your department"}.`
       }
     >
       <div className="space-y-6 w-full min-w-0">
@@ -560,14 +569,22 @@ export function AssignedComplaints() {
                     <div>
                       <span className="text-[10px] text-slate-400 uppercase font-semibold block">Classification Confidence</span>
                       <p className="font-black text-emerald-700 mt-0.5">
-                        {activeComplaint.aiValidation?.classificationConfidence ?? (activeComplaint.authenticityScore ?? 85)}% Confident
+                        {activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore ?? "Pending"}
+                        {(activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore) !== null &&
+                        (activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore) !== undefined
+                          ? "% Confident"
+                          : ""}
                       </p>
                     </div>
 
                     <div>
                       <span className="text-[10px] text-slate-400 uppercase font-semibold block">Image Relevance</span>
                       <p className="font-bold text-slate-800 mt-0.5">
-                        {activeComplaint.aiValidation?.imageRelevance || activeComplaint.evidenceAnalysis?.imageIntegrity || "Relevant Evidence"}
+                        {activeComplaint.image
+                          ? activeComplaint.aiValidation?.imageRelevance ||
+                            activeComplaint.evidenceAnalysis?.imageIntegrity ||
+                            "Pending Review"
+                          : "No Photo Provided"}
                       </p>
                     </div>
 
@@ -695,7 +712,7 @@ export function AssignedComplaints() {
                 ) : (
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800 bg-blue-50 border border-blue-200 px-3 py-1.5 rounded-xl shadow-2xs">
                     <Building2 className="h-3.5 w-3.5 text-blue-600" />
-                    <span>{user?.department || "Department"}</span>
+                    <span>{userDeptName || "Department"}</span>
                   </div>
                 )}
                 <span className="text-xs text-slate-400">/</span>
@@ -820,11 +837,14 @@ export function AssignedComplaints() {
                   className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700"
                 >
                   <option value="All">All Statuses</option>
+                  <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
                   <option value="Accepted and Assigned">Accepted and Assigned</option>
                   <option value="In Progress">In Progress</option>
+                  <option value="Reopened">Reopened</option>
                   <option value="Needs More Information">Needs More Information</option>
                   <option value="Under Manual Review">Under Manual Review</option>
                   <option value="Resolved">Resolved</option>
+                  <option value="RESOLVED_AWAITING_FEEDBACK">Awaiting Citizen Feedback</option>
                   <option value="Closed">Closed</option>
                   <option value="Rejected">Rejected</option>
                 </select>

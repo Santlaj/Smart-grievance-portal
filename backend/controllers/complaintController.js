@@ -208,7 +208,7 @@ const submitComplaint = async (req, res) => {
         status: initialStatus,
         isClosed: false,
         aiFlag: aiValidation.warnings?.length > 0 ? aiValidation.warnings[0] : "Verified Civic Complaint",
-        authenticityScore: aiValidation.authenticityScore || 90,
+        authenticityScore: aiValidation.authenticityScore ?? 0,
         aiValidation,
         analysisReasons: aiValidation.warnings || [],
         timeline: [
@@ -270,7 +270,11 @@ const submitComplaint = async (req, res) => {
       }
 
       await invalidateComplaintCaches(complaint._id);
-      return res.status(201).json(complaint);
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email");
+      return res.status(201).json(populated || complaint);
     }
 
     // In-memory fallback
@@ -444,6 +448,7 @@ const getMyComplaints = async (req, res) => {
       myItems = myItems.filter((c) => c.isClosed !== true && c.status !== "Closed");
     }
 
+    myItems.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
     res.status(200).json(myItems);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -454,17 +459,19 @@ const getMyComplaints = async (req, res) => {
 const getComplaintById = async (req, res) => {
   try {
     let complaint = null;
-    if (getIsConnected()) {
+    if (getIsConnected() && mongoose.Types.ObjectId.isValid(req.params.id)) {
       const { data } = await getOrSetCache(`complaint:${req.params.id}`, 45, async () => {
         return Complaint.findById(req.params.id)
           .populate("citizen", "name email")
-          .populate("department", "departmentName")
+          .populate("department", "departmentName slaHours slaLabel")
           .populate("assignedOfficer", "name email")
           .lean();
       });
       complaint = data;
     } else {
-      complaint = inMemoryComplaints.find((c) => String(c._id) === String(req.params.id));
+      complaint = inMemoryComplaints.find(
+        (c) => String(c._id) === String(req.params.id) || String(c.complaintNumber || "").toLowerCase() === String(req.params.id).toLowerCase()
+      );
     }
 
     if (!complaint) {
@@ -551,10 +558,14 @@ const confirmSatisfaction = async (req, res) => {
         }
 
         await invalidateComplaintCaches(complaint._id);
+        const populated = await Complaint.findById(complaint._id)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName slaHours slaLabel")
+          .populate("assignedOfficer", "name email");
 
         return res.status(200).json({
           message: "Satisfaction confirmed. Grievance successfully closed and moved to Complaint History.",
-          complaint,
+          complaint: populated || complaint,
         });
       } else {
         // Not satisfied -> Reopen grievance, return to department active queue
@@ -595,10 +606,14 @@ const confirmSatisfaction = async (req, res) => {
         }
 
         await invalidateComplaintCaches(complaint._id);
+        const populated = await Complaint.findById(complaint._id)
+          .populate("citizen", "name email")
+          .populate("department", "departmentName slaHours slaLabel")
+          .populate("assignedOfficer", "name email");
 
         return res.status(200).json({
           message: "Grievance reopened and returned to active department queue for further action.",
-          complaint,
+          complaint: populated || complaint,
         });
       }
     }
@@ -620,6 +635,11 @@ const confirmSatisfaction = async (req, res) => {
         feedbackRating: Number(feedbackRating) || 5,
         feedbackComment: (feedbackComment || "").trim(),
         confirmedAt: new Date().toISOString(),
+      };
+      item.feedback = {
+        rating: Number(feedbackRating) || 5,
+        comment: (feedbackComment || "").trim(),
+        submittedAt: new Date().toISOString(),
       };
       item.timeline = item.timeline || [];
       item.timeline.push({
@@ -710,8 +730,12 @@ const provideMoreInfo = async (req, res) => {
       }
 
       await invalidateComplaintCaches(complaint._id);
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email");
 
-      return res.status(200).json({ message: "Information submitted successfully. Status updated to Under Manual Review.", complaint });
+      return res.status(200).json({ message: "Information submitted successfully. Status updated to Under Manual Review.", complaint: populated || complaint });
     }
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(id));
@@ -721,6 +745,12 @@ const provideMoreInfo = async (req, res) => {
       }
       item.description = `${item.description}\n\n[Citizen Additional Information]: ${additionalDetails.trim()}`;
       item.status = "Under Manual Review";
+      item.moreInfoRequested = {
+        ...(item.moreInfoRequested || {}),
+        requested: false,
+        citizenResponse: additionalDetails.trim(),
+        respondedAt: new Date().toISOString(),
+      };
       item.timeline = item.timeline || [];
       item.timeline.push({
         title: "Additional Information Provided by Citizen",
@@ -896,8 +926,12 @@ const reopenComplaint = async (req, res) => {
       }
 
       await invalidateComplaintCaches(complaint._id);
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email");
 
-      return res.status(200).json({ message: "Grievance re-opened successfully", complaint });
+      return res.status(200).json({ message: "Grievance re-opened successfully", complaint: populated || complaint });
     }
 
     const item = inMemoryComplaints.find((c) => String(c._id) === String(req.params.id));

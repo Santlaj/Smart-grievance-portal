@@ -5,7 +5,7 @@ const complaintSchema = new mongoose.Schema(
     complaintNumber: {
       type: String,
       default: function () {
-        return `GRV${Math.floor(100 + Math.random() * 900)}`;
+        return `GRV${Math.floor(10000 + Math.random() * 90000)}`;
       },
     },
 
@@ -153,34 +153,21 @@ const complaintSchema = new mongoose.Schema(
 
     authenticityScore: {
       type: Number,
-      default: 95,
+      default: null,
     },
 
     evidenceAnalysis: {
       type: Object,
       default: () => ({
-        imageIntegrity: "Verified Camera Capture",
-        confidence: "High",
-        duplicateRisk: "Low",
+        imageIntegrity: "Pending Verification",
+        confidence: "Pending",
+        duplicateRisk: "Pending",
       }),
     },
 
     aiValidation: {
       type: Object,
-      default: () => ({
-        isValidCivic: true,
-        classificationConfidence: 85,
-        detectedCategory: "",
-        recommendedDepartment: "",
-        imageRelevance: "Relevant Evidence",
-        duplicateProbability: 0,
-        isPossibleDuplicate: false,
-        matchingComplaints: [],
-        warnings: [],
-        explanation: "",
-        recommendedAction: "Auto-Route & Assign",
-        analyzedAt: new Date(),
-      }),
+      default: null,
     },
 
     citizenSatisfaction: {

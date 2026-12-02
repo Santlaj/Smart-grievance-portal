@@ -83,8 +83,9 @@ const handleTranslateComplaint = async (req, res) => {
     const { targetLanguage = "en", targetLang } = req.body || {};
     const target = targetLanguage || targetLang || "en";
 
+    const mongoose = require("mongoose");
     let complaint = null;
-    if (getIsConnected()) {
+    if (getIsConnected() && mongoose.Types.ObjectId.isValid(id)) {
       complaint = await Complaint.findById(id);
     } else {
       complaint = inMemoryComplaints.find((c) => String(c._id) === String(id));
@@ -104,11 +105,17 @@ const handleTranslateComplaint = async (req, res) => {
     }
 
     const result = await translateComplaint(complaint, target);
+    const sourceLang = complaint.originalLanguage || "en";
+    const changed =
+      target === sourceLang ||
+      result.translatedTitle !== complaint.title ||
+      result.translatedDescription !== complaint.description;
+    const finalStatus = changed ? "translated" : "pending";
 
-    if (getIsConnected()) {
+    if (getIsConnected() && mongoose.Types.ObjectId.isValid(id)) {
       complaint.translatedTitle = result.translatedTitle;
       complaint.translatedDescription = result.translatedDescription;
-      complaint.translationStatus = "translated";
+      complaint.translationStatus = finalStatus;
 
       if (!complaint.translations) {
         complaint.translations = new Map();
@@ -119,10 +126,18 @@ const handleTranslateComplaint = async (req, res) => {
       });
 
       await complaint.save();
+      const { invalidateComplaintCaches } = require("../lib/redisCache");
+      await invalidateComplaintCaches(complaint._id);
+
+      const populated = await Complaint.findById(complaint._id)
+        .populate("citizen", "name email")
+        .populate("department", "departmentName slaHours slaLabel")
+        .populate("assignedOfficer", "name email");
+      if (populated) complaint = populated;
     } else {
       complaint.translatedTitle = result.translatedTitle;
       complaint.translatedDescription = result.translatedDescription;
-      complaint.translationStatus = "translated";
+      complaint.translationStatus = finalStatus;
       complaint.translations = complaint.translations || {};
       complaint.translations[target] = {
         title: result.translatedTitle,
@@ -136,7 +151,7 @@ const handleTranslateComplaint = async (req, res) => {
       translatedTitle: result.translatedTitle,
       translatedDescription: result.translatedDescription,
       language: target,
-      status: "translated",
+      status: finalStatus,
     });
   } catch (error) {
     console.error("Complaint translation error:", error);

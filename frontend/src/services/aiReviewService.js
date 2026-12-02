@@ -2,10 +2,10 @@
 
 const CATEGORY_KEYWORDS = {
   "Roads & Infrastructure": ["pothole", "road", "tar", "footpath", "bridge", "divider", "crater", "asphalt", "traffic signal"],
-  "Water Supply": ["water", "leak", "pipeline", "tap", "pressure", "contamination", "dirty water", "tanker"],
-  "Electricity": ["electricity", "power", "street light", "wire", "spark", "transformer", "blackout", "pole", "meter"],
-  "Sanitation & Waste": ["garbage", "trash", "dump", "waste", "drainage", "sewage", "gutter", "overflow", "smell", "dustbin"],
-  "Public Health": ["mosquito", "dengue", "malaria", "stagnant", "hospital", "dispensary", "sanitation", "cleanliness"],
+  "Water Supply Department": ["water", "leak", "pipeline", "tap", "pressure", "contamination", "dirty water", "tanker"],
+  "Electricity Department": ["electricity", "power", "street light", "wire", "spark", "transformer", "blackout", "pole", "meter"],
+  "Sanitation Department": ["garbage", "trash", "dump", "waste", "drainage", "sewage", "gutter", "overflow", "smell", "dustbin"],
+  "Public Safety Department": ["mosquito", "dengue", "malaria", "stagnant", "hospital", "dispensary", "manhole", "hazard", "collapse"],
 };
 
 const CRITICAL_KEYWORDS = [
@@ -204,7 +204,13 @@ export const aiReviewService = {
       );
       if (dupes.length > 0 || (c.aiFlag && c.aiFlag.toLowerCase().includes("duplicate"))) {
         duplicateCount++;
-        duplicatesList.push({ complaint: c, matches: dupes });
+        const topMatch = dupes[0] || null;
+        duplicatesList.push({
+          complaint: c,
+          matches: dupes,
+          matchComp: topMatch?.complaint || null,
+          score: topMatch?.similarityScore ?? c.aiValidation?.duplicateProbability ?? 75,
+        });
       }
 
       const ev = aiReviewService.evaluateEvidence(c);
@@ -218,7 +224,7 @@ export const aiReviewService = {
         unclearList.push(c);
       }
 
-      if (c.reopenedAt || (c.aiFlag && c.aiFlag.toLowerCase().includes("re-open")) || c.status === "In Progress") {
+      if (c.reopenedAt || c.status === "Reopened" || (c.aiFlag && c.aiFlag.toLowerCase().includes("re-open"))) {
         reverificationCount++;
         reverificationList.push(c);
       }

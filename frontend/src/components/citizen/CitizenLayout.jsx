@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ShieldCheck,
   PlusCircle,
@@ -36,6 +36,7 @@ export function CitizenLayout({ children }) {
   const { user, logout, selectedLocation } = useAuth();
   const { t } = useLanguage();
   const location = useLocation();
+  const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -275,7 +276,14 @@ export function CitizenLayout({ children }) {
             </button>
 
             {/* Global Search Bar (Pill style matching reference screenshot) */}
-            <div className="relative flex-1 max-w-md">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = searchQuery.trim();
+                navigate(q ? `/citizen/complaints?search=${encodeURIComponent(q)}` : "/citizen/complaints");
+              }}
+              className="relative flex-1 max-w-md"
+            >
               <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
               <input
                 type="text"
@@ -284,7 +292,7 @@ export function CitizenLayout({ children }) {
                 placeholder="Search issues, departments, or keywords..."
                 className="h-9 w-full rounded-full border border-slate-200 bg-white pl-9 pr-4 text-xs font-normal text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition"
               />
-            </div>
+            </form>
           </div>
 
           {/* Right Controls */}

@@ -26,10 +26,23 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
       ? complaint.department?.departmentName
     : complaint.department || "Municipal Corporation";
 
+  const isRejected = complaint.status === "Rejected";
   const officerName =
     typeof complaint.assignedOfficer === "object"
       ? complaint.assignedOfficer?.name
-      : complaint.assignedOfficer || "Assigned Ward Engineer";
+      : complaint.assignedOfficer || (isRejected ? "Not Assigned (Rejected)" : "Pending Assignment");
+
+  const aiScore =
+    typeof complaint.authenticityScore === "number"
+      ? complaint.authenticityScore
+      : typeof complaint.aiValidation?.authenticityScore === "number"
+      ? complaint.aiValidation.authenticityScore
+      : null;
+
+  const feedbackRating =
+    complaint.feedback?.rating || complaint.citizenSatisfaction?.feedbackRating || 0;
+  const feedbackComment =
+    complaint.feedback?.comment || complaint.citizenSatisfaction?.feedbackComment || "";
 
   const handlePrint = () => {
     window.print();
@@ -106,53 +119,18 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
               </p>
             </div>
 
-            {/* Simulated Clean SVG QR Code */}
-            <div className="flex flex-col items-center gap-1 shrink-0 p-2 bg-white rounded-xl border border-slate-200 shadow-2xs">
-              <svg className="h-20 w-20 text-slate-900" viewBox="0 0 100 100" fill="currentColor">
-                {/* 3 Position Detection Patterns */}
-                <rect x="5" y="5" width="25" height="25" fill="#0E1B38" />
-                <rect x="9" y="9" width="17" height="17" fill="white" />
-                <rect x="13" y="13" width="9" height="9" fill="#0E1B38" />
-
-                <rect x="70" y="5" width="25" height="25" fill="#0E1B38" />
-                <rect x="74" y="9" width="17" height="17" fill="white" />
-                <rect x="78" y="13" width="9" height="9" fill="#0E1B38" />
-
-                <rect x="5" y="70" width="25" height="25" fill="#0E1B38" />
-                <rect x="9" y="74" width="17" height="17" fill="white" />
-                <rect x="13" y="78" width="9" height="9" fill="#0E1B38" />
-
-                {/* Data modules */}
-                <rect x="35" y="10" width="5" height="5" />
-                <rect x="45" y="15" width="5" height="5" />
-                <rect x="55" y="10" width="5" height="5" />
-                <rect x="35" y="25" width="5" height="5" />
-                <rect x="50" y="25" width="5" height="5" />
-
-                <rect x="10" y="35" width="5" height="5" />
-                <rect x="25" y="40" width="5" height="5" />
-                <rect x="40" y="35" width="5" height="5" />
-                <rect x="55" y="40" width="5" height="5" />
-                <rect x="70" y="35" width="5" height="5" />
-                <rect x="85" y="40" width="5" height="5" />
-
-                <rect x="15" y="50" width="5" height="5" />
-                <rect x="30" y="55" width="5" height="5" />
-                <rect x="45" y="50" width="5" height="5" />
-                <rect x="60" y="55" width="5" height="5" />
-                <rect x="75" y="50" width="5" height="5" />
-                <rect x="90" y="55" width="5" height="5" />
-
-                <rect x="35" y="70" width="5" height="5" />
-                <rect x="45" y="75" width="5" height="5" />
-                <rect x="55" y="70" width="5" height="5" />
-                <rect x="65" y="80" width="5" height="5" />
-                <rect x="80" y="75" width="5" height="5" />
-                <rect x="40" y="85" width="5" height="5" />
-                <rect x="55" y="85" width="5" height="5" />
-                <rect x="70" y="85" width="5" height="5" />
-              </svg>
-              <span className="text-[9px] font-mono text-slate-500">Scan to Verify</span>
+            {/* Official Digital Verification Stamp */}
+            <div className="flex flex-col items-center justify-center gap-1 shrink-0 px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200 text-center min-w-[120px]">
+              <ShieldCheck className="h-6 w-6 text-blue-700" />
+              <span className="text-[10px] font-black uppercase tracking-wider text-slate-800">
+                Digital Token
+              </span>
+              <span className="text-[10px] font-mono font-bold text-blue-700">
+                {trackingId}
+              </span>
+              <span className="text-[9px] font-mono text-slate-400">
+                ID: {String(complaint._id).slice(-8).toUpperCase()}
+              </span>
             </div>
           </div>
 
@@ -187,9 +165,11 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
                 <span className="col-span-2 font-bold text-slate-900">
                   <span
                     className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                      complaint.status === "Resolved"
+                      ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(complaint.status)
                         ? "bg-emerald-100 text-emerald-800"
-                        : complaint.status === "In Progress"
+                        : complaint.status === "Rejected"
+                        ? "bg-rose-100 text-rose-800"
+                        : ["In Progress", "Accepted and Assigned", "Assigned"].includes(complaint.status)
                         ? "bg-purple-100 text-purple-800"
                         : "bg-amber-100 text-amber-800"
                     }`}
@@ -202,18 +182,20 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
                 <span className="font-semibold text-slate-500">AI Authenticity Score:</span>
                 <span
                   className={`col-span-2 font-bold ${
-                    (complaint.authenticityScore ?? 96) < 70
+                    aiScore === null
+                      ? "text-slate-600"
+                      : aiScore < 70
                       ? "text-rose-700"
                       : "text-emerald-700"
                   }`}
                 >
-                  {complaint.authenticityScore !== undefined
-                    ? `${complaint.authenticityScore}% ${
-                        complaint.authenticityScore < 70
-                          ? "(Flagged: High Risk Manipulation)"
-                          : "(Verified Camera Capture)"
+                  {aiScore !== null
+                    ? `${aiScore}% ${
+                        aiScore < 70
+                          ? "(Flagged: Needs Verification)"
+                          : "(Verified Submission)"
                       }`
-                    : "96% (Verified Clean Submission)"}
+                    : "Pending Verification"}
                 </span>
               </div>
             </div>
@@ -230,16 +212,16 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
           )}
 
           {/* Citizen Feedback (if available) */}
-          {complaint.feedback?.rating > 0 && (
+          {feedbackRating > 0 && (
             <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-xs space-y-1">
               <span className="font-bold text-amber-900 uppercase tracking-wider text-[10px]">
                 Citizen Satisfaction Rating:
               </span>
               <p className="text-amber-800 font-bold">
-                {"★".repeat(complaint.feedback.rating)}{"☆".repeat(5 - complaint.feedback.rating)} ({complaint.feedback.rating} / 5 Stars)
+                {"★".repeat(feedbackRating)}{"☆".repeat(Math.max(0, 5 - feedbackRating))} ({feedbackRating} / 5 Stars)
               </p>
-              {complaint.feedback.comment && (
-                <p className="text-slate-600 italic mt-0.5">"{complaint.feedback.comment}"</p>
+              {feedbackComment && (
+                <p className="text-slate-600 italic mt-0.5">"{feedbackComment}"</p>
               )}
             </div>
           )}

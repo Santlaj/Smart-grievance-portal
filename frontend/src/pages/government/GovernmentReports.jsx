@@ -40,24 +40,38 @@ export function GovernmentReports() {
   const [dateRange, setDateRange] = useState("all");
 
   const isAdmin = user?.role === "admin";
-  const officerDeptName = user?.department || "Water Supply Department";
+  const officerDeptName =
+    (typeof user?.department === "object" ? user?.department?.departmentName : user?.department) || "";
 
   useEffect(() => {
     async function load() {
       try {
-        const [compData, deptData] = await Promise.allSettled([
+        const [activeRes, closedRes, deptRes] = await Promise.allSettled([
           complaintService.getAssignedComplaints(),
+          complaintService.getOfficerClosedHistory(),
           departmentService.getDepartments(),
         ]);
 
-        if (compData.status === "fulfilled" && Array.isArray(compData.value)) {
-          setComplaints(compData.value);
+        const activeList =
+          activeRes.status === "fulfilled" && Array.isArray(activeRes.value) ? activeRes.value : [];
+        const closedList =
+          closedRes.status === "fulfilled" && Array.isArray(closedRes.value) ? closedRes.value : [];
+
+        if (activeRes.status === "rejected") {
+          toast.error(activeRes.reason?.response?.data?.message || "Failed to load report complaints.");
         }
-        if (deptData.status === "fulfilled" && Array.isArray(deptData.value)) {
-          setDepartments(deptData.value);
+
+        const mergedMap = new Map();
+        [...activeList, ...closedList].forEach((c) => {
+          if (c?._id) mergedMap.set(String(c._id), c);
+        });
+        setComplaints(Array.from(mergedMap.values()));
+
+        if (deptRes.status === "fulfilled" && Array.isArray(deptRes.value)) {
+          setDepartments(deptRes.value);
         }
       } catch (err) {
-        console.error(err);
+        toast.error(err.response?.data?.message || "Failed to load reports.");
       } finally {
         setLoading(false);
       }
@@ -168,7 +182,7 @@ export function GovernmentReports() {
       return Object.entries(issueMap).map(([name, count], idx) => ({
         name,
         count,
-        pct: total > 0 ? Math.round((count / total) * 100) : idx === 0 ? 45 : idx === 1 ? 30 : idx === 2 ? 15 : 10,
+        pct: total > 0 ? Math.round((count / total) * 100) : 0,
         color: colors[idx % colors.length],
       }));
     }
@@ -184,7 +198,7 @@ export function GovernmentReports() {
     const entries = Object.entries(counts);
     if (entries.length === 0) {
       return [
-        { name: `${officerDeptName} Operational Complaints`, pct: 100, count: 0, color: "bg-blue-600" },
+        { name: `${officerDeptName || "Department"} Operational Complaints`, pct: 0, count: 0, color: "bg-blue-600" },
       ];
     }
     return entries.map(([name, count], idx) => ({
@@ -194,6 +208,60 @@ export function GovernmentReports() {
       color: colors[idx % colors.length],
     }));
   }, [filteredComplaints, total, isAdmin, officerDeptName]);
+
+  const computeAvgTurnaround = (items) => {
+    const completed = items.filter(
+      (c) =>
+        (c.status === "Resolved" || c.status === "Closed" || c.status === "RESOLVED_AWAITING_FEEDBACK" || c.isClosed) &&
+        c.createdAt
+    );
+    if (completed.length === 0) return "—";
+    const totalHours = completed.reduce((sum, c) => {
+      const start = new Date(c.createdAt).getTime();
+      const endRaw = c.closedAt || c.resolutionDetails?.resolvedAt || c.updatedAt;
+      const end = endRaw ? new Date(endRaw).getTime() : start;
+      const diffHours = Math.max(0.1, (end - start) / (1000 * 60 * 60));
+      return sum + diffHours;
+    }, 0);
+    const avgHours = totalHours / completed.length;
+    if (avgHours < 24) return `${avgHours.toFixed(1)} hrs`;
+    return `${(avgHours / 24).toFixed(1)} days`;
+  };
+
+  const weeklyTrend = useMemo(() => {
+    const days = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - i);
+      const label = d.toLocaleDateString("en-GB", { weekday: "short" });
+      const count = filteredComplaints.filter((c) => {
+        const isDone =
+          c.status === "Resolved" || c.status === "Closed" || c.status === "RESOLVED_AWAITING_FEEDBACK" || c.isClosed;
+        if (!isDone) return false;
+        const dt = new Date(c.closedAt || c.resolutionDetails?.resolvedAt || c.updatedAt || c.createdAt);
+        return dt.toDateString() === d.toDateString();
+      }).length;
+      days.push({ label, count });
+    }
+    const maxVal = Math.max(1, ...days.map((d) => d.count));
+    const coords = days.map((d, idx) => ({
+      ...d,
+      x: 15 + idx * 45,
+      y: Math.round(102 - (d.count / maxVal) * 76),
+    }));
+    const linePath = coords.map((pt, idx) => `${idx === 0 ? "M" : "L"} ${pt.x} ${pt.y}`).join(" ");
+    const areaPath = `${linePath} L ${coords[coords.length - 1].x} 110 L ${coords[0].x} 110 Z`;
+    const totalWeekResolved = days.reduce((s, d) => s + d.count, 0);
+    return { days: coords, linePath, areaPath, totalWeekResolved };
+  }, [filteredComplaints]);
+
+  const currentReportDate = new Date().toLocaleDateString("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
 
   // CSV Export Function
   const handleExportCSV = () => {
@@ -253,7 +321,7 @@ export function GovernmentReports() {
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 shadow-2xs">
               <Calendar className="h-3.5 w-3.5 text-slate-400" />
-              <span>Sunday, 15 November 2026</span>
+              <span>{currentReportDate}</span>
             </div>
 
             {/* Locked Department Badge for Officers */}
@@ -349,14 +417,14 @@ export function GovernmentReports() {
                 <h3 className="text-sm font-extrabold text-slate-900">
                   {isAdmin ? "Municipal" : officerDeptName} Resolution Trend
                 </h3>
-                <p className="text-[11px] text-slate-500">Weekly resolution volume &amp; velocity</p>
+                <p className="text-[11px] text-slate-500">Last 7 days resolution volume</p>
               </div>
-              <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
-                +14% Growth
+              <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                {weeklyTrend.totalWeekResolved} Resolved (7d)
               </span>
             </div>
 
-            {/* SVG Visual Curve */}
+            {/* Live SVG Resolution Trend */}
             <div className="h-44 w-full pt-2">
               <svg viewBox="0 0 300 120" className="w-full h-full overflow-visible">
                 <defs>
@@ -369,32 +437,35 @@ export function GovernmentReports() {
                 <line x1="0" y1="65" x2="300" y2="65" stroke="#f1f5f9" strokeWidth="1" strokeDasharray="3 3" />
                 <line x1="0" y1="100" x2="300" y2="100" stroke="#f1f5f9" strokeWidth="1" strokeDasharray="3 3" />
 
+                <path d={weeklyTrend.areaPath} fill="url(#trendGradient)" />
                 <path
-                  d="M 10 95 Q 60 75 100 80 T 180 50 T 250 40 L 290 25 L 290 110 L 10 110 Z"
-                  fill="url(#trendGradient)"
-                />
-                <path
-                  d="M 10 95 Q 60 75 100 80 T 180 50 T 250 40 L 290 25"
+                  d={weeklyTrend.linePath}
                   fill="none"
                   stroke="#2563EB"
                   strokeWidth="3"
                   strokeLinecap="round"
+                  strokeLinejoin="round"
                 />
-                <circle cx="10" cy="95" r="3.5" fill="#2563EB" />
-                <circle cx="100" cy="80" r="3.5" fill="#2563EB" />
-                <circle cx="180" cy="50" r="3.5" fill="#2563EB" />
-                <circle cx="250" cy="40" r="3.5" fill="#2563EB" />
-                <circle cx="290" cy="25" r="4.5" fill="#ffffff" stroke="#2563EB" strokeWidth="2.5" />
+                {weeklyTrend.days.map((pt, idx) => (
+                  <g key={pt.label + idx}>
+                    <circle
+                      cx={pt.x}
+                      cy={pt.y}
+                      r={idx === weeklyTrend.days.length - 1 ? 4.5 : 3.5}
+                      fill={idx === weeklyTrend.days.length - 1 ? "#ffffff" : "#2563EB"}
+                      stroke={idx === weeklyTrend.days.length - 1 ? "#2563EB" : undefined}
+                      strokeWidth={idx === weeklyTrend.days.length - 1 ? 2.5 : undefined}
+                    />
+                  </g>
+                ))}
               </svg>
             </div>
             <div className="flex justify-between text-[10px] font-bold text-slate-400 pt-1 border-t border-slate-100">
-              <span>Mon</span>
-              <span>Tue</span>
-              <span>Wed</span>
-              <span>Thu</span>
-              <span>Fri</span>
-              <span>Sat</span>
-              <span>Sun</span>
+              {weeklyTrend.days.map((pt, idx) => (
+                <span key={pt.label + idx}>
+                  {pt.label} ({pt.count})
+                </span>
+              ))}
             </div>
           </div>
 
@@ -463,20 +534,32 @@ export function GovernmentReports() {
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {isAdmin ? (
-                  // Admin sees all 5 canonical departments
                   departments.map((dept) => {
-                    const deptComplaints = filteredComplaints.filter(
-                      (c) =>
-                        c.department?.departmentName === dept.departmentName ||
-                        c.category === dept.departmentName
-                    );
+                    const deptKey = dept.departmentName.toLowerCase().split(" ")[0];
+                    const deptComplaints = filteredComplaints.filter((c) => {
+                      const cDeptId = c.department?._id || c.department;
+                      const cDeptName = (typeof c.department === "object" ? c.department?.departmentName : c.department || "").toLowerCase();
+                      const cCat = (c.category || "").toLowerCase();
+                      return (
+                        String(cDeptId) === String(dept._id) ||
+                        cDeptName === dept.departmentName.toLowerCase() ||
+                        cDeptName.includes(deptKey) ||
+                        cCat.includes(deptKey)
+                      );
+                    });
                     const deptAssigned = deptComplaints.length;
-                    const deptResolved = deptComplaints.filter((c) => c.status === "Resolved").length;
-                    const deptPending = deptComplaints.filter((c) => c.status !== "Resolved").length;
+                    const deptResolved = deptComplaints.filter(
+                      (c) => c.status === "Resolved" || c.status === "Closed" || c.status === "RESOLVED_AWAITING_FEEDBACK" || c.isClosed
+                    ).length;
+                    const deptPending = deptComplaints.filter(
+                      (c) =>
+                        !c.isClosed &&
+                        !["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK", "Rejected"].includes(c.status)
+                    ).length;
                     const hasCases = deptAssigned > 0;
                     const rateVal = hasCases ? Math.round((deptResolved / deptAssigned) * 100) : 0;
                     const rateText = hasCases ? `${rateVal}%` : "0%";
-                    const avgTime = hasCases ? "3.1 days" : "—";
+                    const avgTime = computeAvgTurnaround(deptComplaints);
 
                     return (
                       <tr key={dept._id} className="hover:bg-slate-50 transition">
@@ -514,7 +597,7 @@ export function GovernmentReports() {
                   <tr className="hover:bg-slate-50 transition bg-blue-50/20">
                     <td className="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-blue-100" />
-                      <span>{officerDeptName}</span>
+                      <span>{officerDeptName || "Department Queue"}</span>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-800">
                       {total}
@@ -537,7 +620,7 @@ export function GovernmentReports() {
                       </div>
                     </td>
                     <td className="py-3.5 px-4 text-right font-bold text-slate-700">
-                      {total > 0 ? "2.4 days" : "—"}
+                      {computeAvgTurnaround(filteredComplaints)}
                     </td>
                   </tr>
                 )}

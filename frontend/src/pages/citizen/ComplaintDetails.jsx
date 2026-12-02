@@ -187,7 +187,7 @@ export function ComplaintDetails() {
   const isRejected = complaint.status === "Rejected";
 
   const aiVal = complaint.aiValidation || {};
-  const classificationConf = aiVal.classificationConfidence || complaint.authenticityScore || 85;
+  const classificationConf = aiVal.classificationConfidence ?? complaint.authenticityScore ?? null;
 
   return (
     <CitizenLayout>
@@ -255,28 +255,30 @@ export function ComplaintDetails() {
                   </strong>
                   . Preserved in official Municipal Grievance History.
                 </p>
-                {complaint.citizenSatisfaction?.feedbackComment && (
+                {(complaint.citizenSatisfaction?.feedbackComment || complaint.feedback?.comment) && (
                   <p className="text-xs text-emerald-900 bg-white/70 p-2.5 rounded-xl border border-emerald-200 italic mt-1">
-                    &ldquo;{complaint.citizenSatisfaction.feedbackComment}&rdquo;
+                    &ldquo;{complaint.citizenSatisfaction?.feedbackComment || complaint.feedback?.comment}&rdquo;
                   </p>
                 )}
               </div>
             </div>
 
-            {complaint.citizenSatisfaction?.feedbackRating && (
+            {(complaint.citizenSatisfaction?.feedbackRating || complaint.feedback?.rating > 0) && (
               <div className="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0 bg-white/80 p-3 rounded-2xl border border-emerald-200">
                 <div className="flex items-center gap-1 text-amber-500">
                   {[1, 2, 3, 4, 5].map((s) => (
                     <Star
                       key={s}
                       className={`h-4 w-4 ${
-                        s <= complaint.citizenSatisfaction.feedbackRating ? "fill-amber-400 text-amber-400" : "text-slate-300"
+                        s <= (complaint.citizenSatisfaction?.feedbackRating || complaint.feedback?.rating || 0)
+                          ? "fill-amber-400 text-amber-400"
+                          : "text-slate-300"
                       }`}
                     />
                   ))}
                 </div>
                 <span className="text-[11px] font-extrabold text-slate-700">
-                  {complaint.citizenSatisfaction.feedbackRating} / 5 Satisfaction Rating
+                  {complaint.citizenSatisfaction?.feedbackRating || complaint.feedback?.rating} / 5 Satisfaction Rating
                 </span>
               </div>
             )}
@@ -683,11 +685,17 @@ export function ComplaintDetails() {
                       ) : (
                         <div className="h-48 rounded-xl border border-dashed border-emerald-300 flex flex-col items-center justify-center text-xs text-emerald-700 bg-white p-4 text-center">
                           <Clock className="h-6 w-6 text-emerald-500 mb-1" />
-                          <span>Field completion logged. Site closure evidence verified by engineering staff.</span>
+                          <span>
+                            {isClosed
+                              ? "Field completion logged and closed by citizen confirmation (no closure photo uploaded)."
+                              : "Officer marked resolved without a photo attachment. Please review and confirm below."}
+                          </span>
                         </div>
                       )}
                       <p className="text-[11px] text-emerald-700 font-semibold">
-                        Field closure verified by {deptName}
+                        {complaint.resolutionDetails?.resolvedAt
+                          ? `Resolved on ${new Date(complaint.resolutionDetails.resolvedAt).toLocaleDateString("en-IN")} — ${deptName}`
+                          : `Handled by ${deptName}`}
                       </p>
                     </div>
                   </div>
@@ -821,12 +829,14 @@ export function ComplaintDetails() {
               <div className="space-y-1.5 p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground font-semibold">Classification Confidence</span>
-                  <span className="font-black text-slate-800">{classificationConf}%</span>
+                  <span className="font-black text-slate-800">
+                    {classificationConf !== null ? `${classificationConf}%` : "Pending"}
+                  </span>
                 </div>
                 <div className="h-2 w-full bg-slate-200 rounded-full overflow-hidden">
                   <div
                     className="h-full rounded-full bg-blue-600 transition-all duration-500"
-                    style={{ width: `${classificationConf}%` }}
+                    style={{ width: `${classificationConf ?? 0}%` }}
                   />
                 </div>
               </div>
@@ -845,7 +855,9 @@ export function ComplaintDetails() {
 
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                   <span className="text-muted-foreground font-medium">Image Relevance</span>
-                  <span className="font-bold text-slate-800">{aiVal.imageRelevance || "Relevant Evidence"}</span>
+                  <span className="font-bold text-slate-800">
+                    {complaint.image ? aiVal.imageRelevance || "Pending Review" : "No Photo Provided"}
+                  </span>
                 </div>
 
                 <div className="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
