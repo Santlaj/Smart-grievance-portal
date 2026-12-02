@@ -87,6 +87,18 @@ export function AdminComplaints() {
     loadAll();
   }, []);
 
+  useEffect(() => {
+    const targetId = searchParams.get("id");
+    if (targetId && complaints.length > 0) {
+      const found = complaints.find(
+        (c) =>
+          String(c._id) === String(targetId) ||
+          String(c.complaintNumber || "").toLowerCase() === String(targetId).toLowerCase()
+      );
+      if (found) setInspectModal(found);
+    }
+  }, [searchParams, complaints]);
+
   const filteredComplaints = complaints.filter((c) => {
     const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
     const deptName = (typeof c.department === "object" ? c.department?.departmentName : c.department || "").toLowerCase();

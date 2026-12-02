@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Megaphone,
   Shield,
@@ -32,23 +32,47 @@ import { useLanguage } from "../../context/LanguageContext";
 
 export function AdminDirectives() {
   const { t } = useLanguage();
+  const [searchParams] = useSearchParams();
   const [directives, setDirectives] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [showModal, setShowModal] = useState(false);
+  const [showModal, setShowModal] = useState(() => searchParams.get("openForm") === "1");
   const [selectedAudienceFilter, setSelectedAudienceFilter] = useState("all");
 
   // Directive Form State
   const [form, setForm] = useState({
-    title: "",
-    message: "",
-    targetAudience: "department_officers", // "department_officers" | "all_officers"
-    targetDepartmentName: "",
-    directiveType: "Inspection Order",
-    priority: "High",
+    title: searchParams.get("title") || "",
+    message: searchParams.get("message") || "",
+    targetAudience: searchParams.get("audience") || "department_officers", // "department_officers" | "all_officers"
+    targetDepartmentName: searchParams.get("department") || "",
+    directiveType: searchParams.get("type") || "Inspection Order",
+    priority: searchParams.get("priority") || "High",
     deadlineDate: "",
   });
+
+  useEffect(() => {
+    const openForm = searchParams.get("openForm");
+    const titleP = searchParams.get("title");
+    const msgP = searchParams.get("message");
+    const audP = searchParams.get("audience");
+    const deptP = searchParams.get("department");
+    const prioP = searchParams.get("priority");
+    const typeP = searchParams.get("type");
+
+    if (openForm === "1") setShowModal(true);
+    if (titleP || msgP || audP || deptP || prioP || typeP) {
+      setForm((prev) => ({
+        ...prev,
+        ...(titleP ? { title: titleP } : {}),
+        ...(msgP ? { message: msgP } : {}),
+        ...(audP ? { targetAudience: audP } : {}),
+        ...(deptP !== null ? { targetDepartmentName: deptP } : {}),
+        ...(prioP ? { priority: prioP } : {}),
+        ...(typeP ? { directiveType: typeP } : {}),
+      }));
+    }
+  }, [searchParams]);
 
   const loadDirectives = async () => {
     setLoading(true);

@@ -1,19 +1,15 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Bell,
   CheckCheck,
   Check,
   Clock,
   Search,
   ShieldCheck,
   Megaphone,
-  AlertCircle,
   RefreshCw,
   Inbox,
   ArrowRight,
-  Filter,
-  Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 import CitizenLayout from "../../components/citizen/CitizenLayout";
@@ -144,46 +140,40 @@ export function Notifications() {
 
   return (
     <CitizenLayout>
-      <div className="space-y-6">
-        {/* ================= PAGE HEADER BANNER ================= */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-start gap-4">
-            <span className="grid h-14 w-14 place-items-center rounded-2xl bg-blue-600 text-white shadow-lg shadow-blue-500/20 shrink-0">
-              <Bell className="h-7 w-7" />
-            </span>
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                  Notifications
-                </h1>
-                {unreadCount > 0 ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-3 py-1 text-xs font-bold text-blue-700">
-                    <span className="h-2 w-2 rounded-full bg-blue-600 animate-pulse" />
-                    {unreadCount} Unread
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700">
-                    All Caught Up
-                  </span>
-                )}
-              </div>
-              <p className="text-xs sm:text-sm text-slate-500 max-w-xl">
-                Stay updated on complaint progress, field officer inspections, and official municipal advisories.
-              </p>
+      <div className="space-y-5 pb-12">
+        {/* ================= COMPACT EXECUTIVE HEADER ================= */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-black text-[#0B1736] tracking-tight">
+                Notifications
+              </h1>
+              {unreadCount > 0 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
+                  <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
+                  {unreadCount} Unread
+                </span>
+              ) : (
+                <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+                  All Caught Up
+                </span>
+              )}
             </div>
+            <p className="text-xs text-slate-500">
+              Live complaint status updates, officer requests, and official municipal notices.
+            </p>
           </div>
 
-          {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {unreadCount > 0 && (
               <Button
                 variant="navy"
                 size="sm"
                 onClick={handleMarkAllRead}
                 disabled={busyAction}
-                className="font-bold rounded-xl"
+                className="h-9 rounded-xl text-xs font-bold gap-1.5"
               >
-                <CheckCheck className="h-4 w-4" />
+                <CheckCheck className="h-3.5 w-3.5" />
                 <span>Mark All Read</span>
               </Button>
             )}
@@ -192,17 +182,17 @@ export function Notifications() {
               variant="outline"
               size="sm"
               onClick={() => loadNotifications()}
-              className="font-bold rounded-xl"
+              className="h-9 rounded-xl text-xs font-semibold gap-1.5 bg-white"
               title="Refresh notifications"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
             </Button>
           </div>
         </div>
 
         {/* ================= FILTER CONTROLS & SEARCH BAR ================= */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
           {/* Tab Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs">
             <button

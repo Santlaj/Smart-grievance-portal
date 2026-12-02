@@ -1,10 +1,15 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  chatWithCivicSaathi,
   detectAssistantIntent,
   classifyIssue,
   generateStructuredDraft,
   handleTrackingTelemetry,
+  normalizeAssistantRole,
+  ALLOWED_MODES_BY_ROLE,
+  detectOfficerIntent,
+  detectAdminIntent,
   SAATHI_RESPONSES,
   CHECKLIST_ITEMS,
   DEPARTMENT_TAXONOMY,
@@ -95,4 +100,62 @@ test("All 8 languages have localized Saathi responses and 3-item checklists", ()
     assert.ok(CHECKLIST_ITEMS[lang], `Checklist items must exist for ${lang}`);
     assert.equal(CHECKLIST_ITEMS[lang].length, 3, `Checklist for ${lang} must have 3 items`);
   }
+});
+
+function createMockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) {
+      this.statusCode = code;
+      return this;
+    },
+    json(payload) {
+      this.body = payload;
+      return this;
+    },
+  };
+}
+
+test("CivicSaathi rejects unauthenticated callers (401) and isolates modes strictly by role (403)", async () => {
+  const unauthRes = createMockRes();
+  await chatWithCivicSaathi({ body: { message: "hello" }, user: null }, unauthRes);
+  assert.equal(unauthRes.statusCode, 401);
+
+  const citizenBlockedRes = createMockRes();
+  await chatWithCivicSaathi(
+    { body: { message: "", mode: "officer_queue" }, user: { _id: "u1", role: "client" } },
+    citizenBlockedRes
+  );
+  assert.equal(citizenBlockedRes.statusCode, 403);
+
+  const officerDraftBlocked = createMockRes();
+  await chatWithCivicSaathi(
+    { body: { message: "pothole", mode: "draft" }, user: { _id: "o1", role: "officer", department: "Water Supply Department" } },
+    officerDraftBlocked
+  );
+  assert.equal(officerDraftBlocked.statusCode, 403);
+
+  const adminCitizenBlocked = createMockRes();
+  await chatWithCivicSaathi(
+    { body: { message: "112", mode: "emergency" }, user: { _id: "a1", role: "admin" } },
+    adminCitizenBlocked
+  );
+  assert.equal(adminCitizenBlocked.statusCode, 403);
+});
+
+test("Role intent routers classify Officer & Admin prompts distinctly without overlap", () => {
+  assert.equal(normalizeAssistantRole("client"), "citizen");
+  assert.equal(normalizeAssistantRole("officer"), "officer");
+  assert.equal(normalizeAssistantRole("admin"), "admin");
+
+  assert.equal(detectOfficerIntent("Show flagged reviews in my queue"), "officer_review");
+  assert.equal(detectOfficerIntent("Draft maintenance notice for 6 hours"), "officer_notice");
+  assert.equal(detectOfficerIntent("Show active HQ directives"), "officer_directives");
+
+  assert.equal(detectAdminIntent("Show critical and rejected escalations"), "admin_escalations");
+  assert.equal(detectAdminIntent("Officer workload audit"), "admin_officers");
+  assert.equal(detectAdminIntent("Draft SLA directive for Water Supply"), "admin_directive");
+  assert.equal(ALLOWED_MODES_BY_ROLE.officer.has("admin_directive"), false);
+  assert.equal(ALLOWED_MODES_BY_ROLE.citizen.has("officer_notice"), false);
 });
