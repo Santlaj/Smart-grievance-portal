@@ -235,13 +235,49 @@ export function CitizenDashboard() {
     },
   ];
 
-  // Helper for dynamic announcement icons
-  const getAnnouncementIcon = (category = "") => {
+  // Helper for dynamic announcement icon & color styling
+  const getAnnouncementStyle = (category = "", priority = "") => {
     const cat = category.toLowerCase();
-    if (cat.includes("water")) return <Droplet className="h-4 w-4 text-slate-500" />;
-    if (cat.includes("electric") || cat.includes("light")) return <Lightbulb className="h-4 w-4 text-slate-500" />;
-    if (cat.includes("garbage") || cat.includes("sanitation")) return <Trash2 className="h-4 w-4 text-slate-500" />;
-    return <FileText className="h-4 w-4 text-slate-500" />;
+    const prio = priority.toLowerCase();
+
+    if (cat.includes("water")) {
+      return {
+        icon: <Droplet className="h-4 w-4 text-sky-600" />,
+        iconBg: "bg-sky-50 border-sky-200/80",
+        badge: "bg-sky-50 text-sky-700 border-sky-200",
+        accent: "border-l-sky-500",
+      };
+    }
+    if (cat.includes("electric") || cat.includes("light") || cat.includes("power")) {
+      return {
+        icon: <Lightbulb className="h-4 w-4 text-amber-600" />,
+        iconBg: "bg-amber-50 border-amber-200/80",
+        badge: "bg-amber-50 text-amber-700 border-amber-200",
+        accent: "border-l-amber-500",
+      };
+    }
+    if (cat.includes("garbage") || cat.includes("sanitation") || cat.includes("waste")) {
+      return {
+        icon: <Trash2 className="h-4 w-4 text-emerald-600" />,
+        iconBg: "bg-emerald-50 border-emerald-200/80",
+        badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        accent: "border-l-emerald-500",
+      };
+    }
+    if (prio === "critical" || prio === "high" || cat.includes("alert") || cat.includes("emergency")) {
+      return {
+        icon: <AlertTriangle className="h-4 w-4 text-rose-600" />,
+        iconBg: "bg-rose-50 border-rose-200/80",
+        badge: "bg-rose-50 text-rose-700 border-rose-200",
+        accent: "border-l-rose-500",
+      };
+    }
+    return {
+      icon: <Megaphone className="h-4 w-4 text-blue-600" />,
+      iconBg: "bg-blue-50 border-blue-200/80",
+      badge: "bg-blue-50 text-blue-700 border-blue-200",
+      accent: "border-l-blue-500",
+    };
   };
 
   const announcementsList = Array.isArray(liveAnnouncements)
@@ -471,7 +507,7 @@ export function CitizenDashboard() {
         {/* ============================================================== */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
           {/* Left: Common Issues in Your Area */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between space-y-4">
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">{t("common_issues_title")}</h2>
@@ -524,15 +560,20 @@ export function CitizenDashboard() {
             </div>
           </div>
 
-          {/* Right: My Recent Grievances (Table / list view matching reference screenshot) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col justify-between space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-slate-900">
-                {t("title_my_recent_grievances", "My Recent Grievances")} ({allComplaints.length})
-              </h2>
+          {/* Right: My Recent Grievances (Clean card-rows aligned to top) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col space-y-3.5">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {t("title_my_recent_grievances", "My Recent Grievances")} ({allComplaints.length})
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Track status and updates on your submitted issues
+                </p>
+              </div>
               <Link
                 to="/citizen/complaints"
-                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 shrink-0"
               >
                 <span>{t("nav_view_all", "View All")}</span>
                 <ArrowRight className="h-3 w-3" />
@@ -540,99 +581,97 @@ export function CitizenDashboard() {
             </div>
 
             {allComplaints && allComplaints.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
-                      <th className="pb-2 font-medium">Issue</th>
-                      <th className="pb-2 font-medium">ID</th>
-                      <th className="pb-2 font-medium">Date</th>
-                      <th className="pb-2 font-medium">Status</th>
-                      <th className="pb-2 text-right font-medium">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {allComplaints.slice(0, 3).map((comp) => {
-                      const trackingId =
-                        comp.complaintNumber || `#GRV-${new Date(comp.createdAt).getFullYear()}-${comp._id.slice(-3).toUpperCase()}`;
+              <>
+                <div className="space-y-2">
+                  {allComplaints.slice(0, 3).map((comp) => {
+                    const trackingId =
+                      comp.complaintNumber || `#GRV-${new Date(comp.createdAt).getFullYear()}-${comp._id.slice(-3).toUpperCase()}`;
 
-                      // Determine status pill color (subtle, clean, muted)
-                      let statusBadge = "bg-amber-50 text-amber-700 border-amber-200";
-                      let displayStatus = comp.status;
-                      if (comp.status === "Closed" || comp.status === "Resolved") {
-                        statusBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
-                      } else if (comp.status === "Under Manual Review" || comp.status?.includes("Review")) {
-                        statusBadge = "bg-blue-50 text-blue-700 border-blue-200";
-                        displayStatus = "Under Review";
-                      } else if (comp.status === "In Progress" || comp.status === "Accepted and Assigned") {
-                        statusBadge = "bg-sky-50 text-sky-700 border-sky-200";
-                      } else if (comp.status === "Rejected") {
-                        statusBadge = "bg-rose-50 text-rose-700 border-rose-200";
-                      }
+                    // Determine status pill color
+                    let statusBadge = "bg-amber-50 text-amber-700 border-amber-200";
+                    let displayStatus = comp.status;
+                    if (comp.status === "Closed" || comp.status === "Resolved") {
+                      statusBadge = "bg-emerald-50 text-emerald-700 border-emerald-200";
+                    } else if (comp.status === "Under Manual Review" || comp.status?.includes("Review")) {
+                      statusBadge = "bg-blue-50 text-blue-700 border-blue-200";
+                      displayStatus = "Under Review";
+                    } else if (comp.status === "In Progress" || comp.status === "Accepted and Assigned") {
+                      statusBadge = "bg-sky-50 text-sky-700 border-sky-200";
+                    } else if (comp.status === "Rejected") {
+                      statusBadge = "bg-rose-50 text-rose-700 border-rose-200";
+                    }
 
-                      const compImg = comp.image || comp.imageUrl || comp.photos?.[0];
+                    const compImg = comp.image || comp.imageUrl || comp.photos?.[0];
+                    const deptLabel = comp.department?.departmentName || comp.category || "Civic Issue";
 
-                      return (
-                        <tr key={comp._id} className="hover:bg-slate-50/60 transition group">
-                          {/* Issue with thumbnail if available */}
-                          <td className="py-2.5 pr-2">
-                            <div className="flex items-center gap-2 max-w-[150px]">
-                              {compImg ? (
-                                <img
-                                  src={compImg}
-                                  alt=""
-                                  className="h-8 w-8 rounded-lg object-cover border border-slate-200 shrink-0"
-                                />
-                              ) : (
-                                <div className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center shrink-0 text-slate-400">
-                                  <FileText className="h-4 w-4" />
-                                </div>
-                              )}
-                              <span className="font-semibold text-slate-800 truncate group-hover:text-blue-600 transition-colors">
+                    return (
+                      <Link
+                        key={comp._id}
+                        to={`/citizen/complaints/${comp._id}`}
+                        className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/40 hover:bg-white hover:border-blue-200 hover:shadow-2xs px-3 py-2.5 transition-all"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          {compImg ? (
+                            <img
+                              src={compImg}
+                              alt=""
+                              className="h-10 w-10 rounded-xl object-cover border border-slate-200 shrink-0"
+                            />
+                          ) : (
+                            <div className="h-10 w-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-400">
+                              <FileText className="h-4 w-4" />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
                                 {comp.title}
                               </span>
+                              <span className="rounded bg-white border border-slate-200 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600 shrink-0">
+                                {trackingId}
+                              </span>
                             </div>
-                          </td>
+                            <div className="flex items-center gap-2 text-[11px] text-slate-500">
+                              <span className="truncate max-w-[160px]">{deptLabel}</span>
+                              <span className="text-slate-300">•</span>
+                              <span className="whitespace-nowrap text-slate-400">
+                                {new Date(comp.createdAt).toLocaleDateString("en-GB", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                })}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
 
-                          {/* ID */}
-                          <td className="py-2.5 px-2 text-slate-400 font-mono text-[11px]">
-                            {trackingId}
-                          </td>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${statusBadge}`}>
+                            {displayStatus}
+                          </span>
+                          <span className="inline-flex h-6 w-6 rounded-full border border-slate-200 bg-white items-center justify-center text-slate-400 group-hover:border-blue-300 group-hover:text-blue-600 transition-colors">
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
 
-                          {/* Date */}
-                          <td className="py-2.5 px-2 text-slate-400 text-[11px] whitespace-nowrap">
-                            {new Date(comp.createdAt).toLocaleDateString("en-GB", {
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}
-                          </td>
-
-                          {/* Status Pill */}
-                          <td className="py-2.5 px-2">
-                            <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${statusBadge}`}>
-                              {displayStatus}
-                            </span>
-                          </td>
-
-                          {/* Action Button */}
-                          <td className="py-2.5 pl-2 text-right">
-                            <Link
-                              to={`/citizen/complaints/${comp._id}`}
-                              className="inline-flex h-6 w-6 rounded-full border border-slate-200 items-center justify-center text-slate-400 hover:text-slate-800 hover:border-slate-400 transition"
-                              title="View details"
-                            >
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+                <div className="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Showing {Math.min(allComplaints.length, 3)} of {allComplaints.length} active</span>
+                  <Link
+                    to="/citizen/raise"
+                    className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700 hover:underline"
+                  >
+                    <Plus className="h-3 w-3" />
+                    <span>Report another issue</span>
+                  </Link>
+                </div>
+              </>
             ) : (
-              <div className="py-8 text-center text-slate-400 space-y-2">
+              <div className="my-auto py-8 text-center text-slate-400 space-y-2">
                 <FileText className="h-8 w-8 mx-auto text-slate-300" />
                 <p className="text-xs font-medium text-slate-600">No grievances submitted yet</p>
                 <p className="text-[11px] text-slate-400">Report an issue to start tracking its resolution.</p>
@@ -651,9 +690,9 @@ export function CitizenDashboard() {
         {/* ============================================================== */}
         {/* ROW 4: TWO 50/50 COLUMNS (How It Works? & Live Civic Updates)  */}
         {/* ============================================================== */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
-          {/* Left: How It Works? (3 horizontal connected steps) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+          {/* Left: How It Works? (3 clean step cards) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col space-y-4">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">{t("how_it_works_title")}</h2>
@@ -661,60 +700,64 @@ export function CitizenDashboard() {
               </div>
               <Link
                 to="/citizen/track"
-                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 shrink-0"
               >
                 <span>{t("nav_view_guide", "View Guide")}</span>
                 <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
 
-            {/* 3 Connected Steps Horizontal Row */}
-            <div className="grid grid-cols-3 gap-3 items-center pt-2">
+            {/* 3 Clean Step Tiles */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 flex-1">
               {/* Step 1 */}
-              <div className="relative space-y-2">
-                <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                  <Camera className="h-4 w-4" />
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-blue-200/80 p-3.5 transition-all flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-9 w-9 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
+                    <Camera className="h-4 w-4" />
+                  </div>
+                  <span className="rounded-full bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                    01
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 block">01</span>
                   <h4 className="text-xs font-bold text-slate-900">{t("step_report")}</h4>
-                  <p className="text-[10px] text-slate-400 leading-snug mt-0.5">
+                  <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
                     {t("step_report_desc")}
                   </p>
-                </div>
-                {/* Arrow to Step 2 */}
-                <div className="hidden sm:block absolute top-3 -right-2 text-slate-300">
-                  <ChevronRight className="h-4 w-4" />
                 </div>
               </div>
 
               {/* Step 2 */}
-              <div className="relative space-y-2">
-                <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                  <Cpu className="h-4 w-4" />
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-indigo-200/80 p-3.5 transition-all flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-9 w-9 rounded-xl bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
+                    <Cpu className="h-4 w-4" />
+                  </div>
+                  <span className="rounded-full bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                    02
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 block">02</span>
                   <h4 className="text-xs font-bold text-slate-900">{t("step_analysis")}</h4>
-                  <p className="text-[10px] text-slate-400 leading-snug mt-0.5">
+                  <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
                     {t("step_analysis_desc")}
                   </p>
-                </div>
-                {/* Arrow to Step 3 */}
-                <div className="hidden sm:block absolute top-3 -right-2 text-slate-300">
-                  <ChevronRight className="h-4 w-4" />
                 </div>
               </div>
 
               {/* Step 3 */}
-              <div className="relative space-y-2">
-                <div className="h-9 w-9 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                  <CheckCircle2 className="h-4 w-4" />
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-emerald-200/80 p-3.5 transition-all flex flex-col gap-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="h-9 w-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </div>
+                  <span className="rounded-full bg-white border border-slate-200/80 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+                    03
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 block">03</span>
                   <h4 className="text-xs font-bold text-slate-900">{t("step_resolve")}</h4>
-                  <p className="text-[10px] text-slate-400 leading-snug mt-0.5">
+                  <p className="text-[11px] text-slate-500 leading-relaxed mt-1">
                     {t("step_resolve_desc")}
                   </p>
                 </div>
@@ -722,15 +765,29 @@ export function CitizenDashboard() {
             </div>
           </div>
 
-          {/* Right: Live Civic Updates (Dynamic notices from MongoDB) */}
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs space-y-3">
+          {/* Right: Live Civic Updates (Enhanced dynamic notices from MongoDB) */}
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-2xs flex flex-col space-y-3.5">
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
-              <h2 className="text-sm font-bold text-slate-900">{t("live_updates_title")}</h2>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-sm font-bold text-slate-900">{t("live_updates_title")}</h2>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200/80">
+                    <span className="relative flex h-1.5 w-1.5">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
+                    </span>
+                    LIVE{announcementsList.length > 0 ? ` (${announcementsList.length})` : ""}
+                  </span>
+                </div>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Official municipal advisories &amp; area alerts
+                </p>
+              </div>
               {announcementsList.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowAllAnnouncementsModal(true)}
-                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer"
+                  className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <span>{t("nav_view_all", "View All")}</span>
                   <ArrowRight className="h-3 w-3" />
@@ -740,42 +797,93 @@ export function CitizenDashboard() {
 
             {/* List */}
             {announcementsList.length === 0 ? (
-              <div className="py-6 text-center text-slate-400 space-y-1">
-                <Megaphone className="h-7 w-7 mx-auto text-slate-300" />
-                <p className="text-xs font-medium text-slate-600">{t("no_live_updates")}</p>
+              <div className="my-auto py-6 text-center text-slate-400 space-y-1.5">
+                <div className="mx-auto grid h-10 w-10 place-items-center rounded-xl bg-slate-50 border border-slate-200/70 text-slate-400">
+                  <Megaphone className="h-5 w-5" />
+                </div>
+                <p className="text-xs font-semibold text-slate-600">{t("no_live_updates")}</p>
                 <p className="text-[11px] text-slate-400">{t("live_updates_sub")}</p>
               </div>
             ) : (
-              <div className="pt-2 space-y-2 max-h-[220px] overflow-y-auto divide-y divide-slate-100">
-                {announcementsList.slice(0, 3).map((item, idx) => (
-                  <div
-                    key={item._id || idx}
-                    onClick={() => setSelectedAnnouncement(item)}
-                    className="pt-2 first:pt-0 flex items-center justify-between gap-3 p-2 rounded-xl hover:bg-slate-50 transition cursor-pointer group"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-8 w-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0">
-                        {getAnnouncementIcon(item.category)}
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-medium text-slate-800 truncate group-hover:text-blue-600 transition-colors">
-                          {item.title}
-                        </h4>
-                        <span className="text-[10px] text-slate-400 block mt-0.5">
-                          {item.createdAt
-                            ? new Date(item.createdAt).toLocaleDateString("en-GB", {
-                                day: "numeric",
-                                month: "short",
-                                year: "numeric",
-                              })
-                            : "Recently"}
+              <div className="space-y-2.5 max-h-[250px] overflow-y-auto pr-0.5">
+                {announcementsList.slice(0, 3).map((item, idx) => {
+                  const style = getAnnouncementStyle(
+                    `${item.category || ""} ${item.title || ""}`,
+                    item.priority
+                  );
+                  const priorityBadge =
+                    item.priority === "Critical"
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : item.priority === "High"
+                      ? "bg-amber-50 text-amber-700 border-amber-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200";
+
+                  return (
+                    <div
+                      key={item._id || idx}
+                      onClick={() => setSelectedAnnouncement(item)}
+                      className={`group rounded-xl border border-slate-200/80 border-l-4 ${style.accent} bg-slate-50/50 hover:bg-white hover:border-slate-300 hover:shadow-xs p-3 transition-all duration-200 cursor-pointer`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <div
+                            className={`h-9 w-9 rounded-xl border ${style.iconBg} flex items-center justify-center shrink-0 mt-0.5`}
+                          >
+                            {style.icon}
+                          </div>
+
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${style.badge}`}
+                              >
+                                {item.category || "Notice"}
+                              </span>
+                              {item.priority && (
+                                <span
+                                  className={`inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${priorityBadge}`}
+                                >
+                                  {item.priority}
+                                </span>
+                              )}
+                            </div>
+
+                            <h4 className="text-xs font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
+                              {item.title}
+                            </h4>
+
+                            {item.message && (
+                              <p className="text-[11px] text-slate-600 line-clamp-2 leading-snug">
+                                {item.message}
+                              </p>
+                            )}
+
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-0.5 text-[10px] text-slate-400">
+                              <span className="inline-flex items-center gap-1">
+                                <Clock className="h-3 w-3" />
+                                {item.createdAt
+                                  ? new Date(item.createdAt).toLocaleDateString("en-GB", {
+                                      day: "numeric",
+                                      month: "short",
+                                      year: "numeric",
+                                    })
+                                  : "Recently"}
+                              </span>
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="h-3 w-3" />
+                                {item.targetDepartmentName || item.targetWard || "All Municipal Wards"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <span className="mt-1 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-400 group-hover:border-blue-300 group-hover:text-blue-600 transition-colors">
+                          <ChevronRight className="h-3.5 w-3.5" />
                         </span>
                       </div>
                     </div>
-
-                    <ChevronRight className="h-4 w-4 text-slate-300 group-hover:text-slate-600 group-hover:translate-x-0.5 transition-all shrink-0" />
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>

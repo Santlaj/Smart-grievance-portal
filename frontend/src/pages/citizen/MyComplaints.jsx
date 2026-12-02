@@ -27,6 +27,38 @@ import complaintService from "../../services/complaintService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 import { useLanguage } from "../../context/LanguageContext";
 
+const ACTIVE_STATUS_TABS = [
+  { id: "All", label: "All", statuses: null },
+  {
+    id: "Pending",
+    label: "Pending",
+    statuses: ["Pending", "Submitted — Awaiting Validation", "Needs More Information"],
+  },
+  { id: "Review", label: "Under Review", statuses: ["Under Manual Review"] },
+  {
+    id: "Progress",
+    label: "In Progress",
+    statuses: ["Accepted and Assigned", "In Progress", "Assigned", "Reopened"],
+  },
+  {
+    id: "Resolved",
+    label: "Resolved",
+    statuses: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"],
+  },
+  { id: "Rejected", label: "Rejected", statuses: ["Rejected"] },
+];
+
+const HISTORY_STATUS_TABS = [
+  { id: "All", label: "All", statuses: null },
+  { id: "Closed", label: "Closed", statuses: ["Closed"] },
+];
+
+const formatStatusLabel = (status = "") => {
+  if (status === "RESOLVED_AWAITING_FEEDBACK") return "Awaiting Feedback";
+  if (status === "Submitted — Awaiting Validation") return "Submitted";
+  return status;
+};
+
 export function MyComplaints() {
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
@@ -61,6 +93,9 @@ export function MyComplaints() {
     fetchComplaints(viewMode === "history");
   }, [viewMode]);
 
+  const statusTabs = viewMode === "history" ? HISTORY_STATUS_TABS : ACTIVE_STATUS_TABS;
+  const activeTabObj = statusTabs.find((tab) => tab.id === statusFilter) || statusTabs[0];
+
   const filtered = complaints.filter((c) => {
     const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
     const matchesSearch =
@@ -69,14 +104,14 @@ export function MyComplaints() {
       c.category?.toLowerCase().includes(search.toLowerCase()) ||
       code.toLowerCase().includes(search.toLowerCase());
 
-    const matchesStatus = statusFilter === "All" || c.status === statusFilter;
+    const matchesStatus = !activeTabObj.statuses || activeTabObj.statuses.includes(c.status);
     const matchesPriority = priorityFilter === "All" || c.priority === priorityFilter;
     return matchesSearch && matchesStatus && matchesPriority;
   });
 
-  const getStatusCount = (status) => {
-    if (status === "All") return complaints.length;
-    return complaints.filter((c) => c.status === status).length;
+  const getTabCount = (tab) => {
+    if (!tab.statuses) return complaints.length;
+    return complaints.filter((c) => tab.statuses.includes(c.status)).length;
   };
 
   return (
@@ -166,40 +201,26 @@ export function MyComplaints() {
             </div>
           </div>
 
-          {/* Status Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-            {(viewMode === "active"
-              ? [
-                  "All",
-                  "Submitted — Awaiting Validation",
-                  "Accepted and Assigned",
-                  "In Progress",
-                  "Under Manual Review",
-                  "Needs More Information",
-                  "Resolved",
-                  "RESOLVED_AWAITING_FEEDBACK",
-                  "Reopened",
-                  "Rejected",
-                ]
-              : ["All", "Closed"]
-            ).map((s) => {
-              const count = getStatusCount(s);
-              const active = statusFilter === s;
+          {/* Clean Grouped Status Pills (No horizontal scroll clutter) */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            {statusTabs.map((tab) => {
+              const count = getTabCount(tab);
+              const active = statusFilter === tab.id;
               return (
                 <button
-                  key={s}
+                  key={tab.id}
                   type="button"
-                  onClick={() => setStatusFilter(s)}
-                  className={`rounded-xl px-3 py-1.5 font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
+                  onClick={() => setStatusFilter(tab.id)}
+                  className={`rounded-xl px-3 py-1.5 font-semibold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
                     active
-                      ? "bg-[#0B1736] text-white shadow-xs"
+                      ? "bg-[#0B1736] text-white shadow-2xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  <span>{s === "All" ? t("status_all", "All") : t(s)}</span>
+                  <span>{tab.id === "All" ? t("status_all", "All") : tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                      active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-700"
+                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      active ? "bg-blue-600 text-white" : "bg-slate-200/80 text-slate-700"
                     }`}
                   >
                     {count}
@@ -290,7 +311,7 @@ export function MyComplaints() {
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2">
                           <span className="text-xs font-black text-blue-700">{trackingId}</span>
-                          <Badge variant={c.status}>{c.status}</Badge>
+                          <Badge variant={c.status}>{formatStatusLabel(c.status)}</Badge>
                         </div>
                         <h3 className="font-extrabold text-sm text-[#0B1736] truncate leading-snug">
                           {c.title}
