@@ -1,6 +1,10 @@
 const Complaint = require("../models/Complaint");
+const User = require("../models/User");
+const Department = require("../models/Department");
+const Announcement = require("../models/Announcement");
 const { getIsConnected } = require("../config/db");
 const { inMemoryComplaints } = require("./complaintController");
+const { inMemoryUsers } = require("./authController");
 const { detectLanguage, translateText } = require("../utils/translationService");
 
 // Municipal Emergency Helplines
@@ -415,6 +419,539 @@ async function handleTrackingTelemetry(query, user, lang) {
   };
 }
 
+const ALLOWED_MODES_BY_ROLE = {
+  citizen: new Set(["chat", "civic_qa", "draft", "track", "emergency"]),
+  officer: new Set(["chat", "officer_queue", "officer_review", "officer_notice", "officer_directives"]),
+  admin: new Set(["chat", "admin_overview", "admin_escalations", "admin_officers", "admin_directive"]),
+};
+
+function normalizeAssistantRole(role = "") {
+  const r = String(role || "").toLowerCase();
+  if (r === "admin") return "admin";
+  if (r === "officer") return "officer";
+  if (r === "citizen" || r === "client") return "citizen";
+  return null;
+}
+
+function getCanonicalDivisionKey(name = "") {
+  const lower = String(name || "").toLowerCase();
+  if (lower.includes("road") || lower.includes("infra") || lower.includes("pothole") || lower.includes("asphalt")) return "roads";
+  if (lower.includes("water") || lower.includes("drain") || lower.includes("pipe") || lower.includes("jal")) return "water";
+  if (lower.includes("sanitat") || lower.includes("garbage") || lower.includes("waste") || lower.includes("sewage")) return "sanitation";
+  if (lower.includes("electr") || lower.includes("power") || lower.includes("light") || lower.includes("wire")) return "electricity";
+  if (lower.includes("safety") || lower.includes("hazard") || lower.includes("danger") || lower.includes("manhole")) return "safety";
+  return lower.trim() || "other";
+}
+
+function isComplaintFlaggedForReview(c) {
+  if (!c) return false;
+  return (
+    ["Under Manual Review", "Needs More Information", "Submitted — Awaiting Validation", "Reopened"].includes(c.status) ||
+    Boolean(
+      c.aiFlag &&
+        !["Clean", "Verified by Officer", "Verified Civic Complaint", "Verified & Confirmed by Officer"].includes(c.aiFlag)
+    )
+  );
+}
+
+function detectOfficerIntent(message = "") {
+  const text = String(message || "").toLowerCase();
+  if (/\b(notice|advisory|broadcast|maintenance|shutdown|outage|alert citizen|draft notice)\b/i.test(text)) {
+    return "officer_notice";
+  }
+  if (/\b(flag|review|manual|fake|synthetic|warning|verify|suspicious|reopen|need info)\b/i.test(text)) {
+    return "officer_review";
+  }
+  if (/\b(directive|memo|sop|guideline|policy|sla rule|triage|re-?route|reject)\b/i.test(text)) {
+    return "officer_directives";
+  }
+  if (/\b(queue|pending|active|assigned|complaint|status|backlog|urgent|critical|summary|overview)\b/i.test(text)) {
+    return "officer_queue";
+  }
+  if (/\b(report pothole|file complaint|draft complaint|submit grievance|my grievance)\b/i.test(text)) {
+    return "cross_role_citizen";
+  }
+  if (/\b(all officer|suspend user|delete officer|system wide|all departments overview)\b/i.test(text)) {
+    return "cross_role_admin";
+  }
+  return "officer_queue";
+}
+
+function detectAdminIntent(message = "") {
+  const text = String(message || "").toLowerCase();
+  if (/\b(directive|memo|order|issue|dispatch|draft directive|instruct officer)\b/i.test(text)) {
+    return "admin_directive";
+  }
+  if (/\b(officer|workload|staff|performance|suspend|caseload|department head)\b/i.test(text)) {
+    return "admin_officers";
+  }
+  if (/\b(escalat|critical|reject|manual review|flagged|fake|synthetic|audit|reopen|tamper)\b/i.test(text)) {
+    return "admin_escalations";
+  }
+  if (/\b(report pothole|file complaint|draft my complaint|112 emergency)\b/i.test(text)) {
+    return "cross_role_citizen";
+  }
+  return "admin_overview";
+}
+
+async function getOfficerScopedContext(user) {
+  let officerDeptName =
+    typeof user?.department === "object" ? user?.department?.departmentName : user?.department || "";
+
+  if (getIsConnected()) {
+    const dbOfficer = await User.findById(user._id)
+      .select("department")
+      .populate("department", "departmentName")
+      .lean();
+    if (dbOfficer?.department?.departmentName) {
+      officerDeptName = dbOfficer.department.departmentName;
+    }
+    const divKey = getCanonicalDivisionKey(officerDeptName);
+    const allDepts = await Department.find().select("_id departmentName").lean();
+    const matchingDeptIds = allDepts
+      .filter((d) => getCanonicalDivisionKey(d.departmentName) === divKey || String(d._id) === String(dbOfficer?.department?._id))
+      .map((d) => d._id);
+
+    const activeComplaints = await Complaint.find({
+      isClosed: { $ne: true },
+      status: { $ne: "Closed" },
+      $or: [
+        { department: { $in: matchingDeptIds } },
+        { assignedOfficer: user._id },
+      ],
+    })
+      .populate("department", "departmentName")
+      .populate("assignedOfficer", "name email")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const directives = await Announcement.find({
+      targetAudience: { $in: ["all_officers", "department_officers"] },
+      isActive: { $ne: false },
+    })
+      .sort({ createdAt: -1 })
+      .limit(10)
+      .lean();
+
+    const scopedDirectives = directives.filter(
+      (d) =>
+        d.targetAudience === "all_officers" ||
+        getCanonicalDivisionKey(d.targetDepartmentName || d.category) === divKey
+    );
+
+    return {
+      deptName: officerDeptName || "Department Queue",
+      divKey,
+      complaints: activeComplaints,
+      directives: scopedDirectives,
+    };
+  }
+
+  const divKey = getCanonicalDivisionKey(officerDeptName);
+  const scoped = inMemoryComplaints.filter((c) => {
+    if (c.isClosed || c.status === "Closed") return false;
+    const assignedId = String(c.assignedOfficer?._id || c.assignedOfficer || "");
+    if (assignedId && assignedId === String(user._id)) return true;
+    const cDept = typeof c.department === "object" ? c.department?.departmentName : c.department || c.category || "";
+    return officerDeptName && getCanonicalDivisionKey(cDept) === divKey;
+  });
+
+  return {
+    deptName: officerDeptName || "Department Queue",
+    divKey,
+    complaints: scoped,
+    directives: [],
+  };
+}
+
+async function handleOfficerCopilot(message, user, lang, explicitMode) {
+  const trimmed = String(message || "").trim();
+  const ctx = await getOfficerScopedContext(user);
+  const { deptName, complaints } = ctx;
+
+  if (!trimmed && !explicitMode) {
+    const reply =
+      `Welcome, Officer (${deptName}). You currently have **${complaints.length}** active grievance(s) in your department queue and **${complaints.filter(isComplaintFlaggedForReview).length}** flagged for review.\n\n` +
+      `I can summarize your active queue, highlight flagged complaints, draft a public civic notice for citizens, or review incoming HQ directives.`;
+    return {
+      assistant: "CivicSaathi Officer Copilot",
+      tagline: `${deptName} Triage & Dispatch Assistant`,
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "greeting",
+    };
+  }
+
+  const resolvedIntent =
+    explicitMode && explicitMode !== "chat" ? explicitMode : detectOfficerIntent(trimmed);
+
+  if (resolvedIntent === "cross_role_citizen" || resolvedIntent === "cross_role_admin") {
+    const boundaryReply =
+      resolvedIntent === "cross_role_citizen"
+        ? `Citizen complaint filing is restricted to the Citizen Portal. As a **${deptName}** officer, I can check your department queue, flagged reviews, draft a public citizen notice, or inspect incoming HQ directives.`
+        : `Cross-department governance and officer administration are restricted to Central Admin accounts. I can help exclusively with **${deptName}** operations.`;
+    return {
+      reply: lang !== "en" ? await translateText(boundaryReply, lang, "en") : boundaryReply,
+      intent: "role_boundary",
+    };
+  }
+
+  if (resolvedIntent === "officer_notice") {
+    const isGenericNoticeChip = /^(draft|new|create)?\s*(a )?(6[- ]hour )?(maintenance )?(notice|advisory)$/i.test(trimmed);
+    const issueDesc =
+      trimmed && !isGenericNoticeChip
+        ? trimmed
+        : `Scheduled maintenance and inspection update for ${deptName}. Residents may experience temporary service adjustments in affected blocks.`;
+    const hoursMatch = trimmed.match(/(\d+)\s*(hour|hr|hrs|hours)/i);
+    const expiresIn =
+      hoursMatch && Number(hoursMatch[1]) <= 2
+        ? "1_hour"
+        : hoursMatch && Number(hoursMatch[1]) <= 8
+        ? "6_hours"
+        : "24_hours";
+    const noticePriority = /\b(urgent|emergency|critical|burst|danger)\b/i.test(trimmed)
+      ? "High"
+      : "Medium";
+    const noticeTitle = `${deptName} Public Service Advisory`;
+    const noticeMessage = `Notice from ${deptName}: ${issueDesc} Field crews are actively monitoring the zone. Please plan accordingly and report urgent hazards on the portal.`;
+
+    const noticeDraft = {
+      title: noticeTitle,
+      category: deptName,
+      priority: noticePriority,
+      targetWard: "All Wards",
+      expiresIn,
+      message: noticeMessage,
+    };
+
+    const reply =
+      `Here is a structured public notice draft for **${deptName}** citizens:\n\n` +
+      `• **Title:** ${noticeDraft.title}\n` +
+      `• **Department:** ${noticeDraft.category}\n` +
+      `• **Priority:** ${noticeDraft.priority}\n` +
+      `• **Visibility Window:** ${expiresIn.replace("_", " ")}\n\n` +
+      `Review and publish it directly in **Directives & Notices**.`;
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "officer_notice",
+      noticeDraft,
+      action: {
+        type: "open_notice_form",
+        label: "Open in Directives & Notices",
+        url: `/government/announcements?channel=civic&openForm=1&title=${encodeURIComponent(noticeDraft.title)}&category=${encodeURIComponent(noticeDraft.category)}&priority=${encodeURIComponent(noticeDraft.priority)}&expiresIn=${encodeURIComponent(noticeDraft.expiresIn)}&message=${encodeURIComponent(noticeDraft.message)}`,
+      },
+    };
+  }
+
+  if (resolvedIntent === "officer_review") {
+    const flagged = complaints.filter(isComplaintFlaggedForReview);
+    const items = flagged.slice(0, 4).map((c) => ({
+      _id: c._id,
+      code: c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`,
+      title: c.title,
+      status: c.status,
+      department: typeof c.department === "object" ? c.department?.departmentName : c.department || deptName,
+      flagReason: c.aiValidation?.warnings?.[0] || c.aiFlag || c.status,
+      url: `/government/complaints?id=${c._id}`,
+    }));
+
+    const reply =
+      flagged.length === 0
+        ? `No grievances are currently flagged for manual review in **${deptName}**. Your verification queue is clear.`
+        : `Found **${flagged.length}** grievance(s) requiring officer verification in **${deptName}**:\n\n` +
+          items
+            .map(
+              (item, idx) =>
+                `${idx + 1}. **${item.code}** — ${item.title}\n   • Flag/Status: **${item.flagReason}**`
+            )
+            .join("\n\n");
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "officer_review",
+      complaints: items,
+      action: {
+        type: "view_officer_review",
+        label: "Open Needs Review Queue",
+        url: "/government/complaints?tab=review",
+      },
+    };
+  }
+
+  if (resolvedIntent === "officer_directives") {
+    const { directives } = ctx;
+    const directiveLines =
+      directives.length > 0
+        ? directives
+            .slice(0, 3)
+            .map(
+              (d, idx) =>
+                `${idx + 1}. **${d.title}** (${d.priority || "High"} Priority)\n   • ${d.message}`
+            )
+            .join("\n\n")
+        : "No active executive directives from Central Admin at this moment.";
+
+    const reply =
+      `📋 **Active HQ Directives for ${deptName}:**\n\n${directiveLines}\n\n` +
+      `**Standard Triage Protocol:**\n` +
+      `• **Confirm & Accept** genuine cases to move them into your active queue.\n` +
+      `• **Request Info** when photo/location evidence is unclear.\n` +
+      `• **Re-route Dept** if misclassified.\n` +
+      `• **Upload Field Proof** before marking any case **Resolved**.`;
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "officer_directives",
+      action: {
+        type: "view_officer_directives",
+        label: "Open Directives & Notices",
+        url: "/government/announcements",
+      },
+    };
+  }
+
+  // Default: officer_queue
+  const urgentCount = complaints.filter((c) => ["Critical", "High"].includes(c.priority)).length;
+  const inProgressCount = complaints.filter((c) =>
+    ["In Progress", "Accepted and Assigned", "Assigned", "Reopened"].includes(c.status)
+  ).length;
+  const reviewCount = complaints.filter(isComplaintFlaggedForReview).length;
+
+  const topCases = complaints.slice(0, 4).map((c) => ({
+    _id: c._id,
+    code: c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`,
+    title: c.title,
+    status: c.status,
+    priority: c.priority,
+    department: typeof c.department === "object" ? c.department?.departmentName : c.department || deptName,
+    url: `/government/complaints?id=${c._id}`,
+  }));
+
+  const reply =
+    `📊 **${deptName} Queue Snapshot:**\n\n` +
+    `• **Total Active:** ${complaints.length}\n` +
+    `• **Critical & High Priority:** ${urgentCount}\n` +
+    `• **Active Work / Assigned:** ${inProgressCount}\n` +
+    `• **Needs Review / Flagged:** ${reviewCount}\n\n` +
+    (topCases.length > 0
+      ? `Click any case below to inspect its GPS location, evidence photo, and status controls.`
+      : `Your department queue is currently clear.`);
+
+  return {
+    reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+    intent: "officer_queue",
+    complaints: topCases,
+    action: {
+      type: "view_officer_queue",
+      label: "Open Department Queue",
+      url: "/government/complaints",
+    },
+  };
+}
+
+async function getAdminSystemContext() {
+  if (getIsConnected()) {
+    const [complaints, users, departments] = await Promise.all([
+      Complaint.find()
+        .populate("department", "departmentName")
+        .populate("assignedOfficer", "name email")
+        .sort({ createdAt: -1 })
+        .lean(),
+      User.find().select("-password").populate("department", "departmentName").lean(),
+      Department.find().select("departmentName").lean(),
+    ]);
+    return { complaints, users, departments };
+  }
+
+  return {
+    complaints: [...inMemoryComplaints],
+    users: [...inMemoryUsers],
+    departments: [],
+  };
+}
+
+async function handleAdminCopilot(message, user, lang, explicitMode) {
+  const trimmed = String(message || "").trim();
+  const { complaints, users } = await getAdminSystemContext();
+
+  const total = complaints.length;
+  const closedOrResolved = complaints.filter(
+    (c) => c.isClosed || ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status)
+  ).length;
+  const escalations = complaints.filter(
+    (c) =>
+      !c.isClosed &&
+      c.status !== "Closed" &&
+      (c.priority === "Critical" ||
+        c.status === "Under Manual Review" ||
+        c.status === "Rejected" ||
+        c.status === "Reopened" ||
+        (c.aiFlag && /fake|synthetic|tamper|duplicate|non-civic/i.test(c.aiFlag)))
+  );
+
+  if (!trimmed && !explicitMode) {
+    const reply =
+      `Welcome, Administrator. System-wide overview: **${total}** total grievance(s), **${escalations.length}** escalation(s)/flagged case(s), and **${users.filter((u) => u.role === "officer").length}** municipal officer(s).\n\n` +
+      `Ask me for cross-department analytics, officer workload audits, escalated cases, or to draft an HQ executive directive.`;
+    return {
+      assistant: "CivicSaathi Admin Command",
+      tagline: "System Oversight & Directive Copilot",
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "greeting",
+    };
+  }
+
+  const resolvedIntent =
+    explicitMode && explicitMode !== "chat" ? explicitMode : detectAdminIntent(trimmed);
+
+  if (resolvedIntent === "cross_role_citizen") {
+    const reply =
+      `Citizen complaint submission tools are disabled in Admin Command mode. Use **System Overview**, **Escalations**, **Officer Workload**, or **Draft Directive** for municipal supervision.`;
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "role_boundary",
+    };
+  }
+
+  if (resolvedIntent === "admin_directive") {
+    const matchedDept = Object.values(DEPARTMENT_TAXONOMY).find((meta) =>
+      trimmed.toLowerCase().includes(meta.department.toLowerCase().split(" ")[0])
+    )?.department;
+    const targetAudience = matchedDept ? "department_officers" : "all_officers";
+    const directivePriority = /\b(urgent|critical|immediate)\b/i.test(trimmed) ? "Critical" : "High";
+    const directiveTitle = matchedDept
+      ? `SLA Compliance & Inspection Directive — ${matchedDept}`
+      : "Municipal SLA Compliance & Field Audit Directive";
+    const isGenericDirectiveChip = /^(draft|issue|create)?\s*(a )?(new )?(sla compliance )?directive$/i.test(trimmed);
+    const directiveMessage =
+      trimmed && !isGenericDirectiveChip
+        ? trimmed
+        : `All field officers are instructed to clear pending verification reviews and high-priority work orders within SLA timelines and attach verified resolution proof.`;
+
+    const directiveDraft = {
+      title: directiveTitle,
+      targetAudience,
+      targetDepartmentName: matchedDept || "",
+      directiveType: "SLA Escalation",
+      priority: directivePriority,
+      message: directiveMessage,
+    };
+
+    const reply =
+      `Here is a draft Central HQ Executive Directive:\n\n` +
+      `• **Title:** ${directiveDraft.title}\n` +
+      `• **Audience:** ${matchedDept ? `${matchedDept} Officers` : "All Municipal Officers"}\n` +
+      `• **Priority:** ${directiveDraft.priority}\n\n` +
+      `Review and dispatch this directive from **Directives Console**.`;
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "admin_directive",
+      directiveDraft,
+      action: {
+        type: "open_directive_form",
+        label: "Open in Directives Console",
+        url: `/admin/directives?openForm=1&title=${encodeURIComponent(directiveDraft.title)}&audience=${encodeURIComponent(directiveDraft.targetAudience)}&department=${encodeURIComponent(directiveDraft.targetDepartmentName)}&priority=${encodeURIComponent(directiveDraft.priority)}&type=${encodeURIComponent(directiveDraft.directiveType)}&message=${encodeURIComponent(directiveDraft.message)}`,
+      },
+    };
+  }
+
+  if (resolvedIntent === "admin_officers") {
+    const officers = users.filter((u) => u.role === "officer");
+    const workloadLines = officers.slice(0, 6).map((officer, idx) => {
+      const dept = typeof officer.department === "object" ? officer.department?.departmentName : officer.department || "Unassigned";
+      const assigned = complaints.filter((c) => String(c.assignedOfficer?._id || c.assignedOfficer) === String(officer._id));
+      const activeCount = assigned.filter((c) => !c.isClosed && c.status !== "Closed").length;
+      const doneCount = assigned.length - activeCount;
+      const statusTag = officer.isSuspended ? " [Suspended]" : "";
+      return `${idx + 1}. **${officer.name}** (${dept})${statusTag} — Active: **${activeCount}**, Resolved: **${doneCount}**`;
+    });
+
+    const reply =
+      officers.length === 0
+        ? "No department officers are currently registered in the system."
+        : `👮 **Municipal Officer Workload Summary (${officers.length} Total):**\n\n${workloadLines.join("\n")}`;
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "admin_officers",
+      action: {
+        type: "view_admin_officers",
+        label: "Open Officers Management",
+        url: "/admin/officers",
+      },
+    };
+  }
+
+  if (resolvedIntent === "admin_escalations") {
+    const items = escalations.slice(0, 5).map((c) => ({
+      _id: c._id,
+      code: c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`,
+      title: c.title,
+      status: c.status,
+      priority: c.priority,
+      department: typeof c.department === "object" ? c.department?.departmentName : c.department || c.category,
+      assignedOfficer: c.assignedOfficer?.name || null,
+      url: `/admin/complaints?id=${c._id}`,
+    }));
+
+    const reply =
+      items.length === 0
+        ? "No escalated, rejected, or high-risk flagged grievances currently require HQ intervention."
+        : `🚨 **Admin Escalations & Review Alerts (${escalations.length} Total):**\n\n` +
+          items
+            .map(
+              (item, idx) =>
+                `${idx + 1}. **${item.code}** — ${item.title}\n   • ${item.department} | Status: **${item.status}** (${item.priority})`
+            )
+            .join("\n\n");
+
+    return {
+      reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+      intent: "admin_escalations",
+      complaints: items,
+      action: {
+        type: "view_admin_complaints",
+        label: "Inspect All Complaints",
+        url: "/admin/complaints",
+      },
+    };
+  }
+
+  // Default: admin_overview
+  const activeCount = total - closedOrResolved;
+  const resolutionRate = total > 0 ? Math.round((closedOrResolved / total) * 100) : 0;
+  const deptLoadMap = new Map();
+  complaints
+    .filter((c) => !c.isClosed && c.status !== "Closed")
+    .forEach((c) => {
+      const dName = typeof c.department === "object" ? c.department?.departmentName : c.department || c.category || "Other";
+      deptLoadMap.set(dName, (deptLoadMap.get(dName) || 0) + 1);
+    });
+  const topBacklog = Array.from(deptLoadMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([dept, count]) => `• **${dept}:** ${count} active`);
+
+  const reply =
+    `🏛️ **Central Admin Command Summary:**\n\n` +
+    `• **Total Grievances:** ${total} (**${resolutionRate}%** resolved/closed)\n` +
+    `• **Active Open Cases:** ${activeCount}\n` +
+    `• **Escalations / Manual Review:** ${escalations.length}\n` +
+    `• **Active Officers / Citizens:** ${users.filter((u) => u.role === "officer").length} / ${users.filter((u) => u.role === "client" || u.role === "citizen").length}\n\n` +
+    (topBacklog.length > 0 ? `**Department Backlog Hotspots:**\n${topBacklog.join("\n")}` : "No open department backlogs.");
+
+  return {
+    reply: lang !== "en" ? await translateText(reply, lang, "en") : reply,
+    intent: "admin_overview",
+    action: {
+      type: "view_admin_dashboard",
+      label: "Open Command Complaints",
+      url: "/admin/complaints",
+    },
+  };
+}
+
 /**
  * Main CivicSaathi Conversational Controller (POST /api/assistant/chat)
  */
@@ -426,14 +963,54 @@ const chatWithCivicSaathi = async (req, res) => {
       mode = "",
     } = req.body || {};
 
-    const cleanLang = ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(language) ? language : "en";
     const user = req.user || null;
+    const normalizedRole = normalizeAssistantRole(user?.role);
+
+    if (!user || !normalizedRole) {
+      return res.status(401).json({
+        success: false,
+        requiresAuth: true,
+        message: "Authentication is required to use CivicSaathi AI Assistant.",
+      });
+    }
+
+    const cleanLang = ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(language) ? language : "en";
+    const explicitMode = String(mode || "").trim();
+
+    if (explicitMode && !ALLOWED_MODES_BY_ROLE[normalizedRole].has(explicitMode)) {
+      return res.status(403).json({
+        success: false,
+        message: "Access denied: This assistant capability is not accessible for your portal role.",
+      });
+    }
+
+    if (normalizedRole === "officer") {
+      const officerPayload = await handleOfficerCopilot(message, user, cleanLang, explicitMode);
+      return res.status(200).json({
+        success: true,
+        role: "officer",
+        language: cleanLang,
+        ...officerPayload,
+      });
+    }
+
+    if (normalizedRole === "admin") {
+      const adminPayload = await handleAdminCopilot(message, user, cleanLang, explicitMode);
+      return res.status(200).json({
+        success: true,
+        role: "admin",
+        language: cleanLang,
+        ...adminPayload,
+      });
+    }
+
     const localizedSaathi = SAATHI_RESPONSES[cleanLang] || SAATHI_RESPONSES.en;
 
     // Greeting if empty query
-    if (!message.trim() && !mode) {
+    if (!message.trim() && !explicitMode) {
       return res.status(200).json({
         success: true,
+        role: "citizen",
         assistant: localizedSaathi.name,
         tagline: localizedSaathi.tagline,
         reply: localizedSaathi.greeting,
@@ -448,12 +1025,26 @@ const chatWithCivicSaathi = async (req, res) => {
       });
     }
 
-    const intent = mode || detectAssistantIntent(message);
+    const intent = explicitMode || detectAssistantIntent(message);
+
+    // Block cross-role citizen attempts asking for internal officer/admin telemetry
+    if (/\b(suspend officer|officer workload|admin directive|executive directive|internal audit log|all users list)\b/i.test(message)) {
+      const boundaryMsg =
+        "Internal officer queues, staff workloads, and administrative directives are restricted to authorized municipal officials. I can help you draft a grievance, track your own complaints, or view municipal emergency helplines.";
+      return res.status(200).json({
+        success: true,
+        role: "citizen",
+        reply: cleanLang !== "en" ? await translateText(boundaryMsg, cleanLang, "en") : boundaryMsg,
+        intent: "role_boundary",
+        language: cleanLang,
+      });
+    }
 
     // 1. Non-civic redirect boundary
     if (intent === "non_civic") {
       return res.status(200).json({
         success: true,
+        role: "citizen",
         reply: localizedSaathi.nonCivicRedirect,
         intent: "non_civic",
         language: cleanLang,
@@ -475,6 +1066,7 @@ const chatWithCivicSaathi = async (req, res) => {
 
       return res.status(200).json({
         success: true,
+        role: "citizen",
         reply: cleanLang !== "en" ? await translateText(emergencyText, cleanLang, "en") : emergencyText,
         intent: "emergency",
         helplines: EMERGENCY_HELPLINES,
@@ -482,12 +1074,13 @@ const chatWithCivicSaathi = async (req, res) => {
       });
     }
 
-    // 3. Tracking Telemetry Intent (Enforces 401 Auth Boundary)
+    // 3. Tracking Telemetry Intent (Enforces Auth Boundary)
     if (intent === "track") {
       const trackingResult = await handleTrackingTelemetry(message, user, cleanLang);
       const statusCode = trackingResult.status || 200;
       return res.status(statusCode).json({
         success: statusCode === 200,
+        role: "citizen",
         language: cleanLang,
         ...trackingResult,
       });
@@ -498,6 +1091,7 @@ const chatWithCivicSaathi = async (req, res) => {
       const draftResult = generateStructuredDraft(message, cleanLang);
       return res.status(200).json({
         success: true,
+        role: "citizen",
         language: cleanLang,
         ...draftResult,
       });
@@ -513,6 +1107,7 @@ const chatWithCivicSaathi = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      role: "citizen",
       reply: translatedQa,
       intent: "civic_qa",
       department: classification.department,
@@ -539,6 +1134,10 @@ module.exports = {
   classifyIssue,
   generateStructuredDraft,
   handleTrackingTelemetry,
+  normalizeAssistantRole,
+  ALLOWED_MODES_BY_ROLE,
+  detectOfficerIntent,
+  detectAdminIntent,
   SAATHI_RESPONSES,
   CHECKLIST_ITEMS,
   DEPARTMENT_TAXONOMY,

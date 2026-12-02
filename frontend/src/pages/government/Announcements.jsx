@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Megaphone,
   Plus,
@@ -34,13 +34,18 @@ import { useLanguage } from "../../context/LanguageContext";
 export function Announcements() {
   const { user } = useAuth();
   const { t } = useLanguage();
+  const [searchParams] = useSearchParams();
   const [announcements, setAnnouncements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   // Channel: "directives" (from Admin to Officers) vs "civic" (to Citizens)
-  const [channel, setChannel] = useState("directives");
-  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [channel, setChannel] = useState(() =>
+    searchParams.get("channel") === "civic" ? "civic" : "directives"
+  );
+  const [showCreateModal, setShowCreateModal] = useState(
+    () => searchParams.get("openForm") === "1"
+  );
 
   // Civic Sub-Filter: "all" | "active" | "expired"
   const [civicFilter, setCivicFilter] = useState("all");
@@ -90,16 +95,41 @@ export function Announcements() {
   };
 
   useEffect(() => {
+    const ch = searchParams.get("channel");
+    const openForm = searchParams.get("openForm");
+    const titleP = searchParams.get("title");
+    const msgP = searchParams.get("message");
+    const prioP = searchParams.get("priority");
+    const catP = searchParams.get("category");
+    const expP = searchParams.get("expiresIn");
+
+    if (ch === "civic") setChannel("civic");
+    if (openForm === "1") setShowCreateModal(true);
+    if (titleP || msgP || prioP || catP || expP) {
+      setForm((prev) => ({
+        ...prev,
+        ...(titleP ? { title: titleP } : {}),
+        ...(msgP ? { message: msgP } : {}),
+        ...(prioP ? { priority: prioP } : {}),
+        ...(catP ? { category: catP } : {}),
+        ...(expP ? { expiresIn: expP } : {}),
+      }));
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     fetchAnnouncements();
     departmentService
       .getDepartments()
       .then((list) => {
         if (Array.isArray(list) && list.length > 0) {
           setDepartments(list);
-          setForm((prev) => ({
-            ...prev,
-            category: resolveDefaultCategory(list),
-          }));
+          if (!searchParams.get("category")) {
+            setForm((prev) => ({
+              ...prev,
+              category: resolveDefaultCategory(list),
+            }));
+          }
         }
       })
       .catch(() => {});

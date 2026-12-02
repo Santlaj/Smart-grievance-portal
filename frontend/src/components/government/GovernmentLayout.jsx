@@ -216,7 +216,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
         </header>
 
         {/* Workspace */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 w-full min-w-0 overflow-x-hidden">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 pb-24 lg:pb-24 w-full min-w-0 overflow-x-hidden">
           <div className="mx-auto max-w-7xl w-full min-w-0">{children}</div>
         </main>
       </div>

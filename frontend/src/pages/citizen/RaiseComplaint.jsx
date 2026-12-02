@@ -77,7 +77,6 @@ export function RaiseComplaint() {
         "",
       location: savedDraft?.location || "",
       landmark: savedDraft?.landmark || "",
-      priority: searchParams.get("priority") || savedDraft?.priority || "Medium",
     };
   });
 
@@ -110,9 +109,8 @@ export function RaiseComplaint() {
   const [showLocationPermissionModal, setShowLocationPermissionModal] = useState(false);
   const [locationBlockedMessage, setLocationBlockedMessage] = useState(false);
 
-  // AI category & priority suggestions
+  // AI category suggestion
   const [aiCategory, setAiCategory] = useState(null);
-  const [aiPriority, setAiPriority] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [createdComplaint, setCreatedComplaint] = useState(null);
@@ -131,14 +129,12 @@ export function RaiseComplaint() {
       ? [...departments.map((d) => d.departmentName), "Other Civic Issue"]
       : DEFAULT_CATEGORIES;
 
-  // Run dynamic AI Categorization and Priority suggestion as citizen types
+  // Run dynamic AI Categorization as citizen types
   useEffect(() => {
     const text = `${formData.title} ${formData.description}`.trim();
     if (text.length >= 6) {
       const cat = aiReviewService.suggestCategory(text);
-      const prio = aiReviewService.recommendPriority(formData.title, formData.description);
       setAiCategory(cat);
-      setAiPriority(prio);
 
       if (!formData.category && cat?.suggestedCategory) {
         setFormData((prev) => ({
@@ -149,7 +145,6 @@ export function RaiseComplaint() {
       }
     } else {
       setAiCategory(null);
-      setAiPriority(null);
     }
   }, [formData.title, formData.description]);
 
@@ -160,14 +155,6 @@ export function RaiseComplaint() {
       department: catName,
     }));
     toast.success(`Category set to "${catName}"`);
-  };
-
-  const applyAiPriority = (prioName) => {
-    setFormData((prev) => ({
-      ...prev,
-      priority: prioName,
-    }));
-    toast.success(`Priority updated to "${prioName}"`);
   };
 
   const processFile = (file) => {
@@ -351,7 +338,6 @@ export function RaiseComplaint() {
         category: formData.category || aiCategory?.suggestedCategory || "Roads & Infrastructure",
         department: formData.department || formData.category || "Roads & Infrastructure",
         location: fullLocation,
-        priority: formData.priority || aiPriority?.priority || "Medium",
         coordinates:
           coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng)
             ? { lat: Number(coordinates.lat.toFixed(6)), lng: Number(coordinates.lng.toFixed(6)) }
@@ -420,10 +406,6 @@ export function RaiseComplaint() {
                 {createdComplaint.department?.departmentName || createdComplaint.category}
               </span>
             </div>
-            <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-500">Public Priority Level:</span>
-              <span className="font-bold text-slate-700">{createdComplaint.priority}</span>
-            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
@@ -444,7 +426,6 @@ export function RaiseComplaint() {
                   department: "",
                   location: "",
                   landmark: "",
-                  priority: "Medium",
                 });
                 setAnchorCoordinates(null);
                 setCoordinates(null);
@@ -530,12 +511,11 @@ export function RaiseComplaint() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* ================= 2-COLUMN MAIN FORM GRID ================= */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            {/* LEFT COLUMN: 1. Problem Details + Disclaimer */}
-            <div className="lg:col-span-6 flex flex-col gap-5">
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs flex flex-col space-y-4">
-                <div className="space-y-4">
+          {/* ================= ROW 1: BALANCED DETAILS + EVIDENCE ================= */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            {/* LEFT (7 cols): 1. Problem Details */}
+            <div className="lg:col-span-7 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-4">
+              <div className="space-y-4">
                 <div className="flex items-start gap-3 border-b border-slate-100 pb-3">
                   <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 shrink-0">
                     <FileText className="h-4 w-4" />
@@ -545,7 +525,7 @@ export function RaiseComplaint() {
                       1. Problem Details
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Tell us what problem you noticed.
+                      Describe the civic issue clearly for automated triage.
                     </p>
                   </div>
                 </div>
@@ -580,7 +560,7 @@ export function RaiseComplaint() {
                     </span>
                   </div>
                   <Textarea
-                    rows={5}
+                    rows={4}
                     maxLength={1000}
                     placeholder="Describe the severity, duration, hazards caused, or any nearby landmarks..."
                     value={formData.description}
@@ -589,314 +569,249 @@ export function RaiseComplaint() {
                   />
                 </div>
 
-                {/* Category & Priority Row */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      Department / Category *
-                    </Label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) =>
-                        setFormData({
-                          ...formData,
-                          category: e.target.value,
-                          department: e.target.value,
-                        })
-                      }
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
-                      required
-                    >
-                      <option value="">Select civic category</option>
-                      {categoryOptions.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      Public Priority Level *
-                    </Label>
-                    <select
-                      value={formData.priority}
-                      onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                      className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="Low">Low (Routine maintenance)</option>
-                      <option value="Medium">Medium (Standard timeline)</option>
-                      <option value="High">High (Impacting traffic / hygiene)</option>
-                      <option value="Critical">Critical (Immediate safety hazard)</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              {/* AI Department Recommendation Card */}
-              <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 p-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 font-bold text-slate-900">
-                    <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
-                    <span>AI Department Recommendation</span>
-                  </div>
-                  <span className="rounded-md bg-white border border-blue-200 px-2 py-0.5 text-[10px] font-bold text-blue-700">
-                    AI Powered
-                  </span>
-                </div>
-
-                {aiCategory || aiPriority ? (
-                  <div className="space-y-2">
-                    <p className="text-[11px] text-slate-600">
-                      Based on your complaint description, our AI recommends the following:
-                    </p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {aiCategory && (
-                        <button
-                          type="button"
-                          onClick={() => applyAiCategory(aiCategory.suggestedCategory)}
-                          className="inline-flex items-center gap-1.5 rounded-lg bg-white border border-blue-200 px-2.5 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer shadow-2xs"
-                        >
-                          <Building2 className="h-3.5 w-3.5" />
-                          <span>{aiCategory.suggestedCategory}</span>
-                          <span className="text-[10px] opacity-80">({aiCategory.confidence}%)</span>
-                        </button>
-                      )}
-                      {aiPriority && (
-                        <button
-                          type="button"
-                          onClick={() => applyAiPriority(aiPriority.priority)}
-                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white cursor-pointer shadow-2xs ${
-                            aiPriority.priority === "Critical"
-                              ? "bg-rose-600 hover:bg-rose-700"
-                              : aiPriority.priority === "High"
-                              ? "bg-amber-600 hover:bg-amber-700"
-                              : "bg-blue-600 hover:bg-blue-700"
-                          }`}
-                        >
-                          <AlertTriangle className="h-3 w-3" />
-                          <span>{aiPriority.priority} Priority</span>
-                        </button>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500">
-                      Click a chip to apply, or change the department manually if needed.
-                    </p>
-                  </div>
-                ) : (
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
-                    Start typing your title and description above to receive instant AI department routing and priority suggestions.
+                {/* Category Select */}
+                <div className="space-y-1.5">
+                  <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                    Department / Category *
+                  </Label>
+                  <select
+                    value={formData.category}
+                    onChange={(e) =>
+                      setFormData({
+                        ...formData,
+                        category: e.target.value,
+                        department: e.target.value,
+                      })
+                    }
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
+                    required
+                  >
+                    <option value="">Select civic category</option>
+                    {categoryOptions.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="text-[11px] text-slate-400">
+                    Priority level is automatically assigned from issue severity during triage.
                   </p>
-                )}
-              </div>
+                </div>
               </div>
 
-              {/* Accountability Disclaimer */}
-              <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
-                <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
-                <p className="leading-relaxed">
-                  <strong className="font-bold">Disclaimer:</strong> Submitting a false, misleading, or wrong grievance or providing an inaccurate location is strictly prohibited and may result in{" "}
-                  <strong className="font-bold">account suspension or a permanent ban</strong>.
-                </p>
+              {/* Compact AI Department Suggestion Strip */}
+              <div className="rounded-xl border border-blue-200/80 bg-blue-50/70 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
+                  {aiCategory ? (
+                    <span>
+                      Suggested route: <strong className="text-slate-900">{aiCategory.suggestedCategory}</strong>{" "}
+                      <span className="text-slate-500">({aiCategory.confidence}%)</span>
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-slate-500">
+                      AI department recommendation activates as you describe the issue.
+                    </span>
+                  )}
+                </div>
+                {aiCategory && (
+                  <button
+                    type="button"
+                    onClick={() => applyAiCategory(aiCategory.suggestedCategory)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
+                  >
+                    <Building2 className="h-3 w-3" />
+                    <span>Apply</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* RIGHT COLUMN: 2. Photographic Evidence + 3. Location Details */}
-            <div className="lg:col-span-6 flex flex-col gap-5">
-              {/* CARD 2: Photographic Evidence */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 shrink-0">
-                      <ImageIcon className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
-                        2. Photographic Evidence
-                      </h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Upload clear photos to help verify the issue.
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[11px] font-medium text-slate-400 shrink-0">
-                    Max 15MB
+            {/* RIGHT (5 cols): 2. Photographic Evidence */}
+            <div className="lg:col-span-5 rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs flex flex-col justify-between space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 shrink-0">
+                    <ImageIcon className="h-4 w-4" />
                   </span>
-                </div>
-
-                {/* Compact Drag & Drop Box */}
-                <div
-                  onDragEnter={handleDrag}
-                  onDragLeave={handleDrag}
-                  onDragOver={handleDrag}
-                  onDrop={handleDrop}
-                  className={`relative rounded-xl border-2 border-dashed px-4 py-5 text-center transition-all ${
-                    dragActive
-                      ? "border-blue-600 bg-blue-50/60"
-                      : "border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300"
-                  }`}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageChange}
-                    className="hidden"
-                  />
-                  <div className="flex flex-col items-center gap-2">
-                    <Upload className="h-6 w-6 text-blue-600" />
-                    <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-700">
-                      <span>Drag &amp; drop an image here or</span>
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 text-xs font-bold shadow-2xs transition cursor-pointer"
-                      >
-                        Browse Files
-                      </button>
-                    </div>
-                    <p className="text-[11px] text-slate-400">
-                      JPG, PNG, WebP • Up to 15 MB each
+                  <div>
+                    <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
+                      2. Photographic Evidence
+                    </h2>
+                    <p className="text-xs text-slate-400 mt-0.5">
+                      Upload a clear photo for faster verification.
                     </p>
                   </div>
                 </div>
-
-                {/* Thumbnail + Verification Status Strip */}
-                {imagePreview && (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <div className="flex items-center gap-2.5">
-                      <div className="relative h-14 w-20 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
-                        <img
-                          src={imagePreview}
-                          alt="Uploaded evidence preview"
-                          className="h-full w-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setImagePreview(null);
-                            setImageFile(null);
-                            setImageFileMeta(null);
-                          }}
-                          className="absolute top-1 right-1 rounded-full bg-black/75 p-1 text-white hover:bg-black cursor-pointer"
-                          title="Remove photo"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className="h-14 w-16 rounded-xl border-2 border-dashed border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/40 flex flex-col items-center justify-center text-[10px] font-semibold text-slate-500 hover:text-blue-600 transition cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5 mb-0.5" />
-                        <span>Replace</span>
-                      </button>
-                    </div>
-
-                    <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800 flex-1 min-w-[180px]">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-bold text-emerald-900 leading-tight">Image Attached</p>
-                        <p className="text-[10px] text-emerald-700 truncate">
-                          {imageFileMeta?.name} • {imageFileMeta?.size}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
+                <span className="text-[11px] font-medium text-slate-400 shrink-0">
+                  Max 15MB
+                </span>
               </div>
 
-              {/* CARD 3: Location Details (Live GPS + Interactive Leaflet Pin Map) */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4 flex-1">
-                <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                  <div className="flex items-start gap-3">
-                    <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 shrink-0">
-                      <MapPin className="h-4 w-4" />
-                    </span>
-                    <div>
-                      <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
-                        3. Location Details
-                      </h2>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        Auto-detected via GPS; drag pin within 100m if needed.
+              {/* Balanced Dropzone */}
+              <div
+                onDragEnter={handleDrag}
+                onDragLeave={handleDrag}
+                onDragOver={handleDrag}
+                onDrop={handleDrop}
+                className={`relative flex-1 min-h-[200px] flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-6 text-center transition-all ${
+                  dragActive
+                    ? "border-blue-600 bg-blue-50/60"
+                    : "border-slate-200 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-300"
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageChange}
+                  className="hidden"
+                />
+                <div className="flex flex-col items-center gap-2.5">
+                  <div className="grid h-11 w-11 place-items-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-100">
+                    <Upload className="h-5 w-5" />
+                  </div>
+                  <div className="flex flex-col items-center gap-1.5 text-xs font-semibold text-slate-700">
+                    <span>Drag &amp; drop an image here</span>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 text-xs font-bold shadow-2xs transition cursor-pointer"
+                    >
+                      Browse Files
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-400">
+                    JPG, PNG, WebP • Up to 15 MB
+                  </p>
+                </div>
+              </div>
+
+              {/* Thumbnail + Verification Status Strip */}
+              {imagePreview ? (
+                <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+                  <div className="flex items-center gap-2">
+                    <div className="relative h-12 w-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
+                      <img
+                        src={imagePreview}
+                        alt="Uploaded evidence preview"
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setImagePreview(null);
+                          setImageFile(null);
+                          setImageFileMeta(null);
+                        }}
+                        className="absolute top-0.5 right-0.5 rounded-full bg-black/75 p-0.5 text-white hover:bg-black cursor-pointer"
+                        title="Remove photo"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="h-12 px-2.5 rounded-xl border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-blue-600 transition cursor-pointer flex items-center gap-1"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Replace</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 flex-1 min-w-[140px]">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-bold text-emerald-900 leading-tight">Attached</p>
+                      <p className="text-[10px] text-emerald-700 truncate">
+                        {imageFileMeta?.size}
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => fetchGpsLocation(false)}
-                    disabled={detectingLoc}
-                    className="gap-1.5 text-xs text-blue-700 h-8 shrink-0"
-                  >
-                    <Compass className={`h-3.5 w-3.5 ${detectingLoc ? "animate-spin" : ""}`} />
-                    <span>{detectingLoc ? "Detecting…" : "Use GPS"}</span>
-                  </Button>
                 </div>
-
-                {/* Fetched Address & Optional Landmark + Lat/Lng */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-                  <div className="sm:col-span-7 space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-600">
-                      Fetched Address *
-                    </Label>
-                    <Input
-                      placeholder="Allow location access or click 'Use GPS' to detect…"
-                      value={formData.location}
-                      readOnly
-                      className="h-9 text-xs bg-slate-50 text-slate-800 cursor-default focus-visible:ring-0"
-                      required
-                    />
-                  </div>
-                  <div className="sm:col-span-5 space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-600">
-                      Landmark (Optional)
-                    </Label>
-                    <Input
-                      placeholder="e.g. Near Pillar 128"
-                      value={formData.landmark}
-                      onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
-                      className="h-9 text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-bold uppercase text-slate-500">Latitude</Label>
-                    <Input
-                      readOnly
-                      value={coordinates?.lat ? coordinates.lat.toFixed(5) : "Pending GPS"}
-                      className="h-8 text-xs font-mono bg-slate-50 text-slate-600 cursor-default"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-[10px] font-bold uppercase text-slate-500">Longitude</Label>
-                    <Input
-                      readOnly
-                      value={coordinates?.lng ? coordinates.lng.toFixed(5) : "Pending GPS"}
-                      className="h-8 text-xs font-mono bg-slate-50 text-slate-600 cursor-default"
-                    />
-                  </div>
-                </div>
-
-                <LocationPinMap
-                  anchorCoordinates={anchorCoordinates}
-                  coordinates={coordinates}
-                  onPinChange={handleMapPinChange}
-                  onOutOfRange={handleMapOutOfRange}
-                  resolving={resolvingPin || detectingLoc}
-                  heightClassName="h-56 sm:h-60"
-                />
-              </div>
+              ) : (
+                <p className="text-[11px] text-slate-400 text-center">
+                  Optional, but recommended for instant AI authenticity check.
+                </p>
+              )}
             </div>
           </div>
 
-          {/* ================= BOTTOM SUBMISSION BAR ================= */}
+          {/* ================= ROW 2: FULL-WIDTH INCIDENT LOCATION ================= */}
+          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div className="flex items-start gap-3">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600 shrink-0">
+                  <MapPin className="h-4 w-4" />
+                </span>
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
+                    3. Incident Location
+                  </h2>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Auto-detected via GPS; adjust pin anywhere within the 100m blue radius.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fetchGpsLocation(false)}
+                disabled={detectingLoc}
+                className="gap-1.5 text-xs text-blue-700 h-9 shrink-0"
+              >
+                <Compass className={`h-3.5 w-3.5 ${detectingLoc ? "animate-spin" : ""}`} />
+                <span>{detectingLoc ? "Detecting GPS…" : "Use GPS Coordinates"}</span>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div className="sm:col-span-8 space-y-1">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                  Fetched Address *
+                </Label>
+                <Input
+                  placeholder="Allow location access or click 'Use GPS Coordinates' to detect…"
+                  value={formData.location}
+                  readOnly
+                  className="h-10 text-xs bg-slate-50 text-slate-800 cursor-default focus-visible:ring-0"
+                  required
+                />
+              </div>
+              <div className="sm:col-span-4 space-y-1">
+                <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
+                  Landmark (Optional)
+                </Label>
+                <Input
+                  placeholder="e.g. Near Pillar 128"
+                  value={formData.landmark}
+                  onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
+                  className="h-10 text-xs"
+                />
+              </div>
+            </div>
+
+            <LocationPinMap
+              anchorCoordinates={anchorCoordinates}
+              coordinates={coordinates}
+              onPinChange={handleMapPinChange}
+              onOutOfRange={handleMapOutOfRange}
+              resolving={resolvingPin || detectingLoc}
+              heightClassName="h-72 sm:h-80"
+            />
+          </div>
+
+          {/* ================= ROW 3: DISCLAIMER & SUBMISSION BAR ================= */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong className="font-bold">Disclaimer:</strong> Submitting a false, misleading, or wrong grievance or providing an inaccurate location is strictly prohibited and may result in{" "}
+              <strong className="font-bold">account suspension or a permanent ban</strong>.
+            </p>
+          </div>
+
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200/80 px-5 py-3.5 shadow-2xs">
             <p className="text-xs text-slate-500 flex items-center gap-1.5">
               <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />

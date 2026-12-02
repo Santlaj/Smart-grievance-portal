@@ -7,20 +7,20 @@ import {
   Compass,
   FileText,
   AlertTriangle,
-  RotateCcw,
   Copy,
   Check,
   Volume2,
   VolumeX,
   Mic,
   MicOff,
-  ExternalLink,
   ChevronRight,
   ShieldCheck,
   ArrowRight,
   LogIn,
-  Clock,
-  Building,
+  ClipboardList,
+  Megaphone,
+  Users,
+  BarChart3,
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLanguage } from "../context/LanguageContext";
@@ -37,6 +37,44 @@ const QUICK_PROMPTS_BY_LANG = {
   te: ["రోడ్డు గుంత", "నీటి లీకేజీ", "స్ట్రీట్ లైట్ సమస్య", "ఫిర్యాదు ట్రాక్ చేయండి", "అత్యవసర నంబర్లు"],
   mr: ["रस्त्यावरील खड्डा", "पाण्याची गळती", "पथदिवा बंद", "तक्रार ट्रॅक करा", "आपत्कालीन क्रमांक"],
   gu: ["રસ્તાનો ખાડો", "પાણીની પાઇપલાઇન લીક", "સ્ટ્રીટલાઇટ બંધ", "ફરિયાદ ટ્રેક કરો", "ઇમરજન્સી નંબરો"],
+};
+
+const OFFICER_QUICK_PROMPTS = [
+  "Active queue summary",
+  "Show flagged reviews",
+  "Draft 6-hour maintenance notice",
+  "Show incoming HQ directives",
+];
+
+const ADMIN_QUICK_PROMPTS = [
+  "System backlog summary",
+  "Show critical & rejected escalations",
+  "Officer workload breakdown",
+  "Draft SLA compliance directive",
+];
+
+const ROLE_COPILOT_META = {
+  citizen: {
+    launcherLabel: "AI Citizen Guide",
+    headerSubtitle: "Your Smart Guide to a Better City",
+    inputPlaceholder: "Ask CivicSaathi or describe your civic issue...",
+    loadingText: "CivicSaathi is consulting municipal guidelines...",
+    fallbackWelcome: "Namaste! I am CivicSaathi, your digital municipal guide. I can help you draft civic complaints, track active grievances, or explain municipal procedures. How may I assist you today?",
+  },
+  officer: {
+    launcherLabel: "Officer Copilot",
+    headerSubtitle: "Department Triage & Dispatch Copilot",
+    inputPlaceholder: "Ask about your queue, flagged reviews, or draft a notice...",
+    loadingText: "Checking your department queue and directives...",
+    fallbackWelcome: "Welcome, Officer. I can summarize your department queue, surface flagged cases needing review, draft public civic notices, or pull HQ directives.",
+  },
+  admin: {
+    launcherLabel: "Command Copilot",
+    headerSubtitle: "System Oversight & Directive Copilot",
+    inputPlaceholder: "Ask about system metrics, escalations, workloads, or directives...",
+    loadingText: "Analyzing municipal system metrics and escalations...",
+    fallbackWelcome: "Welcome, Administrator. I can summarize department backlogs, surface escalations, audit officer workloads, or draft HQ directives.",
+  },
 };
 
 /**
@@ -61,10 +99,27 @@ export function CivicSaathi() {
   const { pathname } = useLocation();
   const { language, t } = useLanguage();
   const { user } = useAuth();
-  const isStaffPortal = pathname.startsWith("/government") || pathname.startsWith("/admin");
+
+  const normalizedRole =
+    user?.role === "admin"
+      ? "admin"
+      : user?.role === "officer"
+      ? "officer"
+      : user?.token
+      ? "citizen"
+      : null;
+
+  const isPortalRouteAllowed =
+    Boolean(user && user.token && normalizedRole) &&
+    ((normalizedRole === "citizen" && pathname.startsWith("/citizen")) ||
+      (normalizedRole === "officer" && pathname.startsWith("/government")) ||
+      (normalizedRole === "admin" &&
+        (pathname.startsWith("/admin") || pathname.startsWith("/government"))));
+
+  const activeMeta = ROLE_COPILOT_META[normalizedRole || "citizen"];
 
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("chat"); // "chat" | "draft" | "track" | "emergency"
+  const [activeTab, setActiveTab] = useState("chat");
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -74,42 +129,67 @@ export function CivicSaathi() {
 
   const messagesEndRef = useRef(null);
   const recognitionRef = useRef(null);
+  const lastSessionKeyRef = useRef("");
 
-  // Initialize welcome message when language changes or first opens
+  const getRoleQuickPrompts = () => {
+    if (normalizedRole === "officer") return OFFICER_QUICK_PROMPTS;
+    if (normalizedRole === "admin") return ADMIN_QUICK_PROMPTS;
+    return QUICK_PROMPTS_BY_LANG[language] || QUICK_PROMPTS_BY_LANG.en;
+  };
+
+  // Reset conversation cleanly and load role-scoped welcome when switching users/roles or language
   useEffect(() => {
+    const sessionKey = `${user?._id || "anon"}:${normalizedRole || "none"}`;
+    const sessionChanged = lastSessionKeyRef.current !== sessionKey;
+    if (sessionChanged) {
+      lastSessionKeyRef.current = sessionKey;
+      setIsOpen(false);
+      setActiveTab("chat");
+      setInputValue("");
+    }
+
+    if (!isPortalRouteAllowed) {
+      if (messages.length > 0) setMessages([]);
+      return;
+    }
+
+    let cancelled = false;
     async function loadWelcome() {
+      const quicks = getRoleQuickPrompts();
       try {
         const welcomeData = await assistantService.chat({
           message: "",
           language,
         });
-
-        const quicks = QUICK_PROMPTS_BY_LANG[language] || QUICK_PROMPTS_BY_LANG.en;
-
+        if (cancelled) return;
         setMessages([
           {
             sender: "ai",
-            text: welcomeData.reply || "Namaste! I am CivicSaathi, your digital municipal guide.",
+            text: welcomeData.reply || activeMeta.fallbackWelcome,
             quickPrompts: quicks,
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           },
         ]);
       } catch {
+        if (cancelled) return;
         setMessages([
           {
             sender: "ai",
-            text: "Namaste! I am CivicSaathi, your digital municipal guide. How may I assist you today?",
-            quickPrompts: QUICK_PROMPTS_BY_LANG[language] || QUICK_PROMPTS_BY_LANG.en,
+            text: activeMeta.fallbackWelcome,
+            quickPrompts: quicks,
             timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
           },
         ]);
       }
     }
 
-    if (messages.length === 0 || messages.length === 1) {
+    if (sessionChanged || messages.length === 0 || messages.length === 1) {
       loadWelcome();
     }
-  }, [language]);
+    return () => {
+      cancelled = true;
+    };
+  }, [language, isPortalRouteAllowed, user?._id, normalizedRole]);
 
   // Scroll to bottom
   useEffect(() => {
@@ -239,6 +319,8 @@ export function CivicSaathi() {
         sender: "ai",
         text: response.reply,
         draft: response.draft,
+        noticeDraft: response.noticeDraft,
+        directiveDraft: response.directiveDraft,
         checklist: response.checklist || response.draft?.checklist,
         action: response.action,
         complaints: response.complaints,
@@ -317,11 +399,21 @@ export function CivicSaathi() {
     }
   };
 
-  if (isStaffPortal) return null;
+  if (!isPortalRouteAllowed) return null;
+
+  const getTabButtonClass = (tabId, activeTone = "blue") => {
+    const isActive = activeTab === tabId;
+    if (!isActive) {
+      return "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap text-slate-600 hover:bg-white/60 cursor-pointer";
+    }
+    return activeTone === "rose"
+      ? "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap bg-rose-50 text-rose-600 shadow-xs ring-1 ring-rose-200 cursor-pointer"
+      : "flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap bg-white text-[#2563EB] shadow-xs ring-1 ring-slate-200 cursor-pointer";
+  };
 
   return (
     <>
-      {/* Floating Launcher: Compact & Sleek AI Assistant with 3D Robot Mascot */}
+      {/* Floating Launcher: Authenticated Portal Assistant */}
       {!isOpen && (
         <aside aria-label="CivicSaathi AI Assistant" className="fixed bottom-6 right-6 z-[9999] flex items-center gap-2">
           <button
@@ -341,7 +433,7 @@ export function CivicSaathi() {
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_6px_#38BDF8]"></span>
               </div>
               <span className="text-[10px] text-slate-300 font-medium mt-0.5">
-                AI Assistant
+                {activeMeta.launcherLabel}
               </span>
             </div>
           </button>
@@ -351,10 +443,10 @@ export function CivicSaathi() {
       {/* Main CivicSaathi Dialog Window */}
       {isOpen && (
         <section
-          aria-label="CivicSaathi AI Civic Assistant"
+          aria-label="CivicSaathi AI Assistant"
           className="fixed bottom-4 right-4 z-[9999] flex h-[630px] w-[95vw] max-w-[440px] flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl backdrop-blur-xl transition-all duration-300 sm:bottom-6 sm:right-6"
         >
-          {/* Brand Header: Deep Midnight Navy (#0E1B38) with Subtle Accents (border-white/10) */}
+          {/* Brand Header: Deep Midnight Navy (#0E1B38) */}
           <header className="flex items-center justify-between border-b border-white/10 bg-[#0E1B38] px-5 py-3.5 text-white rounded-t-3xl">
             <div className="flex items-center gap-3">
               <CivicSaathiMascot
@@ -367,7 +459,7 @@ export function CivicSaathi() {
                   CivicSaathi
                 </h3>
                 <p className="text-[11px] text-slate-300">
-                  Your Smart Guide to a Better City
+                  {activeMeta.headerSubtitle}
                 </p>
               </div>
             </div>
@@ -376,7 +468,7 @@ export function CivicSaathi() {
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
                 title="Close"
               >
                 <X className="h-4 w-4" />
@@ -384,76 +476,179 @@ export function CivicSaathi() {
             </div>
           </header>
 
-          {/* Quick Category Navigation Pills */}
-          <nav aria-label="Civic Modes" className="flex border-b border-slate-200 bg-slate-50/90 p-2 gap-1.5 overflow-x-auto">
-            <button
-              type="button"
-              onClick={() => setActiveTab("chat")}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === "chat"
-                  ? "bg-white text-[#2563EB] shadow-xs ring-1 ring-slate-200"
-                  : "text-slate-600 hover:bg-white/60"
-              }`}
-            >
-              <MessageSquare className="h-3.5 w-3.5" />
-              {t("nav_chat", "Chat & Guide")}
-            </button>
+          {/* Role-Tailored Mode Navigation Pills (Strictly isolated per role) */}
+          <nav aria-label="Assistant Modes" className="flex border-b border-slate-200 bg-slate-50/90 p-2 gap-1.5 overflow-x-auto">
+            {normalizedRole === "citizen" && (
+              <>
+                <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  {t("nav_chat", "Chat & Guide")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("draft");
+                    setMessages((prev) => [
+                      ...prev,
+                      {
+                        sender: "ai",
+                        text: "Please describe the civic issue you want to report (for example: location and problem details), and I will prepare a complaint draft for you.",
+                        quickPrompts: getRoleQuickPrompts().slice(0, 3),
+                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      },
+                    ]);
+                  }}
+                  className={getTabButtonClass("draft")}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  {t("nav_draft", "Draft Grievance")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("track");
+                    handleSend("What is the status of my complaints?", "track");
+                  }}
+                  className={getTabButtonClass("track")}
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  {t("nav_track", "Track Grievances")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("emergency");
+                    handleSend("Emergency helplines", "emergency");
+                  }}
+                  className={getTabButtonClass("emergency", "rose")}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
+                  112 {t("priority_emergency", "Emergency")}
+                </button>
+              </>
+            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("draft");
-                setMessages((prev) => [
-                  ...prev,
-                  {
-                    sender: "ai",
-                    text: "Please describe the civic issue you want to report (for example: location and problem details), and I will prepare a complaint draft for you.",
-                    quickPrompts: QUICK_PROMPTS_BY_LANG[language]?.slice(0, 3) || QUICK_PROMPTS_BY_LANG.en.slice(0, 3),
-                    timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-                  },
-                ]);
-              }}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === "draft"
-                  ? "bg-white text-[#2563EB] shadow-xs ring-1 ring-slate-200"
-                  : "text-slate-600 hover:bg-white/60"
-              }`}
-            >
-              <FileText className="h-3.5 w-3.5" />
-              {t("nav_draft", "Draft Grievance")}
-            </button>
+            {normalizedRole === "officer" && (
+              <>
+                <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Officer Guide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("officer_queue");
+                    handleSend("Summarize my active department queue", "officer_queue");
+                  }}
+                  className={getTabButtonClass("officer_queue")}
+                >
+                  <ClipboardList className="h-3.5 w-3.5" />
+                  My Queue
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("officer_review");
+                    handleSend("Show flagged complaints needing review", "officer_review");
+                  }}
+                  className={getTabButtonClass("officer_review")}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+                  Needs Review
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("officer_notice");
+                    setMessages((prev) => [
+                      ...prev,
+                      {
+                        sender: "ai",
+                        text: "Describe the public maintenance or utility notice you want to broadcast to citizens (e.g., affected block and duration in hours), and I will prepare a notice draft.",
+                        quickPrompts: ["Draft 6-hour maintenance notice"],
+                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      },
+                    ]);
+                  }}
+                  className={getTabButtonClass("officer_notice")}
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  Draft Notice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("officer_directives");
+                    handleSend("Show active HQ directives and triage SOPs", "officer_directives");
+                  }}
+                  className={getTabButtonClass("officer_directives")}
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Directives
+                </button>
+              </>
+            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("track");
-                handleSend("What is the status of my complaints?", "track");
-              }}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === "track"
-                  ? "bg-white text-[#2563EB] shadow-xs ring-1 ring-slate-200"
-                  : "text-slate-600 hover:bg-white/60"
-              }`}
-            >
-              <Compass className="h-3.5 w-3.5" />
-              {t("nav_track", "Track Grievances")}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("emergency");
-                handleSend(null, "emergency");
-              }}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all whitespace-nowrap ${
-                activeTab === "emergency"
-                  ? "bg-rose-50 text-rose-600 shadow-xs ring-1 ring-rose-200"
-                  : "text-slate-600 hover:bg-white/60"
-              }`}
-            >
-              <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
-              112 {t("priority_emergency", "Emergency")}
-            </button>
+            {normalizedRole === "admin" && (
+              <>
+                <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
+                  <MessageSquare className="h-3.5 w-3.5" />
+                  Command Guide
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("admin_overview");
+                    handleSend("Give a system-wide grievance backlog summary", "admin_overview");
+                  }}
+                  className={getTabButtonClass("admin_overview")}
+                >
+                  <BarChart3 className="h-3.5 w-3.5" />
+                  Overview
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("admin_escalations");
+                    handleSend("Show critical, rejected, and flagged escalations", "admin_escalations");
+                  }}
+                  className={getTabButtonClass("admin_escalations", "rose")}
+                >
+                  <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
+                  Escalations
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("admin_officers");
+                    handleSend("Audit officer workload breakdown across departments", "admin_officers");
+                  }}
+                  className={getTabButtonClass("admin_officers")}
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  Workloads
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab("admin_directive");
+                    setMessages((prev) => [
+                      ...prev,
+                      {
+                        sender: "ai",
+                        text: "Specify the executive directive you want to issue (e.g., target department and compliance instruction), and I will prepare a formal HQ directive draft.",
+                        quickPrompts: ["Draft SLA compliance directive"],
+                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                      },
+                    ]);
+                  }}
+                  className={getTabButtonClass("admin_directive")}
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  Draft Directive
+                </button>
+              </>
+            )}
           </nav>
 
           {/* Messages Scroll Area: Crisp Pure White (#FFFFFF) & Slate-50 (#F8FAFC) */}
@@ -538,6 +733,77 @@ export function CivicSaathi() {
                         </div>
                       )}
 
+                      {/* Officer Public Notice Draft Card */}
+                      {msg.noticeDraft && (
+                        <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-slate-800 shadow-xs">
+                          <div className="flex items-center justify-between border-b border-blue-200/60 pb-2 mb-2.5">
+                            <span className="text-[11px] font-bold text-[#2563EB] flex items-center gap-1.5">
+                              <Megaphone className="h-3.5 w-3.5" />
+                              Civic Broadcast Notice Draft
+                            </span>
+                            <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              {msg.noticeDraft.priority} Priority
+                            </span>
+                          </div>
+                          <div className="space-y-1.5 text-[11px]">
+                            <p><strong>Title:</strong> {msg.noticeDraft.title}</p>
+                            <p><strong>Department:</strong> {msg.noticeDraft.category}</p>
+                            <p><strong>Message:</strong> {msg.noticeDraft.message}</p>
+                          </div>
+                          {msg.action?.url && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigate(msg.action.url);
+                                setIsOpen(false);
+                              }}
+                              className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3.5 py-2 text-[11px] font-bold text-white shadow-xs hover:bg-[#162544] transition-colors cursor-pointer"
+                            >
+                              <ArrowRight className="h-3 w-3 text-blue-300" />
+                              {msg.action.label || "Open in Directives & Notices"}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Admin Executive Directive Draft Card */}
+                      {msg.directiveDraft && (
+                        <div className="mt-3 rounded-xl border border-purple-200 bg-purple-50/60 p-3.5 text-slate-800 shadow-xs">
+                          <div className="flex items-center justify-between border-b border-purple-200/60 pb-2 mb-2.5">
+                            <span className="text-[11px] font-bold text-purple-700 flex items-center gap-1.5">
+                              <FileText className="h-3.5 w-3.5" />
+                              HQ Executive Directive Draft
+                            </span>
+                            <span className="rounded-full bg-purple-700 px-2.5 py-0.5 text-[10px] font-bold text-white">
+                              {msg.directiveDraft.priority} Priority
+                            </span>
+                          </div>
+                          <div className="space-y-1.5 text-[11px]">
+                            <p><strong>Title:</strong> {msg.directiveDraft.title}</p>
+                            <p>
+                              <strong>Audience:</strong>{" "}
+                              {msg.directiveDraft.targetDepartmentName
+                                ? `${msg.directiveDraft.targetDepartmentName} Officers`
+                                : "All Municipal Officers"}
+                            </p>
+                            <p><strong>Instruction:</strong> {msg.directiveDraft.message}</p>
+                          </div>
+                          {msg.action?.url && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigate(msg.action.url);
+                                setIsOpen(false);
+                              }}
+                              className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3.5 py-2 text-[11px] font-bold text-white shadow-xs hover:bg-[#162544] transition-colors cursor-pointer"
+                            >
+                              <ArrowRight className="h-3 w-3 text-purple-300" />
+                              {msg.action.label || "Open in Directives Console"}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
                       {/* Unauthenticated Security Safeguard: 401 Login Prompt */}
                       {msg.requiresAuth && (
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
@@ -562,36 +828,72 @@ export function CivicSaathi() {
                         </div>
                       )}
 
-                      {/* Authenticated Real-Time Complaint Tracking Telemetry Cards */}
+                      {/* Role-Scoped Complaint / Case Telemetry Cards */}
                       {msg.complaints && msg.complaints.length > 0 && (
                         <div className="mt-3 space-y-2">
-                          {msg.complaints.map((c, cIdx) => (
-                            <div key={cIdx} className="rounded-xl border border-blue-100 bg-white p-3 text-slate-800 shadow-2xs">
-                              <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-1.5">
-                                <span className="font-mono text-[11px] font-bold text-[#2563EB]">
-                                  {c.code}
-                                </span>
-                                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-                                  {c.status}
-                                </span>
+                          {msg.complaints.map((c, cIdx) => {
+                            const targetUrl =
+                              c.url ||
+                              (normalizedRole === "admin"
+                                ? `/admin/complaints?id=${c._id || c.code}`
+                                : normalizedRole === "officer"
+                                ? `/government/complaints?id=${c._id || c.code}`
+                                : `/citizen/track?id=${c.code}`);
+                            return (
+                              <div key={cIdx} className="rounded-xl border border-blue-100 bg-white p-3 text-slate-800 shadow-2xs">
+                                <div className="flex items-center justify-between border-b border-slate-100 pb-1.5 mb-1.5">
+                                  <span className="font-mono text-[11px] font-bold text-[#2563EB]">
+                                    {c.code}
+                                  </span>
+                                  <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
+                                    {c.status}
+                                  </span>
+                                </div>
+                                <p className="font-semibold text-slate-900">{c.title}</p>
+                                {c.flagReason && (
+                                  <p className="mt-1 text-[10px] font-medium text-amber-700">
+                                    ⚠ {c.flagReason}
+                                  </p>
+                                )}
+                                <div className="mt-1 flex items-center justify-between text-[10px] text-slate-600">
+                                  <span>🏢 {c.department}</span>
+                                  {c.priority && normalizedRole !== "citizen" ? (
+                                    <span className="font-semibold">{c.priority} Priority</span>
+                                  ) : (
+                                    <span>{c.assignedOfficer ? `Officer: ${c.assignedOfficer}` : "Unassigned"}</span>
+                                  )}
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    navigate(targetUrl);
+                                    setIsOpen(false);
+                                  }}
+                                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-blue-800 transition-colors cursor-pointer"
+                                >
+                                  {normalizedRole === "citizen" ? "View Tracking Details" : "Inspect Grievance"}{" "}
+                                  <ChevronRight className="h-3 w-3" />
+                                </button>
                               </div>
-                              <p className="font-semibold text-slate-900">{c.title}</p>
-                              <div className="mt-1 flex items-center justify-between text-[10px] text-slate-600">
-                                <span>🏢 {c.department}</span>
-                                <span>{c.assignedOfficer ? `Officer: ${c.assignedOfficer}` : "Unassigned"}</span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigate(`/citizen/track?id=${c.code}`);
-                                  setIsOpen(false);
-                                }}
-                                className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-blue-800 transition-colors"
-                              >
-                                View Tracking Details <ChevronRight className="h-3 w-3" />
-                              </button>
-                            </div>
-                          ))}
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      {/* Direct Action CTA when response has standalone portal link */}
+                      {msg.action?.url && !msg.draft && !msg.noticeDraft && !msg.directiveDraft && !msg.requiresAuth && (
+                        <div className="mt-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              navigate(msg.action.url);
+                              setIsOpen(false);
+                            }}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#162544] transition-colors cursor-pointer"
+                          >
+                            <ArrowRight className="h-3 w-3 text-blue-300" />
+                            {msg.action.label || "Open Console"}
+                          </button>
                         </div>
                       )}
 
@@ -657,7 +959,7 @@ export function CivicSaathi() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] animate-bounce [animation-delay:0.2s]"></span>
                   <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] animate-bounce [animation-delay:0.4s]"></span>
                   <span className="text-[11px] font-medium text-slate-700 ml-1">
-                    CivicSaathi is consulting municipal guidelines...
+                    {activeMeta.loadingText}
                   </span>
                 </div>
               </div>
@@ -687,9 +989,9 @@ export function CivicSaathi() {
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder={
-                  language === "hi"
+                  normalizedRole === "citizen" && language === "hi"
                     ? "नागरिक समस्या यहाँ लिखें या बोलें..."
-                    : "Ask CivicSaathi or describe your civic issue..."
+                    : activeMeta.inputPlaceholder
                 }
                 className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-600 focus:border-[#2563EB] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20 transition-all"
               />
