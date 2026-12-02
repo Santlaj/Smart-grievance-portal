@@ -16,69 +16,15 @@ import { useLanguage } from "../../context/LanguageContext";
 import { Button } from "../ui/Button";
 import { toast } from "sonner";
 import authService from "../../services/authService";
-
-const POPULAR_LOCATIONS = [
-  "Sarean, Bihar",
-  "Sasaram, Rohtas",
-  "Patna, Bihar",
-  "Gaya, Bihar",
-  "Indiranagar, Bengaluru",
-  "Andheri West, Mumbai",
-  "Connaught Place, Central",
-  "Banjara Hills, Hyderabad",
-  "Koregaon Park, Pune",
-  "T. Nagar, Chennai",
-  "Salt Lake, Kolkata",
-  "Sector 14, Gurugram",
-  "Sector 62, Noida",
-  "Civil Lines, Jaipur",
-  "Gomti Nagar, Lucknow",
-];
-
-// Helper to format Nominatim address object into clean locality string
-function formatNominatimAddress(item) {
-  if (!item) return "";
-  const addr = item.address || {};
-
-  const villageOrLocality =
-    addr.village ||
-    addr.hamlet ||
-    addr.suburb ||
-    addr.neighbourhood ||
-    addr.residential ||
-    addr.town ||
-    addr.city;
-
-  const district =
-    addr.district ||
-    addr.state_district ||
-    addr.subdistrict ||
-    addr.county ||
-    addr.city;
-
-  const state = addr.state;
-
-  if (villageOrLocality && state) {
-    if (district && district !== villageOrLocality) {
-      return `${villageOrLocality}, ${district}, ${state}`;
-    }
-    return `${villageOrLocality}, ${state}`;
-  }
-
-  if (item.display_name) {
-    const parts = item.display_name.split(",").map((p) => p.trim());
-    return parts.slice(0, 3).join(", ");
-  }
-
-  return "";
-}
+import complaintService from "../../services/complaintService";
+import { reverseGeocodeCoords, searchPlaces } from "../../utils/location";
 
 export default function LocationSelectorModal({ isOpen, onClose }) {
   const { user, selectedLocation, setSelectedLocation, updateUser } = useAuth();
   const { t } = useLanguage();
   const [customInput, setCustomInput] = useState("");
   const [detectingGps, setDetectingGps] = useState(false);
-  const [searchFilter, setSearchFilter] = useState("");
+  const [savedLocations, setSavedLocations] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
   const [searchingPlaces, setSearchingPlaces] = useState(false);
   const searchTimeoutRef = useRef(null);
@@ -87,8 +33,28 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
     if (isOpen) {
       setCustomInput("");
       setSearchResults([]);
+      if (user?.token) {
+        complaintService
+          .getMyComplaints({ all: "true" })
+          .then((items) => {
+            if (!Array.isArray(items)) return;
+            const list = Array.from(
+              new Set(
+                [user?.address, ...items.map((c) => c.location)]
+                  .map((l) => (l || "").trim())
+                  .filter((l) => l && l !== "Select Location")
+              )
+            ).slice(0, 6);
+            setSavedLocations(list);
+          })
+          .catch(() => {
+            setSavedLocations(user?.address ? [user.address.trim()] : []);
+          });
+      } else {
+        setSavedLocations([]);
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, user?.token, user?.address]);
 
   // Live place search with debounce
   useEffect(() => {
@@ -104,29 +70,9 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
 
     searchTimeoutRef.current = setTimeout(async () => {
       setSearchingPlaces(true);
-      try {
-        const query = customInput.trim();
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&countrycodes=in&limit=5&q=${encodeURIComponent(
-            query
-          )}`
-        );
-        if (res.ok) {
-          const list = await res.json();
-          const parsed = list
-            .map((item) => ({
-              id: item.place_id,
-              formatted: formatNominatimAddress(item),
-              raw: item.display_name,
-            }))
-            .filter((i) => Boolean(i.formatted));
-          setSearchResults(parsed);
-        }
-      } catch {
-        setSearchResults([]);
-      } finally {
-        setSearchingPlaces(false);
-      }
+      const parsed = await searchPlaces(customInput.trim(), 5, false);
+      setSearchResults(parsed.map((item) => ({ id: item.id, formatted: item.label })));
+      setSearchingPlaces(false);
     }, 350);
 
     return () => {
@@ -169,41 +115,29 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
     navigator.geolocation.getCurrentPosition(
       async (pos) => {
         const { latitude, longitude } = pos.coords;
-        let detectedLabel = `GPS (${latitude.toFixed(3)}, ${longitude.toFixed(3)})`;
-
-        // Reverse geocoding with maximum zoom and address details
-        try {
-          const controller = new AbortController();
-          const timeoutId = setTimeout(() => controller.abort(), 6000);
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&addressdetails=1&lat=${latitude}&lon=${longitude}`,
-            { signal: controller.signal }
-          );
-          clearTimeout(timeoutId);
-          if (res.ok) {
-            const data = await res.json();
-            const formatted = formatNominatimAddress(data);
-            if (formatted) {
-              detectedLabel = formatted;
-            }
-          }
-        } catch {
-          // fallback to coordinates label
-        }
+        const resolved = await reverseGeocodeCoords(latitude, longitude);
+        const detectedLabel =
+          resolved || `GPS (${latitude.toFixed(3)}, ${longitude.toFixed(3)})`;
 
         setDetectingGps(false);
         handleSelect(detectedLabel);
       },
       (err) => {
         setDetectingGps(false);
+        if (err?.code === 1) {
+          toast.error(
+            "Location permission is blocked in your browser. Please allow Location from the address bar icon and try again."
+          );
+          return;
+        }
         toast.error("Could not retrieve GPS location. Please type your village or city below.");
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
   };
 
-  const filteredPopular = POPULAR_LOCATIONS.filter((loc) =>
-    loc.toLowerCase().includes((searchFilter || "").toLowerCase())
+  const filteredSaved = savedLocations.filter((loc) =>
+    loc.toLowerCase().includes((customInput || "").trim().toLowerCase())
   );
 
   return (
@@ -261,7 +195,7 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
             <span>{detectingGps ? "Detecting GPS location..." : "Use My Current GPS Location"}</span>
           </Button>
           <p className="text-[10px] text-slate-400 px-1">
-            * Desktop browsers may detect your ISP routing hub (e.g. Danapur). If inaccurate, type your village or city below.
+            * Desktop browsers may estimate location from your ISP network. If inaccurate, search your locality below.
           </p>
         </div>
 
@@ -274,12 +208,9 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder="e.g. Sarean, Bihar or Sasaram"
+              placeholder="Search village, city, or ward..."
               value={customInput}
-              onChange={(e) => {
-                setCustomInput(e.target.value);
-                setSearchFilter(e.target.value);
-              }}
+              onChange={(e) => setCustomInput(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && customInput.trim()) {
                   handleSelect(customInput);
@@ -327,33 +258,35 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
           )}
         </div>
 
-        {/* 3. Popular Localities / Cities */}
-        <div className="space-y-2">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-            Suggested Localities & Cities:
-          </span>
-          <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
-            {filteredPopular.map((loc) => {
-              const isSelected = selectedLocation?.toLowerCase() === loc.toLowerCase();
-              return (
-                <button
-                  key={loc}
-                  type="button"
-                  onClick={() => handleSelect(loc)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
-                    isSelected
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/60"
-                  }`}
-                >
-                  <Building2 className="h-3 w-3 shrink-0" />
-                  <span>{loc}</span>
-                  {isSelected && <Check className="h-3 w-3 ml-0.5" />}
-                </button>
-              );
-            })}
+        {/* 3. Saved & Recent Locations (only from user's own history/profile) */}
+        {filteredSaved.length > 0 && (
+          <div className="space-y-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+              Saved &amp; Recent Locations:
+            </span>
+            <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
+              {filteredSaved.map((loc) => {
+                const isSelected = selectedLocation?.toLowerCase() === loc.toLowerCase();
+                return (
+                  <button
+                    key={loc}
+                    type="button"
+                    onClick={() => handleSelect(loc)}
+                    className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+                      isSelected
+                        ? "bg-blue-600 text-white shadow-xs"
+                        : "bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/60"
+                    }`}
+                  >
+                    <Building2 className="h-3 w-3 shrink-0" />
+                    <span>{loc}</span>
+                    {isSelected && <Check className="h-3 w-3 ml-0.5" />}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Footer */}
         <div className="pt-2 border-t border-slate-100 flex justify-end">

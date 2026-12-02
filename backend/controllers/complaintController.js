@@ -77,7 +77,16 @@ async function resolveDepartment(deptName) {
 // ====================== Submit Complaint (with Server AI Validation & Routing) ======================
 const submitComplaint = async (req, res) => {
   try {
-    const { title, description, category, department, location, priority, image = "" } = req.body;
+    const { title, description, category, department, location, coordinates, priority, image = "" } = req.body;
+    const validCoordinates =
+      coordinates &&
+      typeof coordinates === "object" &&
+      Number.isFinite(Number(coordinates.lat)) &&
+      Number.isFinite(Number(coordinates.lng)) &&
+      Math.abs(Number(coordinates.lat)) <= 90 &&
+      Math.abs(Number(coordinates.lng)) <= 180
+        ? { lat: Number(coordinates.lat), lng: Number(coordinates.lng) }
+        : undefined;
 
     if (typeof title !== "string" || typeof description !== "string" || !title.trim() || !description.trim()) {
       return res.status(400).json({ message: "Title and description are required." });
@@ -201,7 +210,8 @@ const submitComplaint = async (req, res) => {
         department: departmentRecord._id,
         assignedOfficer: designatedOfficer ? designatedOfficer._id : null,
         location: location || "Not specified",
-        priority: priority || (aiValidation.priority || "Medium"),
+        ...(validCoordinates ? { coordinates: validCoordinates } : {}),
+        priority: aiValidation.priority || "Medium",
         image: storedImage,
         evidenceAnalysis: aiValidation.evidenceAnalysis,
         citizen: req.user._id,
@@ -267,6 +277,18 @@ const submitComplaint = async (req, res) => {
           message: `New grievance assigned: #${complaint.complaintNumber} ("${complaint.title}") under ${departmentRecord.departmentName}.`,
           type: "Complaint",
         });
+      }
+
+      // Notify admins when a Critical complaint or Manual Review escalation arrives
+      if (complaint.priority === "Critical" || complaint.status === "Under Manual Review") {
+        const admins = await User.find({ role: "admin" }).select("_id").lean();
+        for (const adm of admins) {
+          await createNotification({
+            userId: adm._id,
+            message: `[${complaint.priority}] Grievance #${complaint.complaintNumber} ("${complaint.title}") routed to ${departmentRecord.departmentName} (${complaint.status}).`,
+            type: "Complaint",
+          });
+        }
       }
 
       await invalidateComplaintCaches(complaint._id);
@@ -349,7 +371,8 @@ const submitComplaint = async (req, res) => {
         ? { _id: inMemOfficer._id, name: inMemOfficer.name, email: inMemOfficer.email }
         : null,
       location: location || "Not specified",
-      priority: priority || (aiValidation.priority || "Medium"),
+      ...(validCoordinates ? { coordinates: validCoordinates } : {}),
+      priority: aiValidation.priority || "Medium",
       status: initialStatus,
       isClosed: false,
       image: storedImage,
@@ -601,6 +624,15 @@ const confirmSatisfaction = async (req, res) => {
           await createNotification({
             userId: complaint.assignedOfficer,
             message: `ACTION REQUIRED: Grievance #${complaint.complaintNumber} was REOPENED by citizen. Reason: ${reasonText}`,
+            type: "Complaint",
+          });
+        }
+
+        const admins = await User.find({ role: "admin" }).select("_id").lean();
+        for (const adm of admins) {
+          await createNotification({
+            userId: adm._id,
+            message: `ESCALATION: Grievance #${complaint.complaintNumber} ("${complaint.title}") was reopened by citizen. Reason: ${reasonText}`,
             type: "Complaint",
           });
         }

@@ -54,11 +54,12 @@ test("Smart Complaint Drafting generates structured draft with 3-item checklist 
   assert.equal(draftRes.intent, "draft");
   assert.equal(draftRes.draft.title, "Pothole and Damaged Road Surface Repair");
   assert.equal(draftRes.draft.department, "Roads Department");
-  assert.equal(draftRes.draft.priority, "High");
+  assert.equal(draftRes.draft.priority, undefined);
   assert.equal(draftRes.draft.checklist.length, 3);
   assert.ok(draftRes.action);
   assert.equal(draftRes.action.type, "open_form");
   assert.ok(draftRes.action.url.startsWith("/citizen/raise"));
+  assert.ok(!draftRes.action.url.includes("priority="));
 });
 
 test("Live grievance tracking security boundary prompts guest to login (401)", async () => {

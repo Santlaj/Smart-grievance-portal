@@ -417,6 +417,28 @@ const updateComplaintStatus = async (req, res) => {
         });
       }
 
+      // Notify target officer & admins when department is re-routed or complaint is escalated/rejected
+      if (aiAction === "correct_category" && complaint.assignedOfficer) {
+        const targetId = complaint.assignedOfficer._id || complaint.assignedOfficer;
+        if (String(targetId) !== String(req.user._id)) {
+          await createNotification({
+            userId: targetId,
+            message: `Transferred grievance #${complaint.complaintNumber} ("${complaint.title}") routed to your department.`,
+            type: "Complaint",
+          });
+        }
+      }
+      if (req.user.role !== "admin" && ["Under Manual Review", "Rejected"].includes(complaint.status)) {
+        const admins = await User.find({ role: "admin" }).select("_id").lean();
+        for (const adm of admins) {
+          await createNotification({
+            userId: adm._id,
+            message: `Officer ${req.user.name} updated #${complaint.complaintNumber} to "${complaint.status}".`,
+            type: "Complaint",
+          });
+        }
+      }
+
       const populated = await Complaint.findById(complaint._id)
         .populate("citizen", "name email")
         .populate("department", "departmentName slaHours slaLabel")

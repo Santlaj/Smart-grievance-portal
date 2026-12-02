@@ -136,6 +136,11 @@ const complaintSchema = new mongoose.Schema(
       required: true,
     },
 
+    coordinates: {
+      lat: { type: Number, default: null },
+      lng: { type: Number, default: null },
+    },
+
     remarks: {
       type: String,
       default: "",

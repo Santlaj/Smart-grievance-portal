@@ -44,8 +44,10 @@ import { toast } from "sonner";
 import GovernmentLayout from "../../components/government/GovernmentLayout";
 import { Button } from "../../components/ui/Button";
 import ComplaintTranslationCard from "../../components/ComplaintTranslationCard";
+import ComplaintLocationView from "../../components/ComplaintLocationView";
 import { Input, Badge, Textarea, Label } from "../../components/ui/Input";
 import complaintService from "../../services/complaintService";
+import departmentService from "../../services/departmentService";
 import { uploadEvidence } from "../../services/uploadService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
@@ -125,12 +127,16 @@ export function AssignedComplaints() {
   const queryId = searchParams.get("id");
   const queryDept = searchParams.get("department");
   const querySearch = searchParams.get("search") || "";
+  const queryTab = searchParams.get("tab") || "";
 
   const { user } = useAuth();
 
   const [complaints, setComplaints] = useState([]);
+  const [departmentsList, setDepartmentsList] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [viewQueue, setViewQueue] = useState("active"); // "active" | "closed_history"
+  const [viewQueue, setViewQueue] = useState(() =>
+    queryTab === "review" ? "review" : "active"
+  ); // "active" | "review" | "closed_history"
 
   // Department Selection State: null = Departments Directory view; string = Department Workspace
   const [selectedDivisionId, setSelectedDivisionId] = useState(() => {
@@ -184,7 +190,21 @@ export function AssignedComplaints() {
   const [resolutionImage, setResolutionImage] = useState("");
   const [resolutionImageFile, setResolutionImageFile] = useState(null);
   const [updating, setUpdating] = useState(false);
+  const [rerouteDept, setRerouteDept] = useState("");
   const [photoLightbox, setPhotoLightbox] = useState(null);
+
+  useEffect(() => {
+    departmentService
+      .getDepartments()
+      .then((list) => {
+        if (Array.isArray(list)) setDepartmentsList(list);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (queryTab === "review") setViewQueue("review");
+  }, [queryTab]);
 
   const loadData = async (queueType = viewQueue) => {
     setLoading(true);
@@ -229,6 +249,9 @@ export function AssignedComplaints() {
     setRemarks(c.remarks || "");
     setResolutionImage(c.resolutionImage || "");
     setResolutionImageFile(null);
+    const currentDept =
+      typeof c.department === "object" ? c.department?.departmentName : c.department || "";
+    setRerouteDept(currentDept);
     setActiveTab("overview");
   };
 
@@ -308,6 +331,32 @@ export function AssignedComplaints() {
     }
   };
 
+  const handleQuickTriage = async (aiAction, extraPayload = {}) => {
+    if (!activeComplaint) return;
+    setUpdating(true);
+    try {
+      const res = await complaintService.updateComplaintStatus(activeComplaint._id, {
+        aiAction,
+        ...extraPayload,
+      });
+      toast.success(
+        aiAction === "confirm"
+          ? "Complaint confirmed and accepted into active queue."
+          : aiAction === "correct_category"
+          ? `Re-routed to ${extraPayload.correctedDepartment || "selected department"}.`
+          : "Information request sent to citizen."
+      );
+      await loadData();
+      if (res?.complaint) {
+        setActiveComplaint(res.complaint);
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || "Action failed");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
   const isAdmin = user?.role === "admin";
   const userDivisionId = (() => {
     const rawUserDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
@@ -325,9 +374,16 @@ export function AssignedComplaints() {
   const activeDivision = CANONICAL_DIVISIONS.find((d) => d.id === effectiveDivisionId) || CANONICAL_DIVISIONS[1];
 
   // Complaints belonging ONLY to the selected department
+  const needsReviewPredicate = (c) =>
+    ["Under Manual Review", "Needs More Information", "Submitted — Awaiting Validation", "Reopened"].includes(c.status) ||
+    (c.aiFlag &&
+      !["Clean", "Verified by Officer", "Verified Civic Complaint", "Verified & Confirmed by Officer"].includes(c.aiFlag));
+
   const departmentComplaints = effectiveDivisionId
     ? complaints.filter((c) => getComplaintDivisionId(c) === effectiveDivisionId)
     : [];
+
+  const reviewCount = departmentComplaints.filter(needsReviewPredicate).length;
 
   const filteredDepartmentComplaints = departmentComplaints.filter((c) => {
     const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
@@ -337,10 +393,11 @@ export function AssignedComplaints() {
       c.category?.toLowerCase().includes(search.toLowerCase()) ||
       code.toLowerCase().includes(search.toLowerCase());
 
+    const matchesQueue = viewQueue === "review" ? needsReviewPredicate(c) : true;
     const matchesStatus = statusFilter === "All" || c.status === statusFilter;
     const matchesPriority = priorityFilter === "All" || c.priority === priorityFilter;
 
-    return matchesSearch && matchesStatus && matchesPriority;
+    return matchesQueue && matchesSearch && matchesStatus && matchesPriority;
   });
 
   // Calculate live counts per division
@@ -466,6 +523,18 @@ export function AssignedComplaints() {
                     isOfficer={true}
                   />
 
+                  {/* Pinpoint Incident Location Map */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Incident Pinpoint Location
+                    </h3>
+                    <ComplaintLocationView
+                      coordinates={activeComplaint.coordinates}
+                      location={activeComplaint.location}
+                      heightClass="h-52"
+                    />
+                  </div>
+
                   {/* Evidence Photo */}
                   <div className="space-y-2">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
@@ -548,54 +617,110 @@ export function AssignedComplaints() {
 
               {/* Right Column: AI Analysis Summary + Update Status Form */}
               <div className="lg:col-span-5 space-y-6">
-                {/* AI Diagnostics Box */}
-                <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-3 text-xs">
+                {/* Classification, Validation & Re-Routing */}
+                <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-3.5 text-xs">
                   <div className="flex items-center justify-between border-b pb-3">
-                    <div className="flex items-center gap-1.5 text-slate-900 font-extrabold text-sm">
-                      <Sparkles className="h-4 w-4 text-purple-600" />
-                      <span>AI Forensic Analysis</span>
-                    </div>
-                    <span className="bg-purple-100 text-purple-800 text-[10px] font-black px-2 py-0.5 rounded-full">
-                      Automated
+                    <span className="text-slate-900 font-extrabold text-sm">
+                      Verification &amp; Routing
+                    </span>
+                    <span className="bg-slate-100 text-slate-700 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
+                      {activeComplaint.category || "Civic"}
                     </span>
                   </div>
 
-                  <div className="space-y-2">
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Detected Category</span>
-                      <p className="font-bold text-slate-900 mt-0.5">{activeComplaint.category}</p>
-                    </div>
-
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Classification Confidence</span>
-                      <p className="font-black text-emerald-700 mt-0.5">
-                        {activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore ?? "Pending"}
-                        {(activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore) !== null &&
-                        (activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore) !== undefined
-                          ? "% Confident"
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-500">Confidence / Integrity</span>
+                      <span className="font-bold text-emerald-700">
+                        {activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore ?? "—"}
+                        {(activeComplaint.aiValidation?.classificationConfidence ?? activeComplaint.authenticityScore) != null
+                          ? "%"
                           : ""}
-                      </p>
+                      </span>
                     </div>
 
-                    <div>
-                      <span className="text-[10px] text-slate-400 uppercase font-semibold block">Image Relevance</span>
-                      <p className="font-bold text-slate-800 mt-0.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] text-slate-500">Evidence Check</span>
+                      <span className="font-semibold text-slate-800">
                         {activeComplaint.image
                           ? activeComplaint.aiValidation?.imageRelevance ||
                             activeComplaint.evidenceAnalysis?.imageIntegrity ||
                             "Pending Review"
-                          : "No Photo Provided"}
-                      </p>
+                          : "No Photo"}
+                      </span>
                     </div>
 
-                    {activeComplaint.aiValidation?.warnings && activeComplaint.aiValidation.warnings.length > 0 && (
+                    {activeComplaint.aiValidation?.warnings?.length > 0 && (
                       <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] space-y-1">
-                        <span className="font-bold block uppercase text-[10px]">AI Flag Warnings:</span>
+                        <span className="font-bold block uppercase text-[10px]">Review Flags:</span>
                         {activeComplaint.aiValidation.warnings.map((w, i) => (
                           <p key={i}>• {w}</p>
                         ))}
                       </div>
                     )}
+
+                    {/* Quick Triage & Department Transfer */}
+                    <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={updating}
+                          onClick={() => handleQuickTriage("confirm")}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 px-3 rounded-lg"
+                        >
+                          Confirm &amp; Accept
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={updating}
+                          onClick={() =>
+                            handleQuickTriage("request_info", {
+                              infoRequestReason:
+                                remarks.trim() ||
+                                "Please provide clearer photo evidence or exact landmark details.",
+                            })
+                          }
+                          className="text-amber-800 border-amber-300 hover:bg-amber-50 font-bold text-[11px] h-8 px-3 rounded-lg"
+                        >
+                          Request Info
+                        </Button>
+                      </div>
+
+                      {departmentsList.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={rerouteDept}
+                            onChange={(e) => setRerouteDept(e.target.value)}
+                            className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
+                          >
+                            {departmentsList.map((d) => (
+                              <option key={d._id} value={d.departmentName}>
+                                {d.departmentName}
+                              </option>
+                            ))}
+                          </select>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={updating || !rerouteDept}
+                            onClick={() =>
+                              handleQuickTriage("correct_category", {
+                                correctedCategory: rerouteDept,
+                                correctedDepartment: rerouteDept,
+                                remarks: remarks.trim() || `Re-routed to ${rerouteDept}.`,
+                              })
+                            }
+                            className="h-8 text-[11px] font-bold shrink-0"
+                          >
+                            Re-route Dept
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -783,8 +908,8 @@ export function AssignedComplaints() {
               </div>
             </div>
 
-            {/* Queue Switcher: Active Complaints vs Closed Archive */}
-            <div className="flex items-center gap-2.5 border-b border-slate-200 pb-2">
+            {/* Queue Switcher: Active Complaints vs Needs Review vs Closed Archive */}
+            <div className="flex flex-wrap items-center gap-2.5 border-b border-slate-200 pb-2">
               <button
                 type="button"
                 onClick={() => {
@@ -798,7 +923,30 @@ export function AssignedComplaints() {
                 }`}
               >
                 <Clock className="h-3.5 w-3.5" />
-                <span>Active Department Complaints</span>
+                <span>Active Queue</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setViewQueue("review");
+                  setStatusFilter("All");
+                }}
+                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl font-medium text-xs transition cursor-pointer ${
+                  viewQueue === "review"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                <span>Needs Review</span>
+                {reviewCount > 0 && (
+                  <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                    viewQueue === "review" ? "bg-white text-amber-700" : "bg-amber-100 text-amber-800"
+                  }`}>
+                    {reviewCount}
+                  </span>
+                )}
               </button>
 
               <button
@@ -814,7 +962,7 @@ export function AssignedComplaints() {
                 }`}
               >
                 <CheckCircle className="h-3.5 w-3.5" />
-                <span>Department Closed History &amp; Archive</span>
+                <span>Closed History</span>
               </button>
             </div>
 

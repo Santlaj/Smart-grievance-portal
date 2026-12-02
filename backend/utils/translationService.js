@@ -56,6 +56,23 @@ function detectLanguage(text = "") {
 }
 
 const { EXPANDED_PHRASES, COMMON_WORDS } = require("./civicDictionary");
+const { getCache, setCache } = require("../lib/redisCache");
+
+const runtimeTranslationCache = new Map();
+const inFlightTranslations = new Map();
+const MAX_RUNTIME_CACHE = 3000;
+
+function getRuntimeCache(key) {
+  return runtimeTranslationCache.get(key) || null;
+}
+
+function setRuntimeCache(key, value) {
+  if (runtimeTranslationCache.size >= MAX_RUNTIME_CACHE) {
+    const first = runtimeTranslationCache.keys().next().value;
+    if (first) runtimeTranslationCache.delete(first);
+  }
+  runtimeTranslationCache.set(key, value);
+}
 
 // Comprehensive civic dictionary for bidirectional translation
 const CIVIC_PHRASES = {
@@ -248,6 +265,65 @@ async function translateWithGemini(text, targetLang, sourceLang = "auto") {
 }
 
 /**
+ * Free Google Translate endpoint fallback when GEMINI_API_KEY is not configured
+ */
+async function translateWithGoogleFree(text, targetLang, sourceLang = "auto") {
+  if (!text || !targetLang) return null;
+  const sl = sourceLang && SUPPORTED_LANGUAGES.includes(sourceLang) ? sourceLang : "auto";
+
+  try {
+    const body = new URLSearchParams({
+      client: "gtx",
+      sl,
+      tl: targetLang,
+      dt: "t",
+      q: text,
+    });
+    const res = await fetch("https://translate.googleapis.com/translate_a/single", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8",
+        "User-Agent": "Mozilla/5.0",
+      },
+      body: body.toString(),
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!Array.isArray(data?.[0])) return null;
+    const joined = data[0]
+      .map((part) => (Array.isArray(part) && typeof part[0] === "string" ? part[0] : ""))
+      .join("")
+      .trim();
+    return joined || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Secondary free backup (MyMemory API) if Google Translate is unreachable
+ */
+async function translateWithMyMemory(text, targetLang, sourceLang = "en") {
+  if (!text || !targetLang || text.length > 450) return null;
+  const sl = sourceLang && SUPPORTED_LANGUAGES.includes(sourceLang) ? sourceLang : "en";
+  if (sl === targetLang) return text;
+  try {
+    const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(
+      text
+    )}&langpair=${encodeURIComponent(`${sl}|${targetLang}`)}`;
+    const res = await fetch(url, { signal: AbortSignal.timeout(4000) });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const out = data?.responseData?.translatedText?.trim();
+    if (!out || out.toLowerCase().includes("mymemory warning")) return null;
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Deterministic translation engine
  */
 function translateDeterministically(text, targetLang, sourceLang) {
@@ -342,20 +418,160 @@ async function translateText(text = "", targetLang = "en", sourceLang = null) {
   if (!text || typeof text !== "string") return text;
   const clean = text.trim();
   if (!clean) return "";
+  if (!SUPPORTED_LANGUAGES.includes(targetLang)) return clean;
 
   const detected = sourceLang || detectLanguage(clean);
   if (detected === targetLang) {
     return clean;
   }
 
-  // 1. Try Gemini LLM if key is present
-  const geminiResult = await translateWithGemini(clean, targetLang, detected);
-  if (geminiResult) {
-    return geminiResult;
+  // 1. Instant deterministic civic dictionary hit
+  const dictHit = translateDeterministically(clean, targetLang, detected);
+  if (dictHit && dictHit !== clean) {
+    return dictHit;
   }
 
-  // 2. Deterministic civic translation fallback
-  return translateDeterministically(clean, targetLang, detected);
+  // 2. Runtime + Redis cache lookup
+  const cacheKey = `tr:${detected}:${targetLang}:${clean.toLowerCase()}`;
+  const memCached = getRuntimeCache(cacheKey);
+  if (memCached) return memCached;
+
+  try {
+    const redisCached = await getCache(cacheKey);
+    if (redisCached && typeof redisCached === "string") {
+      setRuntimeCache(cacheKey, redisCached);
+      return redisCached;
+    }
+  } catch {
+    // ignore cache errors
+  }
+
+  if (inFlightTranslations.has(cacheKey)) {
+    return inFlightTranslations.get(cacheKey);
+  }
+
+  const promise = (async () => {
+    try {
+      // 3. Gemini LLM if API key is configured
+      const geminiResult = await translateWithGemini(clean, targetLang, detected);
+      if (geminiResult) {
+        setRuntimeCache(cacheKey, geminiResult);
+        setCache(cacheKey, geminiResult, 60 * 60 * 24 * 7).catch(() => {});
+        return geminiResult;
+      }
+
+      // 4. Live Google Translate fallback for full coverage across all 8 languages
+      const googleResult = await translateWithGoogleFree(clean, targetLang, detected);
+      if (googleResult && googleResult !== clean) {
+        setRuntimeCache(cacheKey, googleResult);
+        setCache(cacheKey, googleResult, 60 * 60 * 24 * 7).catch(() => {});
+        return googleResult;
+      }
+
+      // 5. MyMemory backup if primary live translator failed
+      const memoryResult = await translateWithMyMemory(clean, targetLang, detected);
+      if (memoryResult && memoryResult !== clean) {
+        setRuntimeCache(cacheKey, memoryResult);
+        setCache(cacheKey, memoryResult, 60 * 60 * 24 * 7).catch(() => {});
+        return memoryResult;
+      }
+
+      return dictHit || clean;
+    } finally {
+      inFlightTranslations.delete(cacheKey);
+    }
+  })();
+
+  inFlightTranslations.set(cacheKey, promise);
+  return promise;
+}
+
+/**
+ * Batch translate an array of UI strings using 1 batched HTTP call per chunk
+ * before falling back to individual cached translations.
+ */
+async function translateBatchTexts(texts = [], targetLang = "en", sourceLang = null) {
+  const uniqueTexts = Array.from(
+    new Set(
+      (Array.isArray(texts) ? texts : [])
+        .filter((s) => typeof s === "string")
+        .map((s) => s.trim())
+        .filter(Boolean)
+    )
+  );
+  const resultMap = {};
+  if (uniqueTexts.length === 0 || !SUPPORTED_LANGUAGES.includes(targetLang)) {
+    uniqueTexts.forEach((s) => {
+      resultMap[s] = s;
+    });
+    return resultMap;
+  }
+
+  const uncached = [];
+  for (const clean of uniqueTexts) {
+    const detected = sourceLang || detectLanguage(clean);
+    if (detected === targetLang) {
+      resultMap[clean] = clean;
+      continue;
+    }
+    const dictHit = translateDeterministically(clean, targetLang, detected);
+    if (dictHit && dictHit !== clean) {
+      resultMap[clean] = dictHit;
+      continue;
+    }
+    const cacheKey = `tr:${detected}:${targetLang}:${clean.toLowerCase()}`;
+    const memCached = getRuntimeCache(cacheKey);
+    if (memCached) {
+      resultMap[clean] = memCached;
+      continue;
+    }
+    uncached.push({ clean, detected, cacheKey });
+  }
+
+  // Try single newline-joined Google Translate call per chunk of 20 single-line strings
+  const singleLineUncached = uncached.filter((item) => !item.clean.includes("\n"));
+  const multiLineUncached = uncached.filter((item) => item.clean.includes("\n"));
+
+  const remaining = [...multiLineUncached];
+  const BATCH_CHUNK = 20;
+  for (let i = 0; i < singleLineUncached.length; i += BATCH_CHUNK) {
+    const chunk = singleLineUncached.slice(i, i + BATCH_CHUNK);
+    if (!process.env.GEMINI_API_KEY && chunk.length > 1) {
+      const joinedInput = chunk.map((c) => c.clean).join("\n");
+      const batchTranslated = await translateWithGoogleFree(joinedInput, targetLang, sourceLang || "en");
+      if (batchTranslated) {
+        const lines = batchTranslated.split("\n").map((l) => l.trim());
+        if (lines.length === chunk.length) {
+          chunk.forEach((item, idx) => {
+            const tr = lines[idx] || item.clean;
+            resultMap[item.clean] = tr;
+            if (tr !== item.clean) {
+              setRuntimeCache(item.cacheKey, tr);
+              setCache(item.cacheKey, tr, 60 * 60 * 24 * 7).catch(() => {});
+            }
+          });
+          continue;
+        }
+      }
+    }
+    remaining.push(...chunk);
+  }
+
+  // Fallback for any remaining items (bounded concurrency of 8)
+  for (let i = 0; i < remaining.length; i += 8) {
+    const slice = remaining.slice(i, i + 8);
+    const settled = await Promise.all(
+      slice.map(async (item) => ({
+        original: item.clean,
+        translated: await translateText(item.clean, targetLang, item.detected),
+      }))
+    );
+    settled.forEach((r) => {
+      resultMap[r.original] = r.translated || r.original;
+    });
+  }
+
+  return resultMap;
 }
 
 /**
@@ -404,6 +620,7 @@ module.exports = {
   SUPPORTED_LANGUAGES,
   detectLanguage,
   translateText,
+  translateBatchTexts,
   translateComplaint,
   translateWithGemini,
   CIVIC_PHRASES,

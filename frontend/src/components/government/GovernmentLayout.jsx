@@ -65,7 +65,8 @@ export function GovernmentLayout({ children, title, subtitle }) {
 
   const handleGlobalSearch = (e) => {
     if (e.key === "Enter" && e.target.value.trim()) {
-      navigate(`/government/complaints?search=${encodeURIComponent(e.target.value.trim())}`);
+      const target = user?.role === "admin" ? "/admin/complaints" : "/government/complaints";
+      navigate(`${target}?search=${encodeURIComponent(e.target.value.trim())}`);
     }
   };
 

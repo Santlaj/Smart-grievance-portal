@@ -27,13 +27,15 @@ if (PHRASE_TO_KEY) {
 // In-memory DOM translation cache per language
 const domTranslationCache = {};
 
-// WeakMaps for zero-memory-leak original text & attribute preservation
+// WeakMaps for zero-memory-leak original text & last-translated tracking
 const nodeOriginalTextMap = new WeakMap();
+const nodeLastTranslatedMap = new WeakMap();
 const elementOriginalAttrMap = new WeakMap();
+const elementLastTranslatedAttrMap = new WeakMap();
 
 // Batch translation queue
 let pendingQueue = new Set();
-let pendingNodes = new Map(); // englishText => Set<TextNode | { el, attr }>
+let pendingNodes = new Map(); // coreEnglishText => Set<{ target, prefix, suffix } | { el, attr }>
 let batchTimeout = null;
 
 // Patch History API once for instant SPA route change notifications
@@ -214,9 +216,19 @@ export function LanguageProvider({ children }) {
   });
 
   const [, setForceRender] = useState(0);
+  const activeLanguageRef = useRef(language);
+  const translationGenRef = useRef(0);
 
   const setLanguage = useCallback((newLang) => {
     if (LANGUAGES.some((l) => l.code === newLang)) {
+      activeLanguageRef.current = newLang;
+      translationGenRef.current += 1;
+      if (batchTimeout) {
+        clearTimeout(batchTimeout);
+        batchTimeout = null;
+      }
+      pendingQueue.clear();
+      pendingNodes.clear();
       setLanguageState(newLang);
       try {
         localStorage.setItem(STORAGE_KEY, newLang);
@@ -233,6 +245,7 @@ export function LanguageProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    activeLanguageRef.current = language;
     try {
       document.documentElement.lang = language;
     } catch {
@@ -240,35 +253,26 @@ export function LanguageProvider({ children }) {
     }
   }, [language]);
 
-  // Queue a string and its associated DOM node for batch translation
-  const enqueueForTranslation = useCallback((text, nodeOrAttr, lang) => {
-    if (!text || lang === "en" || !/[a-zA-Z]/.test(text)) return;
-    const trimmed = text.trim();
-    if (!trimmed || trimmed.length <= 1) return;
-
-    if (!pendingNodes.has(trimmed)) {
-      pendingNodes.set(trimmed, new Set());
-    }
-    if (nodeOrAttr) {
-      pendingNodes.get(trimmed).add(nodeOrAttr);
-    }
-    pendingQueue.add(trimmed);
-
-    if (batchTimeout) clearTimeout(batchTimeout);
-    batchTimeout = setTimeout(() => {
-      flushBatchQueue(lang);
-    }, 50);
-  }, []);
-
   // Flush queued phrases to /api/translate
-  const flushBatchQueue = useCallback(async (lang) => {
-    if (pendingQueue.size === 0 || lang === "en") return;
+  const flushBatchQueue = useCallback(async (lang, gen) => {
+    if (
+      pendingQueue.size === 0 ||
+      lang === "en" ||
+      gen !== translationGenRef.current ||
+      activeLanguageRef.current !== lang
+    ) {
+      return;
+    }
 
-    const list = Array.from(pendingQueue).slice(0, 100);
+    const list = Array.from(pendingQueue).slice(0, 35);
     list.forEach((s) => pendingQueue.delete(s));
 
     try {
       const res = await assistantService.translateBatch(list, lang);
+      if (gen !== translationGenRef.current || activeLanguageRef.current !== lang) {
+        return;
+      }
+
       if (res.success && res.translations) {
         const cache = getCache(lang);
         let hasNew = false;
@@ -279,29 +283,35 @@ export function LanguageProvider({ children }) {
             cache[orig.toLowerCase()] = trans;
             hasNew = true;
 
-            const targets = pendingNodes.get(orig);
-            if (targets) {
-              for (const target of targets) {
-                if (target && target.nodeType === Node.TEXT_NODE) {
-                  const originalFull = nodeOriginalTextMap.get(target) || orig;
+            const entries = pendingNodes.get(orig);
+            if (entries) {
+              for (const entry of entries) {
+                if (entry?.target && entry.target.nodeType === Node.TEXT_NODE) {
+                  const fullTrans = (entry.prefix || "") + trans + (entry.suffix || "");
+                  const originalFull = nodeOriginalTextMap.get(entry.target) || orig;
                   const lead = originalFull.match(/^\s*/)?.[0] || "";
                   const trail = originalFull.match(/\s*$/)?.[0] || "";
-                  target.nodeValue = lead + trans + trail;
-                } else if (target && target.el && target.attr) {
-                  target.el.setAttribute(target.attr, trans);
+                  const nextVal = lead + fullTrans + trail;
+                  entry.target.nodeValue = nextVal;
+                  nodeLastTranslatedMap.set(entry.target, nextVal);
+                } else if (entry?.el && entry.attr) {
+                  const fullTrans = (entry.prefix || "") + trans + (entry.suffix || "");
+                  entry.el.setAttribute(entry.attr, fullTrans);
+                  if (!elementLastTranslatedAttrMap.has(entry.el)) {
+                    elementLastTranslatedAttrMap.set(entry.el, {});
+                  }
+                  elementLastTranslatedAttrMap.get(entry.el)[entry.attr] = fullTrans;
                 }
               }
               pendingNodes.delete(orig);
             }
+          } else {
+            pendingNodes.delete(orig);
           }
         }
 
         if (hasNew) {
           saveCache(lang);
-          // Immediately scan document tree to apply freshly cached translations across all elements
-          if (typeof document !== "undefined" && document.body) {
-            scanTree(document.body, lang);
-          }
           setForceRender((n) => n + 1);
         }
       }
@@ -309,13 +319,48 @@ export function LanguageProvider({ children }) {
       console.warn("Auto-translation batch error:", err);
     }
 
-    // If more items remain in queue, schedule immediate next batch
-    if (pendingQueue.size > 0) {
+    // If more items remain in queue for the same active language/generation, schedule next batch
+    if (
+      pendingQueue.size > 0 &&
+      gen === translationGenRef.current &&
+      activeLanguageRef.current === lang
+    ) {
       setTimeout(() => {
-        flushBatchQueue(lang);
-      }, 40);
+        flushBatchQueue(lang, gen);
+      }, 30);
     }
   }, []);
+
+  // Queue a string and its associated DOM node for batch translation
+  const enqueueForTranslation = useCallback(
+    (text, targetRef, lang) => {
+      if (!text || lang === "en" || !/[a-zA-Z]/.test(text)) return;
+      const trimmed = text.trim();
+      if (!trimmed || trimmed.length <= 1) return;
+      if (/^https?:\/\/|^\S+@\S+\.\S+$/.test(trimmed)) return;
+
+      // Split leading/trailing punctuation or numbering (e.g., " *", "1. ") so clean phrase translates
+      const m = trimmed.match(/^([\s\p{P}\p{S}\d\.\-\+•→#:]*)(.*?)([\s\p{P}\p{S}\d\.\-\+•→#:]*)$/u);
+      const core = m && m[2] && /[a-zA-Z]/.test(m[2]) ? m[2].trim() : trimmed;
+      const prefix = m && core !== trimmed ? m[1] : "";
+      const suffix = m && core !== trimmed ? m[3] : "";
+
+      if (!pendingNodes.has(core)) {
+        pendingNodes.set(core, new Set());
+      }
+      if (targetRef) {
+        pendingNodes.get(core).add({ ...targetRef, prefix, suffix });
+      }
+      pendingQueue.add(core);
+
+      const gen = translationGenRef.current;
+      if (batchTimeout) clearTimeout(batchTimeout);
+      batchTimeout = setTimeout(() => {
+        flushBatchQueue(lang, gen);
+      }, 50);
+    },
+    [flushBatchQueue]
+  );
 
   // Universal Translation function for React JSX
   const t = useCallback(
@@ -452,7 +497,8 @@ export function LanguageProvider({ children }) {
         parent.classList?.contains("notranslate") ||
         parent.classList?.contains("no-translate") ||
         parent.classList?.contains("lucide") ||
-        parent.getAttribute?.("translate") === "no"
+        parent.getAttribute?.("translate") === "no" ||
+        parent.closest?.(".notranslate, .no-translate, [translate='no'], svg, code, pre")
       ) {
         return;
       }
@@ -460,22 +506,39 @@ export function LanguageProvider({ children }) {
       const currentVal = node.nodeValue;
       if (!currentVal || !currentVal.trim()) return;
 
-      // Capture original English text on first encounter with real text
+      const prevTranslated = nodeLastTranslatedMap.get(node);
       let orig = nodeOriginalTextMap.get(node);
-      if (!orig || !orig.trim()) {
-        orig = currentVal;
-        nodeOriginalTextMap.set(node, orig);
+
+      // If React/script updated this node directly, treat currentVal as the new source baseline
+      if (prevTranslated !== undefined && currentVal !== prevTranslated) {
+        if (lang === "en" || /[a-zA-Z]/.test(currentVal)) {
+          orig = currentVal;
+          nodeOriginalTextMap.set(node, orig);
+        } else {
+          nodeOriginalTextMap.delete(node);
+          orig = undefined;
+        }
+        nodeLastTranslatedMap.delete(node);
+      } else if (!orig) {
+        // Capture original English text only (never capture already-translated non-English text as English baseline)
+        if (lang === "en" || /[a-zA-Z]/.test(currentVal)) {
+          orig = currentVal;
+          nodeOriginalTextMap.set(node, orig);
+        }
       }
 
       if (lang === "en") {
-        if (node.nodeValue !== orig) {
+        if (prevTranslated !== undefined && currentVal === prevTranslated && orig && currentVal !== orig) {
           node.nodeValue = orig;
         }
+        nodeLastTranslatedMap.delete(node);
         return;
       }
 
+      if (!orig) return;
       const trimmed = orig.trim();
       if (!trimmed || !/[a-zA-Z]/.test(trimmed)) return;
+      if (/^https?:\/\/|^\S+@\S+\.\S+$/.test(trimmed)) return;
 
       const trans = lookupTranslation(trimmed, lang);
       if (trans && trans !== trimmed) {
@@ -485,8 +548,9 @@ export function LanguageProvider({ children }) {
         if (node.nodeValue !== target) {
           node.nodeValue = target;
         }
+        nodeLastTranslatedMap.set(node, target);
       } else {
-        enqueueForTranslation(trimmed, node, lang);
+        enqueueForTranslation(trimmed, { target: node }, lang);
       }
     },
     [enqueueForTranslation]
@@ -496,27 +560,45 @@ export function LanguageProvider({ children }) {
   const processElement = useCallback(
     (el, lang) => {
       if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+      if (el.closest?.(".notranslate, .no-translate, [translate='no']")) return;
 
       // Helper to process an attribute
       const processAttr = (attrName) => {
         if (!el.hasAttribute || !el.hasAttribute(attrName)) return;
+        const currentAttr = el.getAttribute(attrName) || "";
         if (!elementOriginalAttrMap.has(el)) elementOriginalAttrMap.set(el, {});
+        if (!elementLastTranslatedAttrMap.has(el)) elementLastTranslatedAttrMap.set(el, {});
         const attrs = elementOriginalAttrMap.get(el);
-        if (attrs[attrName] === undefined) {
-          attrs[attrName] = el.getAttribute(attrName) || "";
+        const translatedAttrs = elementLastTranslatedAttrMap.get(el);
+        const prevTrans = translatedAttrs[attrName];
+
+        if (prevTrans !== undefined && currentAttr !== prevTrans) {
+          if (lang === "en" || /[a-zA-Z]/.test(currentAttr)) {
+            attrs[attrName] = currentAttr;
+          } else {
+            delete attrs[attrName];
+          }
+          delete translatedAttrs[attrName];
+        } else if (attrs[attrName] === undefined) {
+          if (lang === "en" || /[a-zA-Z]/.test(currentAttr)) {
+            attrs[attrName] = currentAttr;
+          }
         }
+
         const orig = attrs[attrName];
 
         if (lang === "en") {
-          if (el.getAttribute(attrName) !== orig) {
+          if (prevTrans !== undefined && currentAttr === prevTrans && orig !== undefined && currentAttr !== orig) {
             el.setAttribute(attrName, orig);
           }
+          delete translatedAttrs[attrName];
         } else if (orig && orig.trim() && /[a-zA-Z]/.test(orig.trim())) {
           const trans = lookupTranslation(orig.trim(), lang);
           if (trans && trans !== orig.trim()) {
             if (el.getAttribute(attrName) !== trans) {
               el.setAttribute(attrName, trans);
             }
+            translatedAttrs[attrName] = trans;
           } else {
             enqueueForTranslation(orig.trim(), { el, attr: attrName }, lang);
           }
@@ -565,23 +647,21 @@ export function LanguageProvider({ children }) {
   // Global DOM Mutation Observer & Route Change Listener:
   // automatically detects and translates all newly rendered pages and async content!
   useEffect(() => {
-    // Immediate initial scan
+    // Immediate + post-React-commit scans (handles switching TO Indic AND switching BACK TO English)
     scanTree(document.body, language);
 
-    // Staggered initial scans for any async data loading on mount
+    const timer0 = setTimeout(() => scanTree(document.body, language), 0);
     const timer1 = setTimeout(() => scanTree(document.body, language), 120);
     const timer2 = setTimeout(() => scanTree(document.body, language), 450);
     const timer3 = setTimeout(() => scanTree(document.body, language), 1000);
 
     // Handle SPA client-side route navigation
     const handleNavigation = () => {
-      if (language !== "en") {
-        scanTree(document.body, language);
-        setTimeout(() => scanTree(document.body, language), 100);
-        setTimeout(() => scanTree(document.body, language), 350);
-        setTimeout(() => scanTree(document.body, language), 850);
-        setTimeout(() => scanTree(document.body, language), 1600);
-      }
+      scanTree(document.body, language);
+      setTimeout(() => scanTree(document.body, language), 100);
+      setTimeout(() => scanTree(document.body, language), 350);
+      setTimeout(() => scanTree(document.body, language), 850);
+      setTimeout(() => scanTree(document.body, language), 1600);
     };
 
     window.addEventListener("app-route-change", handleNavigation);
@@ -590,22 +670,34 @@ export function LanguageProvider({ children }) {
 
     // Mutation observer with frame-rate debouncing
     let rafId = null;
+    const pendingAdded = new Set();
+    const pendingTextTargets = new Set();
     const observer = new MutationObserver((mutations) => {
       if (language === "en") return;
+      for (const mutation of mutations) {
+        if (mutation.type === "childList") {
+          for (const added of mutation.addedNodes) {
+            pendingAdded.add(added);
+          }
+        } else if (mutation.type === "characterData") {
+          pendingTextTargets.add(mutation.target);
+        }
+      }
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
-        for (const mutation of mutations) {
-          if (mutation.type === "childList") {
-            for (const added of mutation.addedNodes) {
-              if (added.nodeType === Node.TEXT_NODE) {
-                processTextNode(added, language);
-              } else if (added.nodeType === Node.ELEMENT_NODE) {
-                scanTree(added, language);
-              }
-            }
-          } else if (mutation.type === "characterData") {
-            processTextNode(mutation.target, language);
+        const addedList = Array.from(pendingAdded);
+        const textList = Array.from(pendingTextTargets);
+        pendingAdded.clear();
+        pendingTextTargets.clear();
+        for (const added of addedList) {
+          if (added.nodeType === Node.TEXT_NODE) {
+            processTextNode(added, language);
+          } else if (added.nodeType === Node.ELEMENT_NODE) {
+            scanTree(added, language);
           }
+        }
+        for (const textNode of textList) {
+          processTextNode(textNode, language);
         }
       });
     });
@@ -617,6 +709,7 @@ export function LanguageProvider({ children }) {
     });
 
     return () => {
+      clearTimeout(timer0);
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearTimeout(timer3);

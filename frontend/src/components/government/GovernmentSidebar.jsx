@@ -29,28 +29,28 @@ export function GovernmentSidebar() {
     ? "Administrator (All)"
     : (rawDept || "Department Officer");
 
-  const navItems = [
-    { to: "/government/dashboard", label: t("nav_dashboard"), icon: LayoutDashboard },
-    {
-      to: "/government/complaints",
-      label: t("gov_assigned_queue"),
-      icon: ClipboardList,
-    },
-    ...(user?.role === "admin"
-      ? [{ to: "/admin/officers", label: t("Department Officers & Powers"), icon: ShieldCheck }]
-      : []),
-    { to: "/government/ai-review", label: t("gov_ai_review"), icon: Sparkles },
-    { to: "/government/reports", label: t("gov_reports"), icon: FileBarChart },
-    { to: "/government/announcements", label: t("gov_announcements"), icon: Megaphone },
-    { to: "/government/settings", label: t("nav_settings"), icon: Settings },
-  ];
+  const isAdmin = user?.role === "admin";
+  const navItems = isAdmin
+    ? [
+        { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { to: "/admin/complaints", label: "Complaints", icon: ClipboardList },
+        { to: "/admin/officers", label: "Officers", icon: ShieldCheck },
+        { to: "/admin/directives", label: "Directives & Notices", icon: Megaphone },
+        { to: "/government/settings", label: t("nav_settings"), icon: Settings },
+      ]
+    : [
+        { to: "/government/dashboard", label: "Dashboard", icon: LayoutDashboard },
+        { to: "/government/complaints", label: "Complaints", icon: ClipboardList },
+        { to: "/government/announcements", label: "Directives & Notices", icon: Megaphone },
+        { to: "/government/settings", label: t("nav_settings"), icon: Settings },
+      ];
 
   const sidebarContent = (
     <div className="flex h-full flex-col justify-between bg-[#0E1B38] p-5 text-white">
       <div>
-        {/* Branding matching screenshot */}
+        {/* Branding */}
         <div className="flex items-center justify-between border-b border-white/10 pb-5">
-          <Link to="/government/dashboard" className="flex items-center gap-3">
+          <Link to={isAdmin ? "/admin/dashboard" : "/government/dashboard"} className="flex items-center gap-3">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-600 text-white shadow-md">
               <ShieldCheck className="h-5 w-5" />
             </span>
@@ -70,23 +70,6 @@ export function GovernmentSidebar() {
             <X className="h-5 w-5" />
           </button>
         </div>
-
-        {/* Administrator Switcher Banner if role === admin */}
-        {user?.role === "admin" && (
-          <div className="mt-3">
-            <Link
-              to="/admin/dashboard"
-              onClick={() => setMobileOpen(false)}
-              className="flex items-center justify-between rounded-xl px-3 py-2 bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-extrabold shadow-md shadow-purple-900/30 hover:brightness-110 transition"
-            >
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4" />
-                <span>Admin Command HQ</span>
-              </div>
-              <span className="text-[10px] bg-white/20 px-1.5 py-0.5 rounded-md">Switch</span>
-            </Link>
-          </div>
-        )}
 
         {/* Navigation */}
         <nav className="mt-6 space-y-1.5">

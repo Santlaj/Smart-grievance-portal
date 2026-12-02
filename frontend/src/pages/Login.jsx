@@ -71,7 +71,7 @@ export function Login() {
   }, [portalParam]);
 
   useEffect(() => {
-    if (user) {
+    if (user?.token) {
       const target = getSafeRedirect(user.role);
       if (target) {
         navigate(target, { replace: true });

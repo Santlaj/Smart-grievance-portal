@@ -3,6 +3,7 @@ const { getIsConnected } = require("../config/db");
 const { inMemoryComplaints } = require("./complaintController");
 const {
   translateText,
+  translateBatchTexts,
   translateComplaint,
   detectLanguage,
   SUPPORTED_LANGUAGES,
@@ -19,29 +20,20 @@ const handleTranslateText = async (req, res) => {
     const target = targetLanguage || targetLang || "en";
     const source = sourceLanguage || sourceLang || undefined;
 
-    // Batch translation support
+    // Batch translation support (single-request batching + bounded concurrency)
     if (Array.isArray(texts)) {
-      const results = await Promise.all(
-        texts.map(async (str) => {
-          if (!str || typeof str !== "string") return { original: str, translated: str };
-          const trimmed = str.trim();
-          if (!trimmed) return { original: str, translated: str };
-          const detected = source || detectLanguage(trimmed);
-          const translated = await translateText(trimmed, target, detected);
-          return { original: trimmed, translated: translated || trimmed };
-        })
-      );
-
-      const translationsMap = {};
-      results.forEach((r) => {
-        translationsMap[r.original] = r.translated;
-      });
+      const translationsMap = await translateBatchTexts(texts, target, source);
+      const count = Object.keys(translationsMap).length;
+      const translatedCount = Object.entries(translationsMap).filter(
+        ([k, v]) => v && v !== k
+      ).length;
 
       return res.status(200).json({
         success: true,
         targetLanguage: target,
         translations: translationsMap,
-        count: results.length,
+        count,
+        translatedCount,
       });
     }
 

@@ -26,8 +26,6 @@ const Notifications = lazy(() => import("./pages/citizen/Notifications"));
 // Government Portal Pages
 const GovernmentDashboard = lazy(() => import("./pages/government/GovernmentDashboard"));
 const AssignedComplaints = lazy(() => import("./pages/government/AssignedComplaints"));
-const AIReviewCenter = lazy(() => import("./pages/government/AIReviewCenter"));
-const GovernmentReports = lazy(() => import("./pages/government/GovernmentReports"));
 const Announcements = lazy(() => import("./pages/government/Announcements"));
 const Settings = lazy(() => import("./pages/government/Settings"));
 
@@ -149,11 +147,7 @@ export function App() {
             />
             <Route
               path="/government/ai-review"
-              element={
-                <ProtectedRoute allowedRoles={["officer", "admin"]}>
-                  <AIReviewCenter />
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/government/complaints?tab=review" replace />}
             />
             <Route
               path="/government/map"
@@ -161,11 +155,7 @@ export function App() {
             />
             <Route
               path="/government/reports"
-              element={
-                <ProtectedRoute allowedRoles={["officer", "admin"]}>
-                  <GovernmentReports />
-                </ProtectedRoute>
-              }
+              element={<Navigate to="/government/dashboard" replace />}
             />
             <Route
               path="/government/announcements"

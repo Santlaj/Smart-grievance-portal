@@ -192,7 +192,8 @@ export function Register() {
     return stepErrors;
   };
 
-  const handleNext = () => {
+  const handleNext = (e) => {
+    if (e) e.preventDefault();
     const stepErrors = validateStep(step);
 
     // Mark current step fields as touched
@@ -215,6 +216,11 @@ export function Register() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+
+    if (step < 2) {
+      handleNext();
+      return;
+    }
 
     setTouched({
       name: true,
@@ -449,7 +455,7 @@ export function Register() {
                   value={formData.address}
                   onChange={handleChange("address")}
                   onBlur={handleBlur("address")}
-                  placeholder="e.g. Sector 14, Main Road, Sasaram or Ward 4"
+                  placeholder="e.g. House 14, Main Road, Ward 4"
                   className={`pl-10 ${
                     touched.address && errors.address
                       ? "border-red-500 focus-visible:ring-red-500/20 bg-red-50/20"
@@ -639,6 +645,7 @@ export function Register() {
 
           {step < 2 ? (
             <Button
+              key="next-step-btn"
               type="button"
               variant="hero"
               size="xl"
@@ -649,6 +656,7 @@ export function Register() {
             </Button>
           ) : (
             <Button
+              key="submit-register-btn"
               type="submit"
               variant="hero"
               size="xl"

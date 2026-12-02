@@ -106,18 +106,18 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
   };
 
   return (
-    <section className="rounded-3xl border border-purple-200 bg-white p-6 shadow-sm space-y-5">
+    <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-5">
       <div className="flex items-center justify-between border-b border-slate-100 pb-3">
         <div className="flex items-center gap-2.5">
-          <span className="grid h-9 w-9 place-items-center rounded-xl bg-purple-100 text-purple-700">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200">
             <UserPlus className="h-4 w-4" />
           </span>
           <div>
-            <h2 className="text-base font-extrabold text-slate-900">
-              Add New Government Officer
+            <h2 className="text-sm font-bold text-slate-900">
+              Add Officer
             </h2>
             <p className="text-xs text-slate-500">
-              Create an officer account and assign it to a municipal department.
+              Create an officer account and assign a department.
             </p>
           </div>
         </div>
@@ -134,14 +134,16 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+      <form autoComplete="off" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
         <div>
           <Label className="text-slate-700">Full Name *</Label>
           <Input
             required
+            name="officer_full_name"
+            autoComplete="off"
             value={form.name}
             onChange={updateField("name")}
-            placeholder="e.g. Rajesh Sharma"
+            placeholder="Officer name"
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
@@ -151,9 +153,11 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
           <Input
             required
             type="email"
+            name="officer_official_email"
+            autoComplete="off"
             value={form.email}
             onChange={updateField("email")}
-            placeholder="officer.dept@example.com"
+            placeholder="name@department.gov.in"
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
@@ -163,6 +167,8 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
           <Input
             required
             type="password"
+            name="officer_initial_password"
+            autoComplete="new-password"
             minLength={6}
             value={form.password}
             onChange={updateField("password")}
@@ -178,7 +184,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             disabled={departments.length === 0}
             value={form.department}
             onChange={updateField("department")}
-            className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-purple-600 disabled:opacity-60"
+            className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
           >
             {departments.length === 0 ? (
               <option value="">{deptError ? "Failed to load departments" : "Loading departments…"}</option>
@@ -196,9 +202,11 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         <div>
           <Label className="text-slate-700">Phone Number</Label>
           <Input
+            name="officer_contact_phone"
+            autoComplete="off"
             value={form.phone}
             onChange={updateField("phone")}
-            placeholder="+91 98111 22334"
+            placeholder="Contact number"
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
@@ -206,9 +214,11 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         <div>
           <Label className="text-slate-700">Office Location / Ward</Label>
           <Input
+            name="officer_office_ward"
+            autoComplete="off"
             value={form.address}
             onChange={updateField("address")}
-            placeholder="e.g. Municipal Division Office, Ward 4"
+            placeholder="Office address or ward"
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
@@ -229,9 +239,9 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             type="submit"
             size="sm"
             disabled={saving}
-            className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold px-5"
+            className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold px-5"
           >
-            {saving ? "Adding Officer..." : "Add Government Officer"}
+            {saving ? "Adding Officer..." : "Add Officer"}
           </Button>
         </div>
       </form>
