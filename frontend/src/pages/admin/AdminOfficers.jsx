@@ -39,24 +39,93 @@ import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
 import departmentService from "../../services/departmentService";
 
+function RoadIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M5 20L9 4" />
+      <path d="M19 20L15 4" />
+      <path d="M12 5v3" />
+      <path d="M12 11v3" />
+      <path d="M12 17v3" />
+    </svg>
+  );
+}
+
+function BroomIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M16 3l-5 8" />
+      <path d="M7.5 11.5l5 3-3.5 6.5-6-3.5 4.5-6z" />
+      <path d="M6 19l1.5-2.5" />
+      <path d="M9 14l4 2.4" />
+      <path d="M18 7l1.5-.5M19 11l1.5.5" />
+    </svg>
+  );
+}
+
+function WaterDropIcon({ className = "h-5 w-5" }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M12 3s5.5 6.2 5.5 10a5.5 5.5 0 1 1-11 0c0-3.8 5.5-10 5.5-10z" />
+      <path d="M6 20c1.5-.8 3-.8 4.5 0s3 .8 4.5 0 3-.8 4.5 0" />
+    </svg>
+  );
+}
+
 function getDeptStyle(name = "") {
   const lower = name.toLowerCase();
   if (lower.includes("road") || lower.includes("pothole") || lower.includes("infra")) {
-    return { icon: Compass, color: "text-amber-600 bg-amber-50 border-amber-200" };
+    return {
+      icon: RoadIcon,
+      shortLabel: "Roads & Infrastructure",
+      iconClass: "text-slate-800",
+      activeIconClass: "text-amber-300",
+      color: "text-slate-700 bg-slate-100 border-slate-200",
+    };
   }
   if (lower.includes("water") || lower.includes("drain") || lower.includes("jal")) {
-    return { icon: Droplets, color: "text-blue-600 bg-blue-50 border-blue-200" };
+    return {
+      icon: WaterDropIcon,
+      shortLabel: "Water Supply",
+      iconClass: "text-blue-600",
+      activeIconClass: "text-sky-300",
+      color: "text-blue-600 bg-blue-50 border-blue-200",
+    };
   }
   if (lower.includes("sanitation") || lower.includes("garbage") || lower.includes("waste")) {
-    return { icon: Trash2, color: "text-emerald-600 bg-emerald-50 border-emerald-200" };
+    return {
+      icon: BroomIcon,
+      shortLabel: "Sanitation",
+      iconClass: "text-emerald-600",
+      activeIconClass: "text-emerald-300",
+      color: "text-emerald-600 bg-emerald-50 border-emerald-200",
+    };
   }
   if (lower.includes("electric") || lower.includes("power")) {
-    return { icon: Zap, color: "text-amber-500 bg-amber-50 border-amber-200" };
+    return {
+      icon: Zap,
+      shortLabel: "Electricity",
+      iconClass: "text-amber-500",
+      activeIconClass: "text-yellow-400 fill-yellow-400",
+      color: "text-amber-500 bg-amber-50 border-amber-200",
+    };
   }
   if (lower.includes("safety") || lower.includes("hazard")) {
-    return { icon: ShieldAlert, color: "text-rose-600 bg-rose-50 border-rose-200" };
+    return {
+      icon: ShieldAlert,
+      shortLabel: "Disaster / Safety",
+      iconClass: "text-red-600",
+      activeIconClass: "text-rose-400",
+      color: "text-rose-600 bg-rose-50 border-rose-200",
+    };
   }
-  return { icon: Building2, color: "text-purple-600 bg-purple-50 border-purple-200" };
+  return {
+    icon: Building2,
+    shortLabel: name,
+    iconClass: "text-purple-600",
+    activeIconClass: "text-purple-300",
+    color: "text-purple-600 bg-purple-50 border-purple-200",
+  };
 }
 
 export function AdminOfficers() {
@@ -316,29 +385,33 @@ export function AdminOfficers() {
         />
 
         {/* ================= 2. DEPARTMENT ICON FILTERS & SEARCH ================= */}
-        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3.5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-3.5">
-            <div className="relative group">
-              <button
-                type="button"
-                onClick={() => setSelectedDeptFilter("All")}
-                title="All Departments"
-                aria-label="All Departments"
-                className={`relative grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer ${
+        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="flex flex-wrap items-start gap-4">
+            <button
+              type="button"
+              onClick={() => setSelectedDeptFilter("All")}
+              className="flex flex-col items-center gap-1.5 cursor-pointer group w-[66px]"
+            >
+              <span
+                className={`relative grid h-12 w-12 place-items-center rounded-full border transition ${
                   selectedDeptFilter === "All"
-                    ? "bg-[#0E1B38] text-white border-[#0E1B38] shadow-sm"
-                    : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                    ? "bg-[#0E1B38] text-white border-[#0E1B38] shadow-md"
+                    : "bg-white text-slate-700 border-slate-200 shadow-2xs group-hover:border-slate-300 group-hover:shadow-sm"
                 }`}
               >
                 <Users className="h-5 w-5" />
                 <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
                   {officers.length}
                 </span>
-              </button>
-              <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 group-hover:opacity-100 transition z-20 shadow-md">
-                All Departments
               </span>
-            </div>
+              <span
+                className={`text-[10px] text-center leading-tight ${
+                  selectedDeptFilter === "All" ? "font-extrabold text-[#0E1B38]" : "font-semibold text-slate-500"
+                }`}
+              >
+                All Officers
+              </span>
+            </button>
 
             {liveDepartments.map((dept) => {
               const Icon = dept.icon;
@@ -346,38 +419,51 @@ export function AdminOfficers() {
               if (count === 0) return null;
               const isSelected = selectedDeptFilter === dept.name;
               return (
-                <div key={dept.name} className="relative group">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDeptFilter(dept.name)}
-                    title={dept.name}
-                    aria-label={dept.name}
-                    className={`relative grid h-11 w-11 place-items-center rounded-full border transition cursor-pointer ${
+                <button
+                  key={dept.name}
+                  type="button"
+                  onClick={() => setSelectedDeptFilter(dept.name)}
+                  title={dept.name}
+                  className="flex flex-col items-center gap-1.5 cursor-pointer group w-[72px]"
+                >
+                  <span
+                    className={`relative grid h-12 w-12 place-items-center rounded-full border transition ${
                       isSelected
-                        ? "bg-[#0E1B38] text-white border-[#0E1B38] shadow-sm"
-                        : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:border-slate-300"
+                        ? "bg-[#0E1B38] border-[#0E1B38] shadow-md"
+                        : "bg-white border-slate-200 shadow-2xs group-hover:border-slate-300 group-hover:shadow-sm"
                     }`}
                   >
-                    <Icon className="h-5 w-5" />
+                    <Icon className={`h-5 w-5 ${isSelected ? dept.activeIconClass : dept.iconClass}`} />
                     <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
                       {count}
                     </span>
-                  </button>
-                  <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 top-full mt-1.5 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 group-hover:opacity-100 transition z-20 shadow-md">
-                    {dept.name}
                   </span>
-                </div>
+                  <span
+                    className={`text-[10px] text-center leading-tight ${
+                      isSelected ? "font-extrabold text-[#0E1B38]" : "font-semibold text-slate-500"
+                    }`}
+                  >
+                    {dept.shortLabel || dept.name}
+                  </span>
+                </button>
               );
             })}
 
-            {selectedDeptFilter !== "All" && (
-              <span className="text-xs font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-lg">
-                {selectedDeptFilter}
-              </span>
-            )}
+            {selectedDeptFilter !== "All" && (() => {
+              const activeDept = liveDepartments.find((d) => d.name === selectedDeptFilter);
+              const ActiveIcon = activeDept?.icon || Building2;
+              return (
+                <div className="hidden sm:flex items-center gap-3 self-center pl-2 border-l border-slate-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50/80 border border-blue-200 px-3 py-1.5 text-xs font-extrabold text-[#0E1B38]">
+                    <ActiveIcon className={`h-4 w-4 ${activeDept?.iconClass || "text-blue-600"}`} />
+                    <span>{selectedDeptFilter}</span>
+                  </span>
+                </div>
+              );
+            })()}
           </div>
 
-          <div className="relative w-full lg:w-72">
+          <div className="relative w-full xl:w-72 shrink-0">
             <Search className="absolute left-3.5 top-2.5 h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -460,7 +546,7 @@ export function AdminOfficers() {
                         {/* Department */}
                         <td className="py-4 px-4 align-top">
                           <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px]">
-                            <DeptIcon className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                            <DeptIcon className={`h-3.5 w-3.5 shrink-0 ${deptStyle.iconClass}`} />
                             <span>{off.department}</span>
                           </span>
                         </td>
