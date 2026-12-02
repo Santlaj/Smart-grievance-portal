@@ -95,76 +95,63 @@ export function AdminDashboard() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        {/* ================= 1. EXECUTIVE WELCOME BANNER ================= */}
-        <div className="rounded-3xl border border-purple-200/80 bg-gradient-to-r from-[#0B152B] via-[#141B3D] to-[#1E194D] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-          {/* Background Decorative Circles */}
-          <div className="absolute right-0 top-0 -mr-16 -mt-16 w-80 h-80 rounded-full bg-purple-500/10 blur-3xl pointer-events-none" />
-          <div className="absolute right-40 bottom-0 w-60 h-60 rounded-full bg-blue-500/10 blur-2xl pointer-events-none" />
+        {/* ================= 1. HEADER ================= */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Admin Overview
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              {summary.totalOfficers || officers.length} officers across {summary.totalDepartments || departments.length} departments &bull; {summary.overallResolutionRate}% overall resolution rate
+            </p>
+          </div>
 
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 px-3 py-1 text-xs font-bold text-purple-200">
-                  <Award className="h-3.5 w-3.5 text-purple-300" />
-                  Central Municipal Supervisory Dashboard
-                </span>
-                <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                  {summary.overallResolutionRate}% System Efficiency
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                Municipal Command &amp; Officer Performance
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-                Real-time oversight across all {summary.totalDepartments || departments.length} municipal divisions, assigned field officers, live grievance routing, and cross-departmental resolution velocity.
-              </p>
-            </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadStats}
+              disabled={loading}
+              className="font-semibold rounded-xl text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </Button>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={loadStats}
-                disabled={loading}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20 font-bold rounded-xl text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-                <span>Refresh Live Metrics</span>
-              </Button>
+            <Button
+              asChild
+              size="sm"
+              className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs"
+            >
+              <Link to="/admin/officers?add=true">
+                <UserPlus className="h-3.5 w-3.5 mr-1.5" />
+                <span>Add Officer</span>
+              </Link>
+            </Button>
 
-              <Button
-                asChild
-                size="sm"
-                className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30"
-              >
-                <Link to="/admin/officers?add=true">
-                  <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                  <span>Add Officer</span>
-                </Link>
-              </Button>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="font-semibold rounded-xl text-xs"
+            >
+              <Link to="/admin/officers">
+                <Users className="h-3.5 w-3.5 mr-1.5" />
+                <span>Officers</span>
+              </Link>
+            </Button>
 
-              <Button
-                asChild
-                size="sm"
-                className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30"
-              >
-                <Link to="/admin/officers">
-                  <Users className="h-3.5 w-3.5 mr-1.5" />
-                  <span>Manage Officers</span>
-                </Link>
-              </Button>
-
-              <Button
-                asChild
-                size="sm"
-                className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md shadow-indigo-600/30"
-              >
-                <Link to="/admin/directives">
-                  <Megaphone className="h-3.5 w-3.5 mr-1.5" />
-                  <span>Officer Directives</span>
-                </Link>
-              </Button>
-            </div>
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="font-semibold rounded-xl text-xs"
+            >
+              <Link to="/admin/directives">
+                <Megaphone className="h-3.5 w-3.5 mr-1.5" />
+                <span>Directives</span>
+              </Link>
+            </Button>
           </div>
         </div>
 
@@ -204,12 +191,12 @@ export function AdminDashboard() {
             <p className="text-[11px] text-amber-700 font-medium">Awaiting field action</p>
           </div>
 
-          <div className="rounded-2xl border border-purple-200/90 bg-purple-50/50 p-4 shadow-sm space-y-1">
-            <span className="text-[11px] font-bold text-purple-700 uppercase tracking-wider block">
+          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
               Departments
             </span>
-            <p className="text-2xl font-black text-purple-900">{summary.totalDepartments ?? departments.length}</p>
-            <p className="text-[11px] text-purple-700 font-medium">All queues active</p>
+            <p className="text-2xl font-black text-slate-900">{summary.totalDepartments ?? departments.length}</p>
+            <p className="text-[11px] text-slate-500 font-medium">All queues active</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
@@ -226,13 +213,13 @@ export function AdminDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-purple-600" />
+                <BarChart3 className="h-5 w-5 text-blue-600" />
                 <h2 className="text-lg font-black text-slate-900 tracking-tight">
-                  Visual Resolution &amp; Workload Analytics
+                  Resolution &amp; Workload Overview
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Comparative bar graphs illustrating cases resolved, in progress, and pending across departments and officers.
+                Resolved, in progress, and pending complaints across departments and officers.
               </p>
             </div>
 
@@ -243,7 +230,7 @@ export function AdminDashboard() {
                 onClick={() => setActiveGraphTab("departments")}
                 className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer ${
                   activeGraphTab === "departments"
-                    ? "bg-white text-purple-900 shadow-xs"
+                    ? "bg-white text-[#0E1B38] shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -254,7 +241,7 @@ export function AdminDashboard() {
                 onClick={() => setActiveGraphTab("officers")}
                 className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer ${
                   activeGraphTab === "officers"
-                    ? "bg-white text-purple-900 shadow-xs"
+                    ? "bg-white text-[#0E1B38] shadow-xs"
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -381,7 +368,7 @@ export function AdminDashboard() {
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-3">
-                          <div className="grid h-9 w-9 place-items-center rounded-xl bg-purple-600 text-white font-bold text-xs shadow-xs">
+                          <div className="grid h-9 w-9 place-items-center rounded-xl bg-[#0E1B38] text-white font-bold text-xs shadow-xs">
                             {off.name.charAt(0)}
                           </div>
                           <div>
@@ -389,7 +376,7 @@ export function AdminDashboard() {
                               <span className="font-extrabold text-sm text-slate-900">{off.name}</span>
                               <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
                                 <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                {off.avgRating}
+                                {off.avgRating ?? "—"}
                               </span>
                             </div>
                             <span className="text-xs text-slate-500 font-medium">
@@ -412,7 +399,7 @@ export function AdminDashboard() {
                       <div className="h-3 w-full rounded-full bg-slate-200 overflow-hidden shadow-inner">
                         <div
                           style={{ width: `${resPct}%` }}
-                          className="h-full bg-gradient-to-r from-purple-600 to-emerald-500 rounded-full transition-all duration-500"
+                          className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-500"
                         />
                       </div>
 
@@ -433,8 +420,8 @@ export function AdminDashboard() {
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <Building2 className="h-5 w-5 text-purple-600" />
-                <span>All Municipal Departments Directory</span>
+                <Building2 className="h-5 w-5 text-blue-600" />
+                <span>Departments</span>
               </h2>
               <p className="text-xs text-slate-500">
                 Departmental queues, assigned officers, and live resolution status.
@@ -459,7 +446,7 @@ export function AdminDashboard() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <span className="grid h-10 w-10 place-items-center rounded-xl bg-purple-50 text-purple-700 border border-purple-200 shadow-2xs">
+                        <span className="grid h-10 w-10 place-items-center rounded-xl bg-blue-50 text-blue-700 border border-blue-200 shadow-2xs">
                           <Icon className="h-5 w-5" />
                         </span>
                         <div>
@@ -484,7 +471,7 @@ export function AdminDashboard() {
                     {/* Assigned Officer Pill */}
                     <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between text-xs">
                       <div className="flex items-center gap-2 min-w-0">
-                        <UserCheck className="h-4 w-4 text-purple-600 shrink-0" />
+                        <UserCheck className="h-4 w-4 text-blue-600 shrink-0" />
                         <div className="min-w-0 leading-tight">
                           <span className="font-bold text-slate-800 truncate block text-[11px]">
                             {officerName}
@@ -541,15 +528,15 @@ export function AdminDashboard() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b pb-4">
             <div>
               <h2 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <Users className="h-5 w-5 text-purple-600" />
-                <span>Government Officers Commission Directory</span>
+                <Users className="h-5 w-5 text-blue-600" />
+                <span>Officers</span>
               </h2>
               <p className="text-xs text-slate-500">
-                Performance indicators, resolution metrics, and citizen satisfaction ratings.
+                Workload, resolution rate, and citizen ratings.
               </p>
             </div>
-            <Button asChild size="sm" className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs">
-              <Link to="/admin/officers">+ Commission New Officer</Link>
+            <Button asChild size="sm" className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs">
+              <Link to="/admin/officers?add=true">+ Add Officer</Link>
             </Button>
           </div>
 
@@ -572,7 +559,7 @@ export function AdminDashboard() {
                   <tr key={off._id} className="hover:bg-slate-50/80 transition">
                     <td className="py-3.5 px-4 font-extrabold text-slate-900">
                       <div className="flex items-center gap-2.5">
-                        <span className="grid h-8 w-8 place-items-center rounded-xl bg-purple-100 text-purple-800 font-bold text-xs">
+                        <span className="grid h-8 w-8 place-items-center rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">
                           {off.name.charAt(0)}
                         </span>
                         <span>{off.name}</span>
@@ -601,11 +588,11 @@ export function AdminDashboard() {
                     <td className="py-3.5 px-4 text-center">
                       <span className="inline-flex items-center gap-1 font-bold text-amber-600">
                         <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                        {off.avgRating}
+                        {off.avgRating ?? "—"}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <Button asChild variant="ghost" size="sm" className="font-bold text-xs text-purple-600 hover:text-purple-800">
+                      <Button asChild variant="ghost" size="sm" className="font-bold text-xs text-blue-600 hover:text-blue-800">
                         <Link to={`/admin/complaints?officer=${encodeURIComponent(off.name)}`}>
                           View Queue →
                         </Link>
@@ -623,8 +610,8 @@ export function AdminDashboard() {
           <div className="flex items-center justify-between border-b pb-3">
             <div>
               <h2 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <ClipboardList className="h-5 w-5 text-purple-600" />
-                <span>Live Cross-Department Grievance Stream</span>
+                <ClipboardList className="h-5 w-5 text-blue-600" />
+                <span>Recent Complaints</span>
               </h2>
               <p className="text-xs text-slate-500">
                 Latest citizen submissions received across all municipal departments.
@@ -647,7 +634,7 @@ export function AdminDashboard() {
                   <div key={c._id} className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                     <div className="space-y-1 max-w-xl">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-black text-purple-700">
+                        <span className="font-black text-blue-700">
                           {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
                         </span>
                         <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">

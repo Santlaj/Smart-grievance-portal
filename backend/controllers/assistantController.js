@@ -294,7 +294,6 @@ function generateStructuredDraft(userMessage, lang) {
     title,
     category: classification.category,
     department: classification.department,
-    priority: classification.priority,
     sla: classification.sla,
     description: userMessage.trim(),
     checklist,
@@ -303,7 +302,6 @@ function generateStructuredDraft(userMessage, lang) {
   const responseText = `${localizedSaathi.draftHeading}\n\n` +
     `• **Title:** ${draft.title}\n` +
     `• **Department:** ${draft.department}\n` +
-    `• **Priority:** ${draft.priority}\n` +
     `• **Target SLA:** ${draft.sla}\n\n` +
     `📋 **${localizedSaathi.checklistHeading}**\n` +
     checklist.map((item, idx) => `  ${idx + 1}. ${item}`).join("\n");
@@ -316,7 +314,7 @@ function generateStructuredDraft(userMessage, lang) {
     action: {
       type: "open_form",
       label: localizedSaathi.openFormButton,
-      url: `/citizen/raise?title=${encodeURIComponent(draft.title)}&category=${encodeURIComponent(draft.category)}&department=${encodeURIComponent(draft.department)}&priority=${encodeURIComponent(draft.priority)}&description=${encodeURIComponent(draft.description)}`,
+      url: `/citizen/raise?title=${encodeURIComponent(draft.title)}&category=${encodeURIComponent(draft.category)}&department=${encodeURIComponent(draft.department)}&description=${encodeURIComponent(draft.description)}`,
       payload: draft,
     },
   };

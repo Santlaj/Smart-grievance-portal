@@ -14,6 +14,7 @@ import {
   Clock,
   ShieldCheck,
   FileText,
+  LocateFixed,
 } from "lucide-react";
 import { toast } from "sonner";
 import CitizenLayout from "../../components/citizen/CitizenLayout";
@@ -25,6 +26,8 @@ import aiReviewService from "../../services/aiReviewService";
 import { uploadEvidence } from "../../services/uploadService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
+import { reverseGeocodeCoords } from "../../utils/location";
+import LocationPinMap from "../../components/citizen/LocationPinMap";
 
 const DEFAULT_CATEGORIES = [
   "Roads & Infrastructure",
@@ -38,28 +41,48 @@ const DEFAULT_CATEGORIES = [
 export function RaiseComplaint() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, selectedLocation } = useAuth();
+  const { setSelectedLocation } = useAuth();
   const { t } = useLanguage();
   const [departments, setDepartments] = useState([]);
-  const [recentLocations, setRecentLocations] = useState([]);
   const [formData, setFormData] = useState({
     title: searchParams.get("title") || "",
     description: searchParams.get("description") || "",
     category: searchParams.get("category") || "",
     department: searchParams.get("department") || searchParams.get("category") || "",
-    location: selectedLocation && selectedLocation !== "Select Location" ? selectedLocation : "",
-    priority: searchParams.get("priority") || "Medium",
+    location: "",
   });
+
+  // Sync draft pre-fill params when navigating to /citizen/raise with a new draft while already mounted
+  useEffect(() => {
+    const titleParam = searchParams.get("title");
+    const descParam = searchParams.get("description");
+    const catParam = searchParams.get("category");
+    const deptParam = searchParams.get("department");
+
+    if (titleParam || descParam || catParam || deptParam) {
+      setFormData((prev) => ({
+        ...prev,
+        ...(titleParam ? { title: titleParam } : {}),
+        ...(descParam ? { description: descParam } : {}),
+        ...(catParam ? { category: catParam } : {}),
+        ...(deptParam || catParam ? { department: deptParam || catParam } : {}),
+      }));
+    }
+  }, [searchParams]);
 
   const [imagePreview, setImagePreview] = useState(null);
   const [imageFile, setImageFile] = useState(null);
   const [imageFileMeta, setImageFileMeta] = useState(null);
   const [dragActive, setDragActive] = useState(false);
   const [detectingLoc, setDetectingLoc] = useState(false);
+  const [resolvingPin, setResolvingPin] = useState(false);
+  const [anchorCoordinates, setAnchorCoordinates] = useState(null);
+  const [coordinates, setCoordinates] = useState(null);
+  const [showLocationPermissionModal, setShowLocationPermissionModal] = useState(false);
+  const [locationBlockedMessage, setLocationBlockedMessage] = useState(false);
 
-  // AI suggestions
+  // AI category suggestion
   const [aiCategory, setAiCategory] = useState(null);
-  const [aiPriority, setAiPriority] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [createdComplaint, setCreatedComplaint] = useState(null);
@@ -71,25 +94,6 @@ export function RaiseComplaint() {
         if (Array.isArray(data)) setDepartments(data);
       })
       .catch(() => {});
-
-    complaintService
-      .getMyComplaints({ all: "true" })
-      .then((items) => {
-        if (!Array.isArray(items)) return;
-        const unique = Array.from(
-          new Set(
-            [
-              selectedLocation,
-              user?.address,
-              ...items.map((c) => c.location),
-            ]
-              .map((l) => (l || "").trim())
-              .filter((l) => l && l !== "Select Location")
-          )
-        ).slice(0, 5);
-        setRecentLocations(unique);
-      })
-      .catch(() => {});
   }, []);
 
   const categoryOptions =
@@ -97,14 +101,12 @@ export function RaiseComplaint() {
       ? [...departments.map((d) => d.departmentName), "Other Civic Issue"]
       : DEFAULT_CATEGORIES;
 
-  // Run dynamic AI Categorization and Priority suggestion as citizen types
+  // Run dynamic AI Categorization as citizen types
   useEffect(() => {
     const text = `${formData.title} ${formData.description}`.trim();
     if (text.length >= 6) {
       const cat = aiReviewService.suggestCategory(text);
-      const prio = aiReviewService.recommendPriority(formData.title, formData.description);
       setAiCategory(cat);
-      setAiPriority(prio);
 
       // Auto-set category if not manually chosen
       if (!formData.category && cat?.suggestedCategory) {
@@ -116,7 +118,6 @@ export function RaiseComplaint() {
       }
     } else {
       setAiCategory(null);
-      setAiPriority(null);
     }
   }, [formData.title, formData.description]);
 
@@ -127,14 +128,6 @@ export function RaiseComplaint() {
       department: catName,
     }));
     toast.success(`Category set to "${catName}"`);
-  };
-
-  const applyAiPriority = (prioName) => {
-    setFormData((prev) => ({
-      ...prev,
-      priority: prioName,
-    }));
-    toast.success(`Priority updated to "${prioName}"`);
   };
 
   const processFile = (file) => {
@@ -187,36 +180,113 @@ export function RaiseComplaint() {
     }
   };
 
-  const handleDetectLocation = () => {
+  const fetchGpsLocation = (silent = false, fromRetryButton = false) => {
     if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
+      if (!silent) toast.error("Geolocation is not supported by your browser.");
       return;
     }
     setDetectingLoc(true);
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      async (pos) => {
         const { latitude, longitude } = pos.coords;
-        const coordsText = `Lat: ${latitude.toFixed(4)}, Long: ${longitude.toFixed(4)} (GPS Location)`;
+        const gpsPoint = { lat: latitude, lng: longitude };
+        setAnchorCoordinates(gpsPoint);
+        setCoordinates(gpsPoint);
+        setShowLocationPermissionModal(false);
+        setLocationBlockedMessage(false);
+        const fallbackCoords = `Lat: ${latitude.toFixed(5)}, Long: ${longitude.toFixed(5)} (GPS Location)`;
+        const resolvedAddress = await reverseGeocodeCoords(latitude, longitude, true);
+        const finalLocation = resolvedAddress || fallbackCoords;
+
         setFormData((prev) => ({
           ...prev,
-          location: coordsText,
+          location: finalLocation,
         }));
+        if (resolvedAddress) {
+          setSelectedLocation(resolvedAddress);
+        }
         setDetectingLoc(false);
-        toast.success("GPS location coordinates detected!");
+        if (!silent) {
+          toast.success(
+            resolvedAddress
+              ? `Pinned GPS location: ${resolvedAddress}`
+              : "GPS coordinates pinned! Drag the pin on the map if needed."
+          );
+        }
       },
       (err) => {
         setDetectingLoc(false);
-        toast.error("Could not retrieve GPS location. Please type your locality landmark.");
+        if (err?.code === 1) {
+          setShowLocationPermissionModal(true);
+          if (fromRetryButton) {
+            setLocationBlockedMessage(true);
+          }
+          return;
+        }
+        if (!silent) {
+          toast.error("Unable to retrieve your GPS location. Please enable device location and try again.");
+        }
       },
-      { timeout: 10000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
+  };
+
+  useEffect(() => {
+    fetchGpsLocation(true);
+
+    let permStatus = null;
+    if (navigator.permissions?.query) {
+      navigator.permissions
+        .query({ name: "geolocation" })
+        .then((status) => {
+          permStatus = status;
+          status.onchange = () => {
+            if (status.state === "granted") {
+              setShowLocationPermissionModal(false);
+              setLocationBlockedMessage(false);
+              fetchGpsLocation(false);
+            } else if (status.state === "denied") {
+              setShowLocationPermissionModal(true);
+            }
+          };
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      if (permStatus) {
+        permStatus.onchange = null;
+      }
+    };
+  }, []);
+
+  const handleMapPinChange = async (lat, lng) => {
+    setCoordinates({ lat, lng });
+    setResolvingPin(true);
+    const resolvedAddress = await reverseGeocodeCoords(lat, lng, true);
+    setResolvingPin(false);
+    const nextLocation =
+      resolvedAddress || `Lat: ${lat.toFixed(5)}, Long: ${lng.toFixed(5)} (Pinned Location)`;
+    setFormData((prev) => ({
+      ...prev,
+      location: nextLocation,
+    }));
+  };
+
+  const handleMapOutOfRange = (reason) => {
+    if (reason === "missing-anchor") {
+      setShowLocationPermissionModal(true);
+    }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.title.trim()) return toast.error("Please enter a title for the grievance");
     if (!formData.description.trim()) return toast.error("Please provide a detailed description");
-    if (!formData.location.trim()) return toast.error("Please specify the location or landmark");
+    if (!formData.location.trim()) {
+      setShowLocationPermissionModal(true);
+      return toast.error("Please allow location access to detect your current GPS coordinates.");
+    }
 
     setSubmitting(true);
     try {
@@ -226,7 +296,10 @@ export function RaiseComplaint() {
         category: formData.category || aiCategory?.suggestedCategory || "Roads & Infrastructure",
         department: formData.department || formData.category || "Roads & Infrastructure",
         location: formData.location.trim(),
-        priority: formData.priority || aiPriority?.priority || "Medium",
+        coordinates:
+          coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng)
+            ? { lat: Number(coordinates.lat.toFixed(6)), lng: Number(coordinates.lng.toFixed(6)) }
+            : null,
       };
       if (imageFile) {
         Object.assign(payload, await uploadEvidence(imageFile, "evidence"));
@@ -305,9 +378,11 @@ export function RaiseComplaint() {
                   category: "",
                   department: "",
                   location: "",
-                  priority: "Medium",
                 });
+                setAnchorCoordinates(null);
+                setCoordinates(null);
                 setImagePreview(null);
+                fetchGpsLocation(true);
                 setImageFileMeta(null);
               }}
               className="flex-1"
@@ -360,55 +435,30 @@ export function RaiseComplaint() {
             </div>
 
             {/* AI Assistant Insight Pill */}
-            {(aiCategory || aiPriority) && (
-              <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 space-y-3 text-xs animate-in fade-in">
+            {aiCategory && (
+              <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-4 space-y-2.5 text-xs animate-in fade-in">
                 <div className="flex items-center gap-2 font-bold text-blue-900">
                   <Sparkles className="h-4 w-4 text-blue-600" />
-                  <span>Real-Time AI Civic Assistant</span>
+                  <span>Suggested Department</span>
                 </div>
 
-                <div className="flex flex-wrap gap-4 text-xs">
-                  {aiCategory && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-600">Suggested Department:</span>
-                      <button
-                        type="button"
-                        onClick={() => applyAiCategory(aiCategory.suggestedCategory)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white px-2.5 py-1 font-bold shadow-xs hover:bg-blue-700 cursor-pointer"
-                      >
-                        <Tag className="h-3 w-3" />
-                        <span>{aiCategory.suggestedCategory}</span>
-                        <span className="text-[10px] opacity-80">({aiCategory.confidence}%)</span>
-                      </button>
-                    </div>
-                  )}
-
-                  {aiPriority && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-slate-600">Recommended Priority:</span>
-                      <button
-                        type="button"
-                        onClick={() => applyAiPriority(aiPriority.priority)}
-                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 font-bold text-white shadow-xs cursor-pointer ${
-                          aiPriority.priority === "Critical"
-                            ? "bg-rose-600 hover:bg-rose-700 animate-pulse"
-                            : aiPriority.priority === "High"
-                            ? "bg-amber-600 hover:bg-amber-700"
-                            : "bg-blue-600 hover:bg-blue-700"
-                        }`}
-                      >
-                        <AlertTriangle className="h-3 w-3" />
-                        <span>{aiPriority.priority}</span>
-                      </button>
-                      <span className="text-[11px] text-slate-500 italic">({aiPriority.reason})</span>
-                    </div>
-                  )}
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="text-slate-600">Recommended routing:</span>
+                  <button
+                    type="button"
+                    onClick={() => applyAiCategory(aiCategory.suggestedCategory)}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 text-white px-2.5 py-1 font-bold shadow-xs hover:bg-blue-700 cursor-pointer"
+                  >
+                    <Tag className="h-3 w-3" />
+                    <span>{aiCategory.suggestedCategory}</span>
+                    <span className="text-[10px] opacity-80">({aiCategory.confidence}%)</span>
+                  </button>
                 </div>
               </div>
             )}
 
-            {/* Department Category & Priority Dropdowns */}
-            <div className="grid gap-4 sm:grid-cols-2 pt-2">
+            {/* Department Category Dropdown */}
+            <div className="pt-2">
               <div className="space-y-1.5">
                 <Label>Department / Category *</Label>
                 <select
@@ -430,20 +480,9 @@ export function RaiseComplaint() {
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <Label>Public Priority Level *</Label>
-                <select
-                  value={formData.priority}
-                  onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                  className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-600"
-                >
-                  <option value="Low">Low (Routine maintenance)</option>
-                  <option value="Medium">Medium (Standard timeline)</option>
-                  <option value="High">High (Impacting traffic / hygiene)</option>
-                  <option value="Critical">Critical (Immediate safety hazard)</option>
-                </select>
+                <p className="text-[11px] text-slate-400">
+                  Priority level is automatically assigned from issue severity during triage.
+                </p>
               </div>
             </div>
           </div>
@@ -532,7 +571,7 @@ export function RaiseComplaint() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleDetectLocation}
+                onClick={() => fetchGpsLocation(false)}
                 disabled={detectingLoc}
                 className="gap-1.5 text-xs text-blue-700"
               >
@@ -542,52 +581,36 @@ export function RaiseComplaint() {
             </div>
 
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label>Specific Address / Landmark *</Label>
-                {selectedLocation && selectedLocation !== "Select Location" && (
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, location: selectedLocation })}
-                    className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
-                  >
-                    📍 Use active area: {selectedLocation}
-                  </button>
-                )}
-              </div>
+              <Label>Fetched Address *</Label>
               <Input
-                placeholder="e.g. Near Pole #14, Opposite Metro Pillar 128, Sector 14"
+                placeholder="Allow location access or click 'Use GPS Coordinates' to detect…"
                 value={formData.location}
-                onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                readOnly
+                className="bg-slate-50 text-slate-800 cursor-default focus-visible:ring-0"
                 required
               />
             </div>
 
-            {/* Quick Landmark Presets (from user's saved & past locations) */}
-            {recentLocations.length > 0 && (
-              <div className="space-y-1.5">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Saved &amp; Recent Locations:
-                </span>
-                <div className="flex flex-wrap gap-2 text-xs">
-                  {recentLocations.map((preset) => (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => setFormData({ ...formData, location: preset })}
-                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700 hover:bg-blue-50 hover:text-blue-700 font-medium transition-colors cursor-pointer"
-                    >
-                      + {preset}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+            <LocationPinMap
+              anchorCoordinates={anchorCoordinates}
+              coordinates={coordinates}
+              onPinChange={handleMapPinChange}
+              onOutOfRange={handleMapOutOfRange}
+              resolving={resolvingPin || detectingLoc}
+            />
           </div>
 
-          {/* Submission Bar */}
+          {/* Submission Bar & Citizen Accountability Disclaimer */}
+          <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-xs text-amber-950 flex items-start gap-2.5">
+            <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
+            <p className="leading-relaxed">
+              <strong className="font-bold">Disclaimer:</strong> Submitting a false, misleading, or wrong grievance or providing an inaccurate location is strictly prohibited and may result in <strong className="font-bold">account suspension or a permanent ban</strong>.
+            </p>
+          </div>
+
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-white border border-slate-200 p-5 shadow-xs">
             <p className="text-xs text-slate-500">
-              🔒 Grievances are protected by citizen privacy protocols.
+              All submissions and GPS coordinates are logged for verification.
             </p>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -612,6 +635,78 @@ export function RaiseComplaint() {
           </div>
         </form>
       </div>
+
+      {/* Location Permission Popup Modal */}
+      {showLocationPermissionModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="allow-location-title"
+          className="fixed inset-0 z-[9990] flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs animate-in fade-in duration-200"
+        >
+          <div className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
+            <button
+              type="button"
+              onClick={() => setShowLocationPermissionModal(false)}
+              className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+              aria-label="Close location permission dialog"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="flex items-start gap-3.5 pr-6">
+              <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-100">
+                <LocateFixed className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 id="allow-location-title" className="text-base font-extrabold text-[#0B1736]">
+                  Allow Location Access
+                </h3>
+                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                  Location permission is blocked in your browser. Please allow location access so we can detect your position and lock the incident pin within 100 meters.
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 space-y-1.5">
+              <p className="font-bold text-slate-900">How to allow location:</p>
+              <ol className="list-decimal pl-4 space-y-1">
+                <li>Click the site settings / lock icon in your browser&apos;s address bar.</li>
+                <li>Set <strong className="font-semibold">Location</strong> permission to <strong className="font-semibold">Allow</strong>.</li>
+                <li>Click <strong className="font-semibold">Retry Location Access</strong> below.</li>
+              </ol>
+            </div>
+
+            {locationBlockedMessage && (
+              <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                Location is still blocked by your browser. Please enable Location in the address bar settings first, then click Retry.
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setShowLocationPermissionModal(false)}
+              >
+                Dismiss
+              </Button>
+              <Button
+                type="button"
+                variant="hero"
+                size="sm"
+                disabled={detectingLoc}
+                onClick={() => fetchGpsLocation(false, true)}
+                className="gap-1.5"
+              >
+                <Compass className={`h-3.5 w-3.5 ${detectingLoc ? "animate-spin" : ""}`} />
+                <span>{detectingLoc ? "Checking Location…" : "Retry Location Access"}</span>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </CitizenLayout>
   );
 }

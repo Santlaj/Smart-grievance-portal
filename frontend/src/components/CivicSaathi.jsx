@@ -18,8 +18,6 @@ import {
   ChevronRight,
   ShieldCheck,
   ArrowRight,
-  Maximize2,
-  Minimize2,
   LogIn,
   Clock,
   Building,
@@ -28,7 +26,6 @@ import { toast } from "sonner";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../context/AuthContext";
 import assistantService from "../services/assistantService";
-import LanguageSelector from "./LanguageSelector";
 import CivicSaathiMascot from "./ai/CivicSaathiMascot";
 
 const QUICK_PROMPTS_BY_LANG = {
@@ -42,13 +39,29 @@ const QUICK_PROMPTS_BY_LANG = {
   gu: ["રસ્તાનો ખાડો", "પાણીની પાઇપલાઇન લીક", "સ્ટ્રીટલાઇટ બંધ", "ફરિયાદ ટ્રેક કરો", "ઇમરજન્સી નંબરો"],
 };
 
+/**
+ * Render inline **bold** markdown markers cleanly as <strong> elements.
+ */
+function renderBoldText(text = "") {
+  const parts = String(text).split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, i) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={i} className="font-semibold">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return part;
+  });
+}
+
 export function CivicSaathi() {
   const navigate = useNavigate();
   const { language, t } = useLanguage();
   const { user } = useAuth();
 
   const [isOpen, setIsOpen] = useState(false);
-  const [isExpanded, setIsExpanded] = useState(false);
   const [activeTab, setActiveTab] = useState("chat"); // "chat" | "draft" | "track" | "emergency"
   const [messages, setMessages] = useState([]);
   const [inputValue, setInputValue] = useState("");
@@ -192,7 +205,7 @@ export function CivicSaathi() {
   };
 
   const handleCopy = (text, index) => {
-    navigator.clipboard.writeText(text);
+    navigator.clipboard.writeText(String(text).replace(/\*\*/g, ""));
     setCopiedIndex(index);
     toast.success(t("msg_copied", "Copied to clipboard!"));
     setTimeout(() => setCopiedIndex(null), 2000);
@@ -289,7 +302,6 @@ export function CivicSaathi() {
       title: draft.title || "",
       category: draft.category || "",
       department: draft.department || "",
-      priority: draft.priority || "Medium",
       description: draft.description || "",
     });
     navigate(`/citizen/raise?${params.toString()}`);
@@ -334,23 +346,10 @@ export function CivicSaathi() {
 
       {/* Main CivicSaathi Dialog Window */}
       {isOpen && (
-        <>
-          {/* Backdrop when maximized to focus the user and prevent sidebar/header interference */}
-          {isExpanded && (
-            <div
-              className="fixed inset-0 z-[9998] bg-black/60 backdrop-blur-xs transition-opacity duration-300"
-              onClick={() => setIsExpanded(false)}
-              aria-hidden="true"
-            />
-          )}
-          <section
-            aria-label="CivicSaathi AI Civic Assistant"
-            className={`fixed z-[9999] flex flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl backdrop-blur-xl transition-all duration-300 ${
-              isExpanded
-                ? "inset-2 sm:inset-6 md:inset-10 lg:inset-12"
-                : "bottom-4 right-4 h-[630px] w-[95vw] max-w-[440px] sm:bottom-6 sm:right-6"
-            }`}
-          >
+        <section
+          aria-label="CivicSaathi AI Civic Assistant"
+          className="fixed bottom-4 right-4 z-[9999] flex h-[630px] w-[95vw] max-w-[440px] flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl backdrop-blur-xl transition-all duration-300 sm:bottom-6 sm:right-6"
+        >
           {/* Brand Header: Deep Midnight Navy (#0E1B38) with Subtle Accents (border-white/10) */}
           <header className="flex items-center justify-between border-b border-white/10 bg-[#0E1B38] px-5 py-3.5 text-white rounded-t-3xl">
             <div className="flex items-center gap-3">
@@ -360,11 +359,8 @@ export function CivicSaathi() {
                 showBeacon={false}
               />
               <div>
-                <h3 className="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+                <h3 className="text-sm font-bold tracking-tight text-white">
                   CivicSaathi
-                  <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-[10px] font-semibold text-blue-200 border border-blue-400/30">
-                    Municipal AI
-                  </span>
                 </h3>
                 <p className="text-[11px] text-slate-300">
                   Your Smart Guide to a Better City
@@ -373,18 +369,6 @@ export function CivicSaathi() {
             </div>
 
             <div className="flex items-center gap-1.5">
-              {/* Language Switcher inside CivicSaathi */}
-              <LanguageSelector variant="dark" isCompact={true} />
-
-              <button
-                type="button"
-                onClick={() => setIsExpanded((prev) => !prev)}
-                className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-                title={isExpanded ? "Minimize" : "Maximize"}
-              >
-                {isExpanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              </button>
-
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
@@ -493,7 +477,7 @@ export function CivicSaathi() {
                           : "bg-[#0E1B38] text-white font-medium"
                       }`}
                     >
-                      <p className="whitespace-pre-line select-text">{msg.text}</p>
+                      <p className="whitespace-pre-line select-text">{renderBoldText(msg.text)}</p>
 
                       {/* Interactive Draft Card: Soft Blue background (bg-blue-50/60), Royal Blue badge, Midnight Navy button */}
                       {msg.draft && (
@@ -502,9 +486,6 @@ export function CivicSaathi() {
                             <span className="text-[11px] font-bold text-[#2563EB] flex items-center gap-1.5">
                               <FileText className="h-3.5 w-3.5" />
                               Structured Municipal Draft
-                            </span>
-                            <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                              {msg.draft.priority} Priority
                             </span>
                           </div>
 
@@ -721,7 +702,6 @@ export function CivicSaathi() {
             </div>
           </footer>
         </section>
-        </>
       )}
     </>
   );

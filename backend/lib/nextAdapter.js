@@ -16,27 +16,11 @@ async function readRequestBody(request) {
   }
 
   if (!request.body) return "";
-  const reader = request.body.getReader();
-  const chunks = [];
-  let totalBytes = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    totalBytes += value.byteLength;
-    if (totalBytes > MAX_REQUEST_BODY_BYTES) {
-      await reader.cancel();
-      throw Object.assign(new Error("Request body exceeds the allowed size."), { status: 413 });
-    }
-    chunks.push(value);
+  const text = await request.text();
+  if (Buffer.byteLength(text, "utf8") > MAX_REQUEST_BODY_BYTES) {
+    throw Object.assign(new Error("Request body exceeds the allowed size."), { status: 413 });
   }
-
-  const body = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return new TextDecoder().decode(body);
+  return text;
 }
 
 async function authenticateRequest(request) {

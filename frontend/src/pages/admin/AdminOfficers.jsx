@@ -273,47 +273,36 @@ export function AdminOfficers() {
   return (
     <AdminLayout>
       <div className="space-y-6">
-        {/* ================= 1. EXECUTIVE HEADER BANNER ================= */}
-        <div className="rounded-3xl border border-purple-200/90 bg-gradient-to-r from-[#0E1528] via-[#1A1942] to-[#2D1B4E] p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-          <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-2xl">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 px-3 py-1 text-xs font-bold text-purple-200">
-                  <Shield className="h-3.5 w-3.5 text-purple-300" />
-                  Central Command &amp; Governance
-                </span>
-                <span className="rounded-full bg-emerald-500/20 border border-emerald-400/30 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300">
-                  {officers.length} Commissioned Officers Active
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-                Department Officers Command &amp; Supervisory Powers
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-                Inspect field officers department-wise, transfer jurisdictions, dispatch executive directives, reset credentials, or suspend personnel in real-time.
-              </p>
-            </div>
+        {/* ================= 1. HEADER ================= */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Manage Officers
+            </h1>
+            <p className="text-xs sm:text-sm text-slate-500">
+              {officers.length} officers across {liveDepartments.length} departments. Add staff, transfer departments, or update account access.
+            </p>
+          </div>
 
-            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={loadData}
-                disabled={loading}
-                className="bg-white/10 hover:bg-white/20 text-white border-white/20 font-bold rounded-xl text-xs"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-                <span>Refresh Directory</span>
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => (showAddSection ? setShowAddSection(false) : openAddSection())}
-                className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30"
-              >
-                <PlusCircle className="h-4 w-4 mr-1.5" />
-                <span>{showAddSection ? "Hide Add Officer Form" : "Add New Officer"}</span>
-              </Button>
-            </div>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={loadData}
+              disabled={loading}
+              className="font-semibold rounded-xl text-xs"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => (showAddSection ? setShowAddSection(false) : openAddSection())}
+              className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs"
+            >
+              <PlusCircle className="h-4 w-4 mr-1.5" />
+              <span>{showAddSection ? "Hide Form" : "Add Officer"}</span>
+            </Button>
           </div>
         </div>
 
@@ -332,12 +321,12 @@ export function AdminOfficers() {
               onClick={() => setSelectedDeptFilter("All")}
               className={`px-3.5 py-2 rounded-xl font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
                 selectedDeptFilter === "All"
-                  ? "bg-purple-600 text-white shadow-xs"
+                  ? "bg-[#0E1B38] text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              <span>All Officers ({officers.length})</span>
+              <span>All ({officers.length})</span>
             </button>
 
             {liveDepartments.map((dept) => {
@@ -350,7 +339,7 @@ export function AdminOfficers() {
                   onClick={() => setSelectedDeptFilter(dept.name)}
                   className={`px-3.5 py-2 rounded-xl font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
                     selectedDeptFilter === dept.name
-                      ? "bg-purple-600 text-white shadow-xs"
+                      ? "bg-[#0E1B38] text-white shadow-xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
@@ -403,8 +392,8 @@ export function AdminOfficers() {
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
-                        {efficiency}% Division Efficiency
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                        {efficiency}% Resolved
                       </span>
                       <Button
                         size="sm"
@@ -412,7 +401,7 @@ export function AdminOfficers() {
                         onClick={() => openAddSection(dept.name)}
                         className="text-xs font-bold rounded-lg border-dashed"
                       >
-                        <PlusCircle className="h-3.5 w-3.5 mr-1 text-purple-600" />
+                        <PlusCircle className="h-3.5 w-3.5 mr-1 text-blue-600" />
                         <span>Add Officer</span>
                       </Button>
                     </div>
@@ -503,7 +492,7 @@ export function AdminOfficers() {
                   size="sm"
                   onClick={handleTransferDepartment}
                   disabled={actionSubmitting}
-                  className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold"
+                  className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
                   {actionSubmitting ? "Executing Transfer..." : "Confirm Transfer"}
                 </Button>
@@ -612,7 +601,7 @@ export function AdminOfficers() {
                   size="sm"
                   onClick={handleSendDirective}
                   disabled={actionSubmitting}
-                  className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold"
+                  className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
                   {actionSubmitting ? "Dispatching..." : "Send Directive to Officer"}
                 </Button>
@@ -666,7 +655,7 @@ export function AdminOfficers() {
                   size="sm"
                   onClick={handleResetPassword}
                   disabled={actionSubmitting}
-                  className="bg-purple-600 hover:bg-purple-700 text-white rounded-xl text-xs font-bold"
+                  className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
                   {actionSubmitting ? "Resetting..." : "Set New Password"}
                 </Button>
@@ -777,11 +766,10 @@ export function AdminOfficers() {
           </div>
         </div>
 
-        {/* ================= ADMINISTRATIVE POWERS BAR ================= */}
+        {/* ================= CONTROLS ================= */}
         <div className="pt-3 border-t border-slate-100 space-y-2">
-          <p className="text-[10px] font-extrabold uppercase tracking-wider text-purple-900 flex items-center gap-1">
-            <Sliders className="h-3 w-3 text-purple-600" />
-            <span>Administrative Controls &amp; Powers</span>
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+            Actions
           </p>
 
           <div className="grid grid-cols-2 gap-1.5">
@@ -798,10 +786,10 @@ export function AdminOfficers() {
                 );
                 setActionType("transfer");
               }}
-              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-purple-700 hover:bg-purple-50"
+              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-blue-700 hover:bg-blue-50"
             >
-              <ArrowRightLeft className="h-3 w-3 mr-1.5 text-purple-600" />
-              <span>Transfer Dept</span>
+              <ArrowRightLeft className="h-3 w-3 mr-1.5 text-blue-600" />
+              <span>Transfer</span>
             </Button>
 
             {/* POWER 2: DISPATCH DIRECTIVE */}
@@ -815,7 +803,7 @@ export function AdminOfficers() {
               className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-amber-700 hover:bg-amber-50"
             >
               <Send className="h-3 w-3 mr-1.5 text-amber-600" />
-              <span>Send Directive</span>
+              <span>Directive</span>
             </Button>
 
             {/* POWER 3: RESET PASSWORD */}
@@ -859,9 +847,9 @@ export function AdminOfficers() {
 
           <div className="flex items-center gap-1.5">
             {/* POWER 5: INSPECT WORK QUEUE */}
-            <Button asChild variant="ghost" size="sm" className="flex-1 h-8 font-bold text-[11px] text-purple-700 hover:bg-purple-50 rounded-xl justify-between px-2">
+            <Button asChild variant="ghost" size="sm" className="flex-1 h-8 font-bold text-[11px] text-blue-700 hover:bg-blue-50 rounded-xl justify-between px-2">
               <Link to={`/admin/complaints?officer=${encodeURIComponent(off.name)}`}>
-                <span>Inspect {off.name.split(" ")[0]}'s Queue</span>
+                <span>View {off.name.split(" ")[0]}'s Queue</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </Button>

@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
+import ComplaintLocationView from "../../components/ComplaintLocationView";
 import { Button } from "../../components/ui/Button";
 import { Badge, Input, Label } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
@@ -42,7 +43,8 @@ export function AdminComplaints() {
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedPriority, setSelectedPriority] = useState("All");
 
-  // Reassignment Modal State
+  // Reassignment & Inspection Modal State
+  const [inspectModal, setInspectModal] = useState(null);
   const [reassignModal, setReassignModal] = useState(null); // complaint object
   const [targetOfficerId, setTargetOfficerId] = useState("");
   const [reassigning, setReassigning] = useState(false);
@@ -58,6 +60,15 @@ export function AdminComplaints() {
 
       if (Array.isArray(compData)) {
         setComplaints(compData);
+        const targetId = searchParams.get("id");
+        if (targetId) {
+          const found = compData.find(
+            (c) =>
+              String(c._id) === String(targetId) ||
+              String(c.complaintNumber || "").toLowerCase() === String(targetId).toLowerCase()
+          );
+          if (found) setInspectModal(found);
+        }
       }
       if (Array.isArray(usersData)) {
         setOfficers(usersData.filter((u) => u.role === "officer" && !u.isSuspended));
@@ -122,16 +133,13 @@ export function AdminComplaints() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Banner */}
-        <div className="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 shadow-card flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight flex items-center gap-2.5">
-              <span className="grid h-10 w-10 place-items-center rounded-2xl bg-purple-600 text-white shadow-md">
-                <Building2 className="h-5 w-5" />
-              </span>
-              <span>All Department Grievance Queues</span>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              All Complaints
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-xl">
-              Cross-department central repository. Supervise investigation progress, triage unassigned issues, and reassign officers.
+              View grievances across all departments and assign or reassign officers.
             </p>
           </div>
 
@@ -140,10 +148,10 @@ export function AdminComplaints() {
             size="sm"
             onClick={loadAll}
             disabled={loading}
-            className="font-bold rounded-xl text-xs shrink-0"
+            className="font-semibold rounded-xl text-xs shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh All Queues</span>
+            <span>Refresh</span>
           </Button>
         </div>
 
@@ -157,7 +165,7 @@ export function AdminComplaints() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search #GRV code, issue title, citizen name, locality, or officer…"
-                className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-purple-500 focus:bg-white transition"
+                className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
               />
             </div>
 
@@ -165,7 +173,7 @@ export function AdminComplaints() {
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
                 <option value="All">All Departments</option>
                 {departments.map((dept) => (
@@ -178,18 +186,16 @@ export function AdminComplaints() {
               <select
                 value={selectedStatus}
                 onChange={(e) => setSelectedStatus(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
                 <option value="All">All Statuses</option>
-                <option value="Pending">Pending (Legacy)</option>
-                <option value="Assigned">Assigned (Legacy)</option>
                 <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
                 <option value="Accepted and Assigned">Accepted &amp; Assigned</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Under Manual Review">Under Manual Review</option>
-                <option value="Needs More Information">Needs Info</option>
+                <option value="Needs More Information">Needs More Information</option>
                 <option value="Resolved">Resolved</option>
-                <option value="RESOLVED_AWAITING_FEEDBACK">Awaiting Feedback</option>
+                <option value="RESOLVED_AWAITING_FEEDBACK">Awaiting Confirmation</option>
                 <option value="Closed">Closed</option>
                 <option value="Reopened">Reopened</option>
                 <option value="Rejected">Rejected</option>
@@ -198,7 +204,7 @@ export function AdminComplaints() {
               <select
                 value={selectedPriority}
                 onChange={(e) => setSelectedPriority(e.target.value)}
-                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
+                className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
                 <option value="All">All Priorities</option>
                 <option value="Critical">Critical</option>
@@ -262,7 +268,7 @@ export function AdminComplaints() {
 
                     return (
                       <tr key={c._id} className="hover:bg-slate-50/80 transition">
-                        <td className="py-3.5 px-4 font-black text-purple-700 whitespace-nowrap">
+                        <td className="py-3.5 px-4 font-black text-blue-700 whitespace-nowrap">
                           {code}
                         </td>
                         <td className="py-3.5 px-4 whitespace-nowrap">
@@ -300,16 +306,25 @@ export function AdminComplaints() {
                           <Badge variant={c.status}>{c.status}</Badge>
                         </td>
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setReassignModal(c);
-                              setTargetOfficerId(c.assignedOfficer?._id || "");
-                            }}
-                            className="font-bold text-xs text-purple-600 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-3 py-1 rounded-xl transition cursor-pointer"
-                          >
-                            Reassign Officer
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setInspectModal(c)}
+                              className="font-semibold text-xs text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2.5 py-1 rounded-lg transition cursor-pointer"
+                            >
+                              Inspect
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReassignModal(c);
+                                setTargetOfficerId(c.assignedOfficer?._id || "");
+                              }}
+                              className="font-semibold text-xs text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-lg transition cursor-pointer"
+                            >
+                              Reassign
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -320,13 +335,121 @@ export function AdminComplaints() {
           </div>
         </div>
 
+        {/* Modal: Inspect Complaint & Pinpoint Map */}
+        {inspectModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
+            <div className="relative max-w-2xl w-full max-h-[90vh] overflow-y-auto bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b pb-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-bold text-blue-700">
+                      {inspectModal.complaintNumber || `#GRV-${String(inspectModal._id).slice(-5).toUpperCase()}`}
+                    </span>
+                    <Badge variant={inspectModal.priority}>{inspectModal.priority}</Badge>
+                    <Badge variant={inspectModal.status}>{inspectModal.status}</Badge>
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-base leading-snug">
+                    {inspectModal.title}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectModal(null)}
+                  className="rounded-full bg-slate-100 p-1.5 text-slate-500 hover:bg-slate-200 cursor-pointer"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                {inspectModal.description}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Citizen</span>
+                  <p className="font-bold text-slate-900">{inspectModal.citizen?.name || "Citizen"}</p>
+                  <p className="text-slate-500">{inspectModal.citizen?.email || ""}</p>
+                </div>
+                <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-0.5">
+                  <span className="text-[10px] font-bold uppercase text-slate-400">Department &amp; Officer</span>
+                  <p className="font-bold text-slate-900">
+                    {typeof inspectModal.department === "object"
+                      ? inspectModal.department?.departmentName
+                      : inspectModal.department || "General"}
+                  </p>
+                  <p className="text-slate-500">
+                    {inspectModal.assignedOfficer?.name || "Unassigned"}
+                  </p>
+                </div>
+              </div>
+
+              <ComplaintLocationView
+                coordinates={inspectModal.coordinates}
+                location={inspectModal.location}
+                heightClass="h-44"
+              />
+
+              {(inspectModal.image || inspectModal.resolutionImage) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  {inspectModal.image && (
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-slate-400">Citizen Evidence</span>
+                      <img
+                        src={inspectModal.image}
+                        alt="Complaint evidence"
+                        className="h-36 w-full object-cover rounded-xl border border-slate-200 bg-slate-900"
+                      />
+                    </div>
+                  )}
+                  {inspectModal.resolutionImage && (
+                    <div className="space-y-1">
+                      <span className="text-[10px] font-bold uppercase text-emerald-700">Officer Resolution Proof</span>
+                      <img
+                        src={inspectModal.resolutionImage}
+                        alt="Resolution evidence"
+                        className="h-36 w-full object-cover rounded-xl border border-emerald-200 bg-slate-900"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="pt-2 flex justify-end gap-2 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setInspectModal(null)}
+                  className="font-bold rounded-xl"
+                >
+                  Close
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    const target = inspectModal;
+                    setInspectModal(null);
+                    setReassignModal(target);
+                    setTargetOfficerId(target.assignedOfficer?._id || "");
+                  }}
+                  className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
+                >
+                  Reassign Officer
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Modal: Reassign Officer */}
         {reassignModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
             <div className="relative max-w-md w-full bg-white rounded-3xl p-6 shadow-2xl border border-slate-200 space-y-4">
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="h-5 w-5 text-purple-600" />
+                  <UserCheck className="h-5 w-5 text-blue-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
                     Reassign Grievance Officer
                   </h3>
@@ -382,7 +505,7 @@ export function AdminComplaints() {
                     type="submit"
                     size="sm"
                     disabled={reassigning || !targetOfficerId}
-                    className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl"
+                    className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
                   >
                     {reassigning ? "Assigning…" : "Confirm Reassignment"}
                   </Button>

@@ -41,9 +41,9 @@ export function LanguageSelector({ variant = "default", isCompact: isCompactProp
         title="Select Language / भाषा चुनें"
       >
         <Globe className={`h-3.5 w-3.5 ${isDark ? "text-purple-300" : "text-primary"}`} />
-        <span className="font-medium">{currentLanguage.flag}</span>
+        <span className="font-medium notranslate" translate="no">{currentLanguage.flag}</span>
         {!isCompact && (
-          <span className="max-w-[70px] truncate sm:max-w-none">
+          <span className="max-w-[70px] truncate sm:max-w-none notranslate" translate="no">
             {currentLanguage.nativeName}
           </span>
         )}
@@ -78,7 +78,7 @@ export function LanguageSelector({ variant = "default", isCompact: isCompactProp
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="text-base leading-none">{item.flag}</span>
-                    <div className="flex flex-col">
+                    <div className="flex flex-col notranslate" translate="no">
                       <span className="font-semibold text-slate-900">{item.nativeName}</span>
                       <span className="text-[10px] text-slate-600">{item.name}</span>
                     </div>

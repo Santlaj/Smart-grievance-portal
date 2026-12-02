@@ -5,60 +5,7 @@ const Department = require("../models/Department");
 const { getIsConnected } = require("../config/db");
 const { getOrSetCache, invalidateAnnouncementCaches } = require("../lib/redisCache");
 
-// Default initial announcements & directives (with 3-day active window for initial samples)
-const DEFAULT_ANNOUNCEMENTS = [
-  {
-    _id: "ann_001",
-    title: "Monsoon Preparedness Drainage Cleaning",
-    message: "Special desilting and drain unclogging drive active in all wards. Report blockages immediately.",
-    category: "Sanitation & Waste Management",
-    priority: "High",
-    targetAudience: "citizens",
-    directiveType: "General Notice",
-    expiresAt: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
-    expiryDate: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date().toISOString(),
-  },
-  {
-    _id: "ann_002",
-    title: "Streetlight LED Upgrades",
-    message: "Municipal energy conservation drive converting older sodium lamps to smart LEDs in Sectors 11 through 18.",
-    category: "Electricity & Power",
-    priority: "Medium",
-    targetAudience: "citizens",
-    directiveType: "General Notice",
-    expiresAt: new Date(Date.now() + 96 * 60 * 60 * 1000).toISOString(),
-    expiryDate: new Date(Date.now() + 96 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date().toISOString(),
-  },
-  {
-    _id: "ann_003",
-    title: "Executive Order: Water Feeder Pipeline Audit",
-    message: "Mandatory physical inspection of all main supply feeder lines in Sectors 14 through 22. Submit compliance report by Friday 5 PM.",
-    category: "Water Supply Department",
-    priority: "Critical",
-    targetAudience: "department_officers",
-    targetDepartmentName: "Water Supply Department",
-    directiveType: "Inspection Order",
-    expiresAt: new Date(Date.now() + 120 * 60 * 60 * 1000).toISOString(),
-    expiryDate: new Date(Date.now() + 120 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date().toISOString(),
-  },
-  {
-    _id: "ann_004",
-    title: "All-Hands Directive: 48-Hour Civic Redressal SLA",
-    message: "All department officers must triage new incoming grievances within 2 hours and initiate field dispatch within 24 hours.",
-    category: "Executive Administration",
-    priority: "High",
-    targetAudience: "all_officers",
-    directiveType: "SLA Escalation",
-    expiresAt: new Date(Date.now() + 168 * 60 * 60 * 1000).toISOString(),
-    expiryDate: new Date(Date.now() + 168 * 60 * 60 * 1000).toISOString(),
-    createdAt: new Date().toISOString(),
-  },
-];
-
-let inMemoryAnnouncements = [...DEFAULT_ANNOUNCEMENTS];
+let inMemoryAnnouncements = [];
 
 // Helper to calculate exact expiration timestamp from duration or direct dates
 const computeExpirationDate = (expiresAt, expiryDate, expiresIn, duration) => {

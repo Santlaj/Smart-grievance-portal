@@ -62,6 +62,9 @@ export function Badge({ children, variant = "default", className = "" }) {
     Low: "bg-success-soft text-success font-semibold",
   };
 
+  const displayLabel =
+    children === "RESOLVED_AWAITING_FEEDBACK" ? "Awaiting Confirmation" : children;
+
   return (
     <span
       className={cn(
@@ -70,7 +73,7 @@ export function Badge({ children, variant = "default", className = "" }) {
         className
       )}
     >
-      {children}
+      {displayLabel}
     </span>
   );
 }

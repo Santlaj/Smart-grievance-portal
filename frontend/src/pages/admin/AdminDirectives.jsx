@@ -65,8 +65,7 @@ export function AdminDirectives() {
         }));
       }
       if (Array.isArray(data)) {
-        // Filter out citizen public notices so only officer/admin directives are shown
-        setDirectives(data.filter((d) => d.targetAudience !== "citizens"));
+        setDirectives(data);
       }
     } catch {
       toast.error("Failed to load directives.");
@@ -88,13 +87,19 @@ export function AdminDirectives() {
 
     setSubmitting(true);
     try {
+      const isCitizenNotice = form.targetAudience === "citizens";
       const payload = {
         title: form.title.trim(),
         message: form.message.trim(),
         targetAudience: form.targetAudience,
         targetDepartmentName: form.targetAudience === "department_officers" ? form.targetDepartmentName : "",
-        category: form.targetAudience === "department_officers" ? form.targetDepartmentName : "Central Administration",
-        directiveType: form.directiveType,
+        category:
+          form.targetAudience === "department_officers"
+            ? form.targetDepartmentName
+            : isCitizenNotice
+            ? "Public Civic Notice"
+            : "Central Administration",
+        directiveType: isCitizenNotice ? "Public Notice" : form.directiveType,
         priority: form.priority,
         deadlineDate: form.deadlineDate ? new Date(form.deadlineDate).toISOString() : null,
         expiresAt: form.deadlineDate ? new Date(form.deadlineDate).toISOString() : null,
@@ -102,9 +107,11 @@ export function AdminDirectives() {
 
       await announcementService.createAnnouncement(payload);
       toast.success(
-        form.targetAudience === "department_officers"
-          ? `Directive dispatched directly to ${form.targetDepartmentName} officers!`
-          : "All-Hands Administrative Directive dispatched to all municipal officers!"
+        isCitizenNotice
+          ? "Public notice published to citizens!"
+          : form.targetAudience === "department_officers"
+          ? `Directive dispatched to ${form.targetDepartmentName} officers.`
+          : "Directive dispatched to all municipal officers."
       );
 
       setForm({
@@ -142,6 +149,9 @@ export function AdminDirectives() {
     if (selectedAudienceFilter === "all_officers") {
       return d.targetAudience === "all_officers";
     }
+    if (selectedAudienceFilter === "citizens") {
+      return d.targetAudience === "citizens" || d.targetAudience === "all" || !d.targetAudience;
+    }
     return true;
   });
 
@@ -149,17 +159,13 @@ export function AdminDirectives() {
     <AdminLayout>
       <div className="space-y-6">
         {/* Banner */}
-        <div className="rounded-3xl border border-purple-200/90 bg-gradient-to-r from-[#0B152B] via-[#121B3B] to-[#1C1645] p-6 sm:p-8 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2 max-w-2xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-purple-500/20 border border-purple-400/30 px-3 py-1 text-xs font-bold text-purple-200">
-              <Megaphone className="h-3.5 w-3.5 text-purple-300" />
-              Administrative Officer Broadcast Commander
-            </span>
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight">
-              Executive Directives &amp; Department Memos
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+              Directives &amp; Public Notices
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-normal">
-              Convey official administrative orders, field inspection mandates, SLA warnings, and policy directives directly to specific department officers.
+            <p className="text-xs sm:text-sm text-slate-500">
+              Send internal directives to department officers or publish notices to citizens.
             </p>
           </div>
 
@@ -169,7 +175,7 @@ export function AdminDirectives() {
               size="sm"
               onClick={loadDirectives}
               disabled={loading}
-              className="bg-white/10 hover:bg-white/20 text-white border-white/20 font-bold rounded-xl text-xs"
+              className="font-semibold rounded-xl text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
               <span>Refresh</span>
@@ -178,54 +184,65 @@ export function AdminDirectives() {
             <Button
               size="sm"
               onClick={() => setShowModal(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl text-xs shadow-md shadow-purple-600/30 gap-1.5"
+              className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs gap-1.5"
             >
               <Plus className="h-4 w-4" />
-              <span>Issue New Officer Directive</span>
+              <span>New Directive / Notice</span>
             </Button>
           </div>
         </div>
 
         {/* Filter Bar */}
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setSelectedAudienceFilter("all")}
               className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer shrink-0 ${
                 selectedAudienceFilter === "all"
-                  ? "bg-purple-600 text-white shadow-xs"
+                  ? "bg-[#0E1B38] text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All Directives ({directives.length})
+              All ({directives.length})
             </button>
             <button
               type="button"
               onClick={() => setSelectedAudienceFilter("department")}
               className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer shrink-0 ${
                 selectedAudienceFilter === "department"
-                  ? "bg-purple-600 text-white shadow-xs"
+                  ? "bg-[#0E1B38] text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Department-Specific Orders
+              By Department
             </button>
             <button
               type="button"
               onClick={() => setSelectedAudienceFilter("all_officers")}
               className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer shrink-0 ${
                 selectedAudienceFilter === "all_officers"
-                  ? "bg-purple-600 text-white shadow-xs"
+                  ? "bg-[#0E1B38] text-white shadow-xs"
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All-Hands Officer Directives
+              All Officers
+            </button>
+            <button
+              type="button"
+              onClick={() => setSelectedAudienceFilter("citizens")}
+              className={`px-3.5 py-1.5 rounded-xl font-bold transition cursor-pointer shrink-0 ${
+                selectedAudienceFilter === "citizens"
+                  ? "bg-[#0E1B38] text-white shadow-xs"
+                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+              }`}
+            >
+              Citizen Notices
             </button>
           </div>
 
           <span className="text-slate-400 text-[11px] font-medium">
-            Direct in-app notification alerts dispatched to targeted officers
+            Alerts delivered directly to selected recipients
           </span>
         </div>
 
@@ -336,15 +353,15 @@ export function AdminDirectives() {
             <div className="relative max-w-lg w-full bg-white rounded-3xl p-6 sm:p-7 shadow-2xl border border-slate-200 space-y-5">
               <div className="flex items-center justify-between border-b pb-3">
                 <div className="flex items-center gap-2.5">
-                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-purple-100 text-purple-700">
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-[#0E1B38]">
                     <Megaphone className="h-5 w-5" />
                   </span>
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-base leading-tight">
-                      Issue Officer Administrative Directive
+                      Send Directive or Public Notice
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Dispatches high-priority internal memos &amp; notifications to government officers.
+                      Choose target officers or publish an announcement to citizens.
                     </p>
                   </div>
                 </div>
@@ -361,19 +378,19 @@ export function AdminDirectives() {
                 {/* 1. Target Audience Switcher */}
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-bold text-slate-700">Target Recipients *</Label>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
                       onClick={() => setForm({ ...form, targetAudience: "department_officers" })}
                       className={`p-3 rounded-xl border text-left font-bold transition cursor-pointer ${
                         form.targetAudience === "department_officers"
-                          ? "bg-purple-50 border-purple-400 text-purple-900 shadow-xs"
+                          ? "bg-blue-50 border-blue-400 text-blue-900 shadow-xs"
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="block text-xs font-black">🏢 Department-Wise Officers</span>
+                      <span className="block text-xs font-black">Department Officers</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        Specific division (Water, Roads, etc.)
+                        Specific division
                       </span>
                     </button>
 
@@ -382,13 +399,28 @@ export function AdminDirectives() {
                       onClick={() => setForm({ ...form, targetAudience: "all_officers" })}
                       className={`p-3 rounded-xl border text-left font-bold transition cursor-pointer ${
                         form.targetAudience === "all_officers"
-                          ? "bg-purple-50 border-purple-400 text-purple-900 shadow-xs"
+                          ? "bg-blue-50 border-blue-400 text-blue-900 shadow-xs"
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="block text-xs font-black">🏛️ All Municipal Officers</span>
+                      <span className="block text-xs font-black">All Officers</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        All {departments.length || "municipal"} departments simultaneously
+                        All {departments.length || "municipal"} depts
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setForm({ ...form, targetAudience: "citizens" })}
+                      className={`p-3 rounded-xl border text-left font-bold transition cursor-pointer ${
+                        form.targetAudience === "citizens"
+                          ? "bg-emerald-50 border-emerald-400 text-emerald-900 shadow-xs"
+                          : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      <span className="block text-xs font-black">Citizens</span>
+                      <span className="block text-[10px] text-slate-400 font-normal">
+                        Public civic notice
                       </span>
                     </button>
                   </div>
@@ -494,10 +526,16 @@ export function AdminDirectives() {
                     type="submit"
                     size="sm"
                     disabled={submitting}
-                    className="bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-xl gap-1.5 shadow-md shadow-purple-600/30"
+                    className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl gap-1.5"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    <span>{submitting ? "Dispatching…" : "Dispatch Directive to Officers"}</span>
+                    <span>
+                      {submitting
+                        ? "Sending…"
+                        : form.targetAudience === "citizens"
+                        ? "Publish Notice"
+                        : "Send Directive"}
+                    </span>
                   </Button>
                 </div>
               </form>

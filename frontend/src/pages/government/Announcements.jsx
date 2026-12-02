@@ -38,8 +38,8 @@ export function Announcements() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
-  // Channel: "directives" (from Admin to Officers) vs "civic" (from Officers to Citizens)
-  const [channel, setChannel] = useState("civic");
+  // Channel: "directives" (from Admin to Officers) vs "civic" (to Citizens)
+  const [channel, setChannel] = useState("directives");
   const [showCreateModal, setShowCreateModal] = useState(false);
 
   // Civic Sub-Filter: "all" | "active" | "expired"
@@ -249,32 +249,6 @@ export function Announcements() {
       subtitle="Supervise incoming Admin department directives and broadcast civic alerts with auto-disappear timers."
     >
       <div className="space-y-6 w-full min-w-0">
-        {/* Administrator Fast-Action Banner */}
-        {isAdmin && (
-          <div className="rounded-2xl bg-gradient-to-r from-purple-900 to-indigo-900 p-4 text-white shadow-md flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-purple-500/30 border border-purple-300/40 text-purple-200 shrink-0">
-                <ShieldCheck className="h-5 w-5" />
-              </span>
-              <div>
-                <p className="text-xs font-black uppercase tracking-wider text-purple-300">
-                  Administrator Privileges Active
-                </p>
-                <p className="text-xs text-purple-100">
-                  You can issue department-targeted orders and all-hands memos from the Admin Directives HQ.
-                </p>
-              </div>
-            </div>
-            <Link
-              to="/admin/directives"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-xs font-extrabold text-purple-900 shadow-sm hover:bg-purple-50 transition shrink-0"
-            >
-              <span>Admin Directives HQ</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
-        )}
-
         {/* Primary Channel Selector Tabs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <button

@@ -286,11 +286,17 @@ export function GovernmentDashboard() {
             </p>
 
             {/* Quick Action */}
-            <div className="pt-2 flex items-center gap-3">
+            <div className="pt-2 flex flex-wrap items-center gap-2.5">
               <Button asChild size="sm" className="bg-[#0E1B38] hover:bg-[#162544] text-white font-medium text-xs px-4 py-2 h-9 rounded-lg shadow-xs gap-1.5 cursor-pointer">
+                <Link to="/government/complaints">
+                  <ClipboardList className="h-3.5 w-3.5" />
+                  <span>Open Complaints Queue</span>
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="bg-white/90 hover:bg-white text-slate-800 font-medium text-xs px-3.5 py-2 h-9 rounded-lg shadow-xs gap-1.5 cursor-pointer">
                 <Link to="/government/announcements">
                   <Megaphone className="h-3.5 w-3.5" />
-                  <span>Broadcast Notice to Citizens</span>
+                  <span>Directives &amp; Notices</span>
                 </Link>
               </Button>
             </div>

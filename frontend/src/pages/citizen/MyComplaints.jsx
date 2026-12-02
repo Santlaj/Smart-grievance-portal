@@ -27,6 +27,26 @@ import complaintService from "../../services/complaintService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 import { useLanguage } from "../../context/LanguageContext";
 
+const STATUS_GROUPS = [
+  { key: "All", label: "All", statuses: null },
+  {
+    key: "Pending",
+    label: "Pending",
+    statuses: ["Pending", "Submitted — Awaiting Validation", "Under Manual Review", "Needs More Information"],
+  },
+  {
+    key: "In Progress",
+    label: "In Progress",
+    statuses: ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"],
+  },
+  {
+    key: "Resolved",
+    label: "Resolved",
+    statuses: ["Resolved", "RESOLVED_AWAITING_FEEDBACK"],
+  },
+  { key: "Rejected", label: "Rejected", statuses: ["Rejected"] },
+];
+
 export function MyComplaints() {
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
@@ -69,14 +89,16 @@ export function MyComplaints() {
       c.category?.toLowerCase().includes(search.toLowerCase()) ||
       code.toLowerCase().includes(search.toLowerCase());
 
-    const matchesStatus = statusFilter === "All" || c.status === statusFilter;
+    const activeGroup = STATUS_GROUPS.find((g) => g.key === statusFilter);
+    const matchesStatus =
+      !activeGroup || !activeGroup.statuses || activeGroup.statuses.includes(c.status);
     const matchesPriority = priorityFilter === "All" || c.priority === priorityFilter;
     return matchesSearch && matchesStatus && matchesPriority;
   });
 
-  const getStatusCount = (status) => {
-    if (status === "All") return complaints.length;
-    return complaints.filter((c) => c.status === status).length;
+  const getStatusCount = (group) => {
+    if (!group.statuses) return complaints.length;
+    return complaints.filter((c) => group.statuses.includes(c.status)).length;
   };
 
   return (
@@ -167,47 +189,35 @@ export function MyComplaints() {
           </div>
 
           {/* Status Pills */}
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-            {(viewMode === "active"
-              ? [
-                  "All",
-                  "Submitted — Awaiting Validation",
-                  "Accepted and Assigned",
-                  "In Progress",
-                  "Under Manual Review",
-                  "Needs More Information",
-                  "Resolved",
-                  "RESOLVED_AWAITING_FEEDBACK",
-                  "Reopened",
-                  "Rejected",
-                ]
-              : ["All", "Closed"]
-            ).map((s) => {
-              const count = getStatusCount(s);
-              const active = statusFilter === s;
-              return (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setStatusFilter(s)}
-                  className={`rounded-xl px-3 py-1.5 font-bold whitespace-nowrap transition-all cursor-pointer flex items-center gap-1.5 ${
-                    active
-                      ? "bg-[#0B1736] text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                  }`}
-                >
-                  <span>{s === "All" ? t("status_all", "All") : t(s)}</span>
-                  <span
-                    className={`rounded-full px-1.5 py-0.2 text-[10px] font-black ${
-                      active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-700"
+          {viewMode === "active" && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {STATUS_GROUPS.map((group) => {
+                const count = getStatusCount(group);
+                const active = statusFilter === group.key;
+                return (
+                  <button
+                    key={group.key}
+                    type="button"
+                    onClick={() => setStatusFilter(group.key)}
+                    className={`rounded-xl px-3 py-1.5 font-semibold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      active
+                        ? "bg-[#0B1736] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                     }`}
                   >
-                    {count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                    <span>{group.key === "All" ? t("status_all", "All") : group.label}</span>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
+                        active ? "bg-blue-600 text-white" : "bg-slate-200 text-slate-700"
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Complaints List / Cards */}
