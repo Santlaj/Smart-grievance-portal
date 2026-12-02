@@ -379,22 +379,47 @@ export function RaiseComplaint() {
           </div>
 
           <div className="space-y-2">
-            <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
-              Complaint Registered
+            <span className={`inline-block rounded-full px-3 py-1 text-xs font-bold ${
+              createdComplaint.autoMergedInto
+                ? "bg-purple-50 text-purple-700 border border-purple-200"
+                : "bg-blue-50 text-blue-700"
+            }`}>
+              {createdComplaint.autoMergedInto
+                ? `Auto-Merged with ${createdComplaint.autoMergedInto}`
+                : "Complaint Registered"}
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-[#0B1736]">
-              Grievance Successfully Filed!
+              {createdComplaint.autoMergedInto
+                ? `Merged with Existing Grievance ${createdComplaint.autoMergedInto}`
+                : "Grievance Successfully Filed!"}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department queue for officer acceptance.
+              {createdComplaint.autoMergedInto
+                ? `Your complaint (${createdComplaint.autoMergedFrom}) matches an existing active report in the same area (${createdComplaint.autoMergedInto}), so both are merged under shared ID ${createdComplaint.autoMergedInto}.`
+                : "Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department queue for officer acceptance."}
             </p>
           </div>
 
           <div className="rounded-2xl border border-slate-100 bg-slate-50 p-5 text-left text-xs space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-              <span className="font-semibold text-slate-500">Tracking Reference ID:</span>
-              <span className="font-black text-blue-700 text-sm">{code}</span>
-            </div>
+            {createdComplaint.autoMergedInto ? (
+              <>
+                <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                  <span className="font-semibold text-slate-500">Merged Into / Shared ID:</span>
+                  <span className="font-black text-purple-700 text-sm">{createdComplaint.autoMergedInto}</span>
+                </div>
+                {createdComplaint.autoMergedFrom && (
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-500">Your Report ID:</span>
+                    <span className="font-bold text-blue-700">{createdComplaint.autoMergedFrom}</span>
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+                <span className="font-semibold text-slate-500">Tracking Reference ID:</span>
+                <span className="font-black text-blue-700 text-sm">{code}</span>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-500">Subject:</span>
               <span className="font-bold text-[#0B1736]">{createdComplaint.title}</span>

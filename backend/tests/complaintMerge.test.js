@@ -293,6 +293,18 @@ test("Officer merge & Admin Auto-Merge ON/OFF consolidate same complaints under 
       );
       assert.equal(potholeResB.statusCode, 201);
       assert.equal(potholeResB.body._id, potholeA._id, "Same pothole in same area must auto-merge");
+      assert.ok(potholeResB.body.autoMergedFrom, "Auto-merge response must include the merged incoming complaint ID");
+      assert.notEqual(
+        potholeResB.body.autoMergedFrom,
+        potholeA.complaintNumber,
+        "Merged incoming report ID must be distinct from the primary complaint ID"
+      );
+      assert.equal(potholeResB.body.autoMergedInto, potholeA.complaintNumber);
+      assert.ok(
+        Array.isArray(potholeResB.body.mergedReports) &&
+          potholeResB.body.mergedReports.some((r) => r.originalComplaintNumber === potholeResB.body.autoMergedFrom),
+        "mergedReports must retain the original incoming complaint ID"
+      );
     } finally {
       await updateAdminSettings({ user: adminUser, body: { autoMergeEnabled: false } }, mockRes());
     }

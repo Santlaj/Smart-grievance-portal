@@ -13,6 +13,7 @@ import {
   Archive,
   Star,
   FileCheck,
+  GitMerge,
 } from "lucide-react";
 import CitizenLayout from "../../components/citizen/CitizenLayout";
 import { Button } from "../../components/ui/Button";
@@ -20,6 +21,7 @@ import { Input, Badge } from "../../components/ui/Input";
 import complaintService from "../../services/complaintService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 import { useLanguage } from "../../context/LanguageContext";
+import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 
 const ACTIVE_STATUS_TABS = [
   { id: "All", label: "All", statuses: null },
@@ -308,13 +310,18 @@ export function MyComplaints() {
 
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
+                          <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-xs font-black text-blue-700">{trackingId}</span>
-                            {(c.coCitizens?.length > 0 || c.mergedReports?.length > 0) && (
-                              <span className="rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-[10px] font-bold">
-                                Merged ({1 + (c.mergedReports?.length || c.coCitizens?.length || 0)})
-                              </span>
-                            )}
+                            {(() => {
+                              const mergeInfo = getMergedComplaintInfo(c);
+                              if (!mergeInfo.hasMerged) return null;
+                              return (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-[10px] font-bold">
+                                  <GitMerge className="h-2.5 w-2.5 shrink-0" />
+                                  <span>{mergeInfo.badgeLabel}</span>
+                                </span>
+                              );
+                            })()}
                           </div>
                           <Badge variant={c.status}>{formatStatusLabel(c.status)}</Badge>
                         </div>

@@ -26,6 +26,7 @@ import {
   Send,
   HelpCircle,
   FileCheck,
+  GitMerge,
 } from "lucide-react";
 import { toast } from "sonner";
 import CitizenLayout from "../../components/citizen/CitizenLayout";
@@ -33,6 +34,7 @@ import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
 import complaintService from "../../services/complaintService";
+import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 import ComplaintTranslationCard from "../../components/ComplaintTranslationCard";
 
@@ -562,6 +564,16 @@ export function ComplaintDetails() {
               <div className="space-y-2 border-b pb-5">
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="font-extrabold text-primary text-sm">{trackingCode}</span>
+                  {(() => {
+                    const mergeInfo = getMergedComplaintInfo(complaint);
+                    if (!mergeInfo.hasMerged) return null;
+                    return (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2.5 py-0.5 text-[11px] font-bold">
+                        <GitMerge className="h-3 w-3 shrink-0" />
+                        <span>{mergeInfo.badgeLabel}</span>
+                      </span>
+                    );
+                  })()}
                   <span>•</span>
                   <span className="font-semibold text-slate-700 bg-slate-100 px-2.5 py-0.5 rounded-full">
                     {complaint.category || "General"}
@@ -580,6 +592,41 @@ export function ComplaintDetails() {
                   {complaint.title}
                 </h1>
               </div>
+
+              {(() => {
+                const mergeInfo = getMergedComplaintInfo(complaint);
+                if (!mergeInfo.hasMerged) return null;
+                return (
+                  <div className="rounded-2xl border border-purple-200 bg-purple-50/60 p-4 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-purple-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        <GitMerge className="h-4 w-4 text-purple-600" />
+                        <span>{mergeInfo.badgeLabel}</span>
+                      </span>
+                      <span className="text-[11px] text-purple-700 font-bold">
+                        Shared ID: {mergeInfo.primaryId} ({mergeInfo.totalCount} Citizens)
+                      </span>
+                    </div>
+                    {mergeInfo.contributors.length > 0 && (
+                      <div className="space-y-1.5">
+                        {mergeInfo.contributors.map((entry, idx) => (
+                          <div key={idx} className="rounded-xl bg-white border border-purple-100 px-3 py-2 text-[11px] text-slate-700">
+                            <strong className={entry.isPrimary ? "text-blue-700" : "text-purple-700"}>
+                              {entry.complaintId}
+                            </strong>
+                            {" — "}
+                            <strong className="text-slate-900">{entry.citizenName}</strong>
+                            <span className="text-slate-500">
+                              {" "}({entry.isPrimary ? "Primary" : `Merged into ${mergeInfo.primaryId}`})
+                            </span>
+                            {entry.title ? <span className="text-slate-600"> — {entry.title}</span> : null}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
 
               {/* Description */}
               <div className="space-y-2">

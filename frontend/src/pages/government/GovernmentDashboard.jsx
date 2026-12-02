@@ -28,6 +28,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import complaintService from "../../services/complaintService";
 import governmentBanner from "../../assets/government-banner.jpg";
+import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 
 // Canonical Municipal Departments & Divisions with clean executive styling
 const CANONICAL_DIVISIONS = [
@@ -193,34 +194,29 @@ export function GovernmentDashboard() {
   );
   const needsAttention = allNeedsAttention.slice(0, 5);
 
+  const urgentCount = allNeedsAttention.filter(
+    (c) => c.priority === "Critical" || c.priority === "High"
+  ).length;
+
   const recentActivities = complaints
-    .flatMap((c) => {
+    .map((c) => {
       const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
-      if (Array.isArray(c.timeline) && c.timeline.length > 0) {
-        return c.timeline.map((ev, idx) => ({
-          key: `${c._id}_${idx}`,
-          complaintId: c._id,
-          code,
-          title: ev.title || c.status,
-          location: c.location,
-          timestamp: ev.timestamp || c.updatedAt || c.createdAt,
-          status: c.status,
-        }));
-      }
-      return [
-        {
-          key: c._id,
-          complaintId: c._id,
-          code,
-          title: `Status: ${c.status}`,
-          location: c.location,
-          timestamp: c.updatedAt || c.createdAt,
-          status: c.status,
-        },
-      ];
+      const timelineList = Array.isArray(c.timeline) ? c.timeline : [];
+      const latestEvent =
+        timelineList.length > 0 ? timelineList[timelineList.length - 1] : null;
+      return {
+        key: `${c._id}_latest`,
+        complaintId: c._id,
+        code,
+        complaintTitle: c.title || "Grievance",
+        eventTitle: latestEvent?.title || `Status: ${c.status}`,
+        location: c.location,
+        timestamp: latestEvent?.timestamp || c.updatedAt || c.createdAt,
+        status: c.status,
+      };
     })
     .sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0))
-    .slice(0, 5);
+    .slice(0, 6);
 
   // Activity status dot with soft glow indicator
   const getActivityDot = (status = "") => {
@@ -561,11 +557,11 @@ export function GovernmentDashboard() {
           </div>
         )}
 
-        {/* 3. TWO-COLUMN LOWER SECTION */}
-        <div className="grid gap-6 grid-cols-1 lg:grid-cols-12 w-full min-w-0 items-start">
+        {/* 3. LOWER SECTION: RECENT COMPLAINTS + NEEDS ATTENTION (MATCHED HEIGHT) */}
+        <div className="grid gap-5 grid-cols-1 lg:grid-cols-12 w-full min-w-0 items-stretch">
           {/* Left Column: Recent Complaints Table (~68% width) */}
-          <div className="lg:col-span-8 space-y-4 w-full min-w-0">
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs w-full min-w-0 space-y-4">
+          <div className="lg:col-span-8 w-full min-w-0 flex">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs w-full min-w-0 space-y-4 flex flex-col">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-slate-900">Recent Complaints</h3>
                 <Link
@@ -702,9 +698,20 @@ export function GovernmentDashboard() {
                                     <ImageIcon className="h-3.5 w-3.5" />
                                   </div>
                                 )}
-                                <span className="font-mono text-[11px] text-slate-500 font-medium">
-                                  {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
-                                </span>
+                                <div className="min-w-0">
+                                  <span className="font-mono text-[11px] text-slate-700 font-semibold block leading-tight">
+                                    {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
+                                  </span>
+                                  {(() => {
+                                    const mergeInfo = getMergedComplaintInfo(c);
+                                    if (!mergeInfo.hasMerged) return null;
+                                    return (
+                                      <span className="text-[9px] font-bold text-purple-700 block leading-tight mt-0.5">
+                                        {mergeInfo.badgeLabel}
+                                      </span>
+                                    );
+                                  })()}
+                                </div>
                               </div>
                             </td>
 
@@ -771,18 +778,25 @@ export function GovernmentDashboard() {
             </div>
           </div>
 
-          {/* Right Column: Needs Attention & Recent Activity (~32% width) */}
-          <div className="lg:col-span-4 space-y-4 w-full min-w-0">
-            {/* Card 1: Needs Attention */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0">
+          {/* Right Column: Needs Attention (~32% width) */}
+          <div className="lg:col-span-4 w-full min-w-0 flex">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0 flex flex-col">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div className="flex items-center gap-1.5 text-slate-900 font-bold text-sm">
                   <AlertTriangle className="h-4 w-4 text-amber-500" />
                   <h4>Needs Attention</h4>
                 </div>
                 {allNeedsAttention.length > 0 && (
-                  <span className="rounded-full bg-rose-50 px-2.5 py-0.5 text-[10px] font-bold text-rose-700 border border-rose-200 shadow-2xs">
-                    {allNeedsAttention.length} Urgent
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border shadow-2xs ${
+                      urgentCount > 0
+                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    {urgentCount > 0
+                      ? `${urgentCount} Urgent`
+                      : `${allNeedsAttention.length} Action Needed`}
                   </span>
                 )}
               </div>
@@ -840,50 +854,63 @@ export function GovernmentDashboard() {
                 </div>
               )}
             </div>
-
-            {/* Card 2: Recent Activity */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h4 className="text-sm font-bold text-slate-900">Recent Activity</h4>
-                <Link to="/government/complaints" className="text-xs font-semibold text-blue-600 hover:underline">
-                  View All
-                </Link>
-              </div>
-
-              {recentActivities.length === 0 ? (
-                <div className="py-6 text-center space-y-1 text-slate-400">
-                  <Clock className="h-7 w-7 mx-auto text-slate-300" />
-                  <p className="text-xs font-medium text-slate-700">No activity yet</p>
-                  <p className="text-[11px]">Grievance actions will log here.</p>
-                </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {recentActivities.map((act) => (
-                    <div key={act.key} className="flex items-start gap-2.5 text-xs">
-                      <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${getActivityDot(act.status)}`} />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-slate-700 leading-snug">
-                          <Link
-                            to={`/government/complaints?id=${act.complaintId}`}
-                            className="font-medium text-slate-900 hover:text-blue-600 hover:underline font-mono text-[11px]"
-                          >
-                            {act.code}
-                          </Link>{" "}
-                          — <span className="font-medium text-slate-900">{act.title}</span>
-                        </p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">
-                          {act.location} •{" "}
-                          {act.timestamp
-                            ? new Date(act.timestamp).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
-                            : "Recent"}
-                        </p>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </div>
+        </div>
+
+        {/* 4. FULL-WIDTH BALANCED RECENT ACTIVITY */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h4 className="text-sm font-bold text-slate-900">Recent Activity</h4>
+            <Link to="/government/complaints" className="text-xs font-semibold text-blue-600 hover:underline">
+              View All
+            </Link>
+          </div>
+
+          {recentActivities.length === 0 ? (
+            <div className="py-6 text-center space-y-1 text-slate-400">
+              <Clock className="h-7 w-7 mx-auto text-slate-300" />
+              <p className="text-xs font-medium text-slate-700">No activity yet</p>
+              <p className="text-[11px]">Grievance actions will log here.</p>
+            </div>
+          ) : (
+            <div
+              className={`grid gap-3 ${
+                recentActivities.length <= 1
+                  ? "grid-cols-1"
+                  : recentActivities.length === 2
+                  ? "grid-cols-1 md:grid-cols-2"
+                  : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+              }`}
+            >
+              {recentActivities.map((act) => (
+                <Link
+                  key={act.key}
+                  to={`/government/complaints?id=${act.complaintId}`}
+                  className="flex items-start gap-2.5 text-xs p-3 rounded-xl border border-slate-100 bg-slate-50/60 hover:bg-slate-50 hover:border-slate-200 transition min-w-0 group"
+                >
+                  <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${getActivityDot(act.status)}`} />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-blue-700 text-[11px] group-hover:underline">
+                        {act.code}
+                      </span>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {act.timestamp
+                          ? new Date(act.timestamp).toLocaleDateString("en-GB", { day: "numeric", month: "short" })
+                          : "Recent"}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-slate-900 truncate leading-snug">
+                      {act.eventTitle}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      {act.complaintTitle} • {act.location}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </GovernmentLayout>

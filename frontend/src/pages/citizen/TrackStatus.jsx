@@ -22,6 +22,7 @@ import {
   Printer,
   RotateCcw,
   AlertTriangle,
+  GitMerge,
 } from "lucide-react";
 import CitizenLayout from "../../components/citizen/CitizenLayout";
 import { useLanguage } from "../../context/LanguageContext";
@@ -30,6 +31,7 @@ import { Badge } from "../../components/ui/Input";
 import complaintService from "../../services/complaintService";
 import departmentService from "../../services/departmentService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
+import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 
 export function TrackStatus() {
   const { t } = useLanguage();
@@ -599,6 +601,33 @@ export function TrackStatus() {
                       </p>
                     </div>
                   )}
+
+                  {(() => {
+                    const trackMerge = getMergedComplaintInfo(selectedComplaint);
+                    if (!trackMerge.hasMerged) return null;
+                    return (
+                      <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-1.5">
+                        <span className="text-purple-700 font-bold uppercase text-[10px] inline-flex items-center gap-1">
+                          <GitMerge className="h-3 w-3" />
+                          <span>Merged Citizen Complaints</span>
+                        </span>
+                        <p className="font-bold text-purple-900 mt-0.5">
+                          {trackMerge.badgeLabel}
+                        </p>
+                        <div className="space-y-1 pt-1">
+                          {trackMerge.contributors.map((entry, idx) => (
+                            <p key={idx} className="text-[11px] text-slate-700">
+                              <strong className={entry.isPrimary ? "text-blue-700" : "text-purple-700"}>
+                                {entry.complaintId}
+                              </strong>
+                              {" — "}
+                              {entry.citizenName}
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
                   <div>
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">

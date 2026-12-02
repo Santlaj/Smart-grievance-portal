@@ -200,6 +200,11 @@ const submitComplaint = async (req, res) => {
         const existingMatch = activeCandidates.find((c) => areSameComplaints(c, candidatePreview));
         if (existingMatch) {
           const primaryCode = existingMatch.complaintNumber || `#GRV-${String(existingMatch._id).slice(-5).toUpperCase()}`;
+          let incomingCode = complaintNumber;
+          while (incomingCode === primaryCode) {
+            incomingCode = `GRV${Math.floor(100 + Math.random() * 900)}`;
+          }
+
           existingMatch.coCitizens = Array.isArray(existingMatch.coCitizens) ? existingMatch.coCitizens : [];
           const primaryOwnerId = String(existingMatch.citizen?._id || existingMatch.citizen || "");
           if (
@@ -211,7 +216,7 @@ const submitComplaint = async (req, res) => {
 
           existingMatch.mergedReports = Array.isArray(existingMatch.mergedReports) ? existingMatch.mergedReports : [];
           existingMatch.mergedReports.push({
-            originalComplaintNumber: primaryCode,
+            originalComplaintNumber: incomingCode,
             citizen: req.user._id,
             citizenName: req.user.name || "Citizen",
             citizenEmail: req.user.email || "",
@@ -222,9 +227,9 @@ const submitComplaint = async (req, res) => {
 
           existingMatch.timeline = Array.isArray(existingMatch.timeline) ? existingMatch.timeline : [];
           existingMatch.timeline.push({
-            title: `Auto-Merged Citizen Report into ${primaryCode}`,
+            title: `Auto-Merged ${incomingCode} with ${primaryCode}`,
             timestamp: new Date(),
-            description: `${req.user.name || "A citizen"} submitted a matching grievance ("${title.trim()}"). Auto-merged under shared ID ${primaryCode}.`,
+            description: `${req.user.name || "A citizen"} submitted matching grievance ${incomingCode} ("${title.trim()}"). Auto-merged with ${primaryCode}.`,
             completed: true,
           });
 
@@ -233,13 +238,13 @@ const submitComplaint = async (req, res) => {
 
           await createNotification({
             userId: req.user._id,
-            message: `Your grievance ("${title.trim()}") matched an existing active report and was auto-merged under shared ID #${primaryCode}.`,
+            message: `Your grievance ${incomingCode} ("${title.trim()}") matched existing report ${primaryCode} and was merged with ${primaryCode}.`,
             type: "Complaint",
           });
           if (existingMatch.assignedOfficer) {
             await createNotification({
               userId: existingMatch.assignedOfficer,
-              message: `Another citizen reported the same issue and was auto-merged into #${primaryCode}.`,
+              message: `New citizen grievance ${incomingCode} matched and was auto-merged with ${primaryCode}.`,
               type: "Complaint",
             });
           }
@@ -250,7 +255,17 @@ const submitComplaint = async (req, res) => {
             .populate("department", "departmentName slaHours slaLabel")
             .populate("assignedOfficer", "name email");
 
-          return res.status(201).json(populatedMatch || existingMatch);
+          const responsePayload = populatedMatch
+            ? typeof populatedMatch.toObject === "function"
+              ? populatedMatch.toObject()
+              : populatedMatch
+            : existingMatch;
+
+          return res.status(201).json({
+            ...responsePayload,
+            autoMergedFrom: incomingCode,
+            autoMergedInto: primaryCode,
+          });
         }
       }
 
@@ -507,6 +522,11 @@ const submitComplaint = async (req, res) => {
       if (existingMemMatch) {
         const primaryCode =
           existingMemMatch.complaintNumber || `#GRV-${String(existingMemMatch._id).slice(-5).toUpperCase()}`;
+        let incomingCode = newComplaint.complaintNumber;
+        while (incomingCode === primaryCode) {
+          incomingCode = `GRV${Math.floor(100 + Math.random() * 900)}`;
+        }
+
         existingMemMatch.coCitizens = Array.isArray(existingMemMatch.coCitizens) ? existingMemMatch.coCitizens : [];
         const primaryOwnerId = String(existingMemMatch.citizen?._id || existingMemMatch.citizen || "");
         if (
@@ -524,7 +544,7 @@ const submitComplaint = async (req, res) => {
           ? existingMemMatch.mergedReports
           : [];
         existingMemMatch.mergedReports.push({
-          originalComplaintNumber: primaryCode,
+          originalComplaintNumber: incomingCode,
           citizen: req.user._id,
           citizenName: req.user.name || "Citizen",
           citizenEmail: req.user.email || "",
@@ -535,20 +555,24 @@ const submitComplaint = async (req, res) => {
 
         existingMemMatch.timeline = Array.isArray(existingMemMatch.timeline) ? existingMemMatch.timeline : [];
         existingMemMatch.timeline.push({
-          title: `Auto-Merged Citizen Report into ${primaryCode}`,
+          title: `Auto-Merged ${incomingCode} with ${primaryCode}`,
           timestamp: new Date().toISOString(),
-          description: `${req.user.name || "A citizen"} submitted a matching grievance ("${newComplaint.title}"). Auto-merged under shared ID ${primaryCode}.`,
+          description: `${req.user.name || "A citizen"} submitted matching grievance ${incomingCode} ("${newComplaint.title}"). Auto-merged with ${primaryCode}.`,
           completed: true,
         });
 
         persistComplaints();
         await createNotification({
           userId: req.user._id,
-          message: `Your grievance ("${newComplaint.title}") matched an existing active report and was auto-merged under shared ID #${primaryCode}.`,
+          message: `Your grievance ${incomingCode} ("${newComplaint.title}") matched existing report ${primaryCode} and was merged with ${primaryCode}.`,
           type: "Complaint",
         });
 
-        return res.status(201).json(existingMemMatch);
+        return res.status(201).json({
+          ...existingMemMatch,
+          autoMergedFrom: incomingCode,
+          autoMergedInto: primaryCode,
+        });
       }
     }
 

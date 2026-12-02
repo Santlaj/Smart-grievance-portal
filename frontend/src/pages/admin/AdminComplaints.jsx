@@ -28,6 +28,7 @@ import { Badge, Input, Label } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
 import departmentService from "../../services/departmentService";
+import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 
 export function AdminComplaints() {
   const { t } = useLanguage();
@@ -261,6 +262,7 @@ export function AdminComplaints() {
               const deptName = typeof c.department === "object" ? c.department?.departmentName : c.department || "General";
               const officerName = typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : null;
               const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
+              const mergeInfo = getMergedComplaintInfo(c);
 
               return (
                 <div
@@ -269,12 +271,12 @@ export function AdminComplaints() {
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-black text-blue-700 text-sm">{code}</span>
-                        {(c.coCitizens?.length > 0 || c.mergedReports?.length > 0) && (
+                        {mergeInfo.hasMerged && (
                           <span className="inline-flex items-center gap-1 rounded-full bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-[10px] font-bold">
                             <GitMerge className="h-3 w-3" />
-                            Merged ({1 + (c.mergedReports?.length || c.coCitizens?.length || 0)})
+                            <span>{mergeInfo.badgeLabel}</span>
                           </span>
                         )}
                       </div>
@@ -399,26 +401,42 @@ export function AdminComplaints() {
                 heightClass="h-44"
               />
 
-              {Array.isArray(inspectModal.mergedReports) && inspectModal.mergedReports.length > 0 && (
-                <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3.5 space-y-2 text-xs">
-                  <div className="flex items-center gap-1.5 font-extrabold text-purple-900">
-                    <GitMerge className="h-3.5 w-3.5 text-purple-600" />
-                    <span>Merged Duplicate Reports ({inspectModal.mergedReports.length})</span>
+              {(() => {
+                const inspectMerge = getMergedComplaintInfo(inspectModal);
+                if (!inspectMerge.hasMerged) return null;
+                return (
+                  <div className="rounded-xl border border-purple-200 bg-purple-50/60 p-3.5 space-y-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-purple-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        <GitMerge className="h-3.5 w-3.5 text-purple-600" />
+                        <span>{inspectMerge.badgeLabel}</span>
+                      </span>
+                      <span className="text-[10px] font-bold text-purple-700">
+                        Shared ID: {inspectMerge.primaryId}
+                      </span>
+                    </div>
+                    <div className="space-y-1.5">
+                      {inspectMerge.contributors.map((entry, idx) => (
+                        <div key={idx} className="rounded-lg bg-white border border-purple-100 p-2.5 text-[11px]">
+                          <p className="font-bold text-slate-900">
+                            <span className={entry.isPrimary ? "text-blue-700" : "text-purple-700"}>
+                              {entry.complaintId}
+                            </span>
+                            {" — "}
+                            {entry.citizenName}
+                            <span className="ml-1.5 text-[10px] font-semibold text-slate-500">
+                              ({entry.isPrimary ? "Primary" : `Merged into ${inspectMerge.primaryId}`})
+                            </span>
+                          </p>
+                          <p className="text-slate-500">
+                            {entry.title}{entry.citizenEmail ? ` • ${entry.citizenEmail}` : ""}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div className="space-y-1.5">
-                    {inspectModal.mergedReports.map((rep, idx) => (
-                      <div key={idx} className="rounded-lg bg-white border border-purple-100 p-2.5 text-[11px]">
-                        <p className="font-bold text-slate-900">
-                          {rep.originalComplaintNumber || "Merged Report"} — {rep.title}
-                        </p>
-                        <p className="text-slate-500">
-                          Filed by {rep.citizenName || "Citizen"}{rep.citizenEmail ? ` (${rep.citizenEmail})` : ""}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {(inspectModal.image || inspectModal.resolutionImage) && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
