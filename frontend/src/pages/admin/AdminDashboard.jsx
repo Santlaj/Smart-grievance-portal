@@ -24,6 +24,7 @@ import {
   Sparkles,
   Megaphone,
   UserPlus,
+  GitMerge,
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
@@ -55,17 +56,44 @@ export function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [activeGraphTab, setActiveGraphTab] = useState("departments"); // "departments" | "officers"
+  const [autoMergeEnabled, setAutoMergeEnabled] = useState(false);
+  const [savingAutoMerge, setSavingAutoMerge] = useState(false);
 
   const loadStats = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getStats();
+      const [data, settingsData] = await Promise.all([
+        adminService.getStats(),
+        adminService.getSettings().catch(() => null),
+      ]);
       setStats(data);
+      if (settingsData && typeof settingsData.autoMergeEnabled === "boolean") {
+        setAutoMergeEnabled(settingsData.autoMergeEnabled);
+      }
     } catch (err) {
       console.error("Admin stats error:", err);
       toast.error("Failed to load live administrative statistics.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleToggleAutoMerge = async () => {
+    const nextValue = !autoMergeEnabled;
+    setSavingAutoMerge(true);
+    try {
+      const res = await adminService.updateSettings({ autoMergeEnabled: nextValue });
+      setAutoMergeEnabled(Boolean(res?.autoMergeEnabled));
+      toast.success(
+        res?.message || (nextValue ? "Auto-Merge enabled." : "Auto-Merge disabled.")
+      );
+      if ((res?.mergedCount || 0) > 0) {
+        await loadStats();
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Could not update Auto-Merge setting.");
+    } finally {
+      setSavingAutoMerge(false);
     }
   };
 
@@ -150,6 +178,51 @@ export function AdminDashboard() {
               </Link>
             </Button>
           </div>
+        </div>
+
+        {/* ================= AUTO-MERGE SETTING BAR ================= */}
+        <div className="rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start sm:items-center gap-3">
+            <span
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl border ${
+                autoMergeEnabled
+                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  : "bg-slate-100 text-slate-600 border-slate-200"
+              }`}
+            >
+              <GitMerge className="h-4 w-4" />
+            </span>
+            <div>
+              <p className="text-xs sm:text-sm font-extrabold text-slate-900">
+                Auto-Merge Duplicate Complaints
+              </p>
+              <p className="text-[11px] text-slate-500">
+                {autoMergeEnabled
+                  ? "ON — Matching complaints in the same area automatically merge under one shared ID visible to all citizens."
+                  : "OFF — Department officers review and merge matching complaints manually in their queue."}
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            role="switch"
+            aria-checked={autoMergeEnabled}
+            disabled={savingAutoMerge}
+            onClick={handleToggleAutoMerge}
+            className={`inline-flex items-center gap-2.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold border transition cursor-pointer shrink-0 ${
+              autoMergeEnabled
+                ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+                : "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200"
+            } ${savingAutoMerge ? "opacity-60 cursor-not-allowed" : ""}`}
+          >
+            <span
+              className={`h-2.5 w-2.5 rounded-full ${
+                autoMergeEnabled ? "bg-white" : "bg-slate-400"
+              }`}
+            />
+            <span>{savingAutoMerge ? "Saving..." : autoMergeEnabled ? "ON" : "OFF"}</span>
+          </button>
         </div>
 
         {/* ================= 2. EXECUTIVE KPI CARDS ================= */}

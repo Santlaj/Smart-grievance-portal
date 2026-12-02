@@ -77,7 +77,7 @@ const getAssignedComplaints = async (req, res) => {
 
     if (getIsConnected()) {
       const officer = isSupervisorOrAdmin ? null : await User.findById(req.user._id).select("department").lean();
-      const cacheKey = `officer:assigned:${req.user.role}:${officer?.department || req.user._id}`;
+      const cacheKey = `officer:assigned:${req.user.role}:${req.user._id}:${officer?.department || "none"}`;
 
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
         let query = {
@@ -96,7 +96,7 @@ const getAssignedComplaints = async (req, res) => {
 
         return Complaint.find(query)
           .populate("citizen", "name email")
-          .populate("coCitizens", "name email")
+          .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -171,7 +171,7 @@ const getClosedHistory = async (req, res) => {
 
         return Complaint.find(query)
           .populate("citizen", "name email")
-          .populate("coCitizens", "name email")
+          .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ closedAt: -1, updatedAt: -1 })
@@ -455,7 +455,7 @@ const updateComplaintStatus = async (req, res) => {
 
       const populated = await Complaint.findById(complaint._id)
         .populate("citizen", "name email")
-        .populate("coCitizens", "name email")
+        .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
         .populate("department", "departmentName slaHours slaLabel")
         .populate("assignedOfficer", "name email");
 

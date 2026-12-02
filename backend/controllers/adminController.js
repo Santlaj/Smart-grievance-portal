@@ -9,7 +9,8 @@ const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore"
 const { inMemoryUsers } = require("./authController");
 const { inMemoryDepartments } = require("./departmentController");
 const { createNotification } = require("./notificationController");
-const { findDuplicateGroups } = require("../utils/complaintMerge");
+const { findDuplicateGroups, getDepartmentDivision } = require("../utils/complaintMerge");
+const { getAutoMergeEnabled, setAutoMergeEnabled } = require("../lib/systemSettings");
 const {
   getCache,
   setCache,
@@ -339,7 +340,7 @@ const getAllComplaints = async (req, res) => {
 
         return Complaint.find(filter)
           .populate("citizen", "name email")
-          .populate("coCitizens", "name email")
+          .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -1016,6 +1017,15 @@ function mergePairInMemory(primary, duplicate) {
   return { primaryId: primary._id, primaryCode, mergedCode: dupCode };
 }
 
+function filterListByOfficerScope(list, user) {
+  if (!user || user.role === "admin") return list;
+  const userDeptName =
+    typeof user.department === "object" ? user.department?.departmentName : user.department;
+  if (!userDeptName) return list;
+  const officerDivision = getDepartmentDivision({ department: userDeptName });
+  return list.filter((c) => getDepartmentDivision(c) === officerDivision);
+}
+
 const getDuplicateSuggestions = async (req, res) => {
   try {
     let activeList = [];
@@ -1035,7 +1045,8 @@ const getDuplicateSuggestions = async (req, res) => {
       );
     }
 
-    const groups = findDuplicateGroups(activeList).map((g) => ({
+    const scopedList = filterListByOfficerScope(activeList, req.user);
+    const groups = findDuplicateGroups(scopedList).map((g) => ({
       primary: {
         _id: g.primary._id,
         complaintNumber: g.primary.complaintNumber,
@@ -1076,7 +1087,8 @@ const mergeComplaints = async (req, res) => {
           .populate("department", "departmentName")
           .sort({ createdAt: 1 });
 
-        const groups = findDuplicateGroups(activeList);
+        const scopedList = filterListByOfficerScope(activeList, req.user);
+        const groups = findDuplicateGroups(scopedList);
         const merged = [];
 
         for (const group of groups) {
@@ -1118,7 +1130,7 @@ const mergeComplaints = async (req, res) => {
       const result = await mergePairInMongo(primary, duplicate);
       const populated = await Complaint.findById(primary._id)
         .populate("citizen", "name email")
-        .populate("coCitizens", "name email")
+        .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
         .populate("department", "departmentName")
         .populate("assignedOfficer", "name email");
 
@@ -1132,7 +1144,8 @@ const mergeComplaints = async (req, res) => {
 
     // In-memory fallback
     if (autoMerge) {
-      const groups = findDuplicateGroups(inMemoryComplaints);
+      const scopedMemList = filterListByOfficerScope(inMemoryComplaints, req.user);
+      const groups = findDuplicateGroups(scopedMemList);
       const merged = [];
       for (const group of groups) {
         for (const dup of group.duplicates) {
@@ -1180,12 +1193,78 @@ const mergeComplaints = async (req, res) => {
   }
 };
 
+// ====================== System Settings (Auto-Merge Toggle) ======================
+const getAdminSettings = async (req, res) => {
+  try {
+    const autoMergeEnabled = await getAutoMergeEnabled();
+    return res.status(200).json({ autoMergeEnabled });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
+const updateAdminSettings = async (req, res) => {
+  try {
+    const { autoMergeEnabled } = req.body || {};
+    if (typeof autoMergeEnabled !== "boolean") {
+      return res.status(400).json({ message: "autoMergeEnabled boolean is required." });
+    }
+
+    const updatedValue = await setAutoMergeEnabled(autoMergeEnabled);
+    let mergedCount = 0;
+
+    if (updatedValue) {
+      if (getIsConnected()) {
+        const activeList = await Complaint.find({
+          isMerged: { $ne: true },
+          isClosed: { $ne: true },
+          status: { $nin: ["Closed", "Rejected"] },
+        })
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .sort({ createdAt: 1 });
+
+        const groups = findDuplicateGroups(activeList);
+        for (const group of groups) {
+          for (const dup of group.duplicates) {
+            const result = await mergePairInMongo(group.primary, dup);
+            if (result) mergedCount++;
+          }
+        }
+      } else {
+        const groups = findDuplicateGroups(inMemoryComplaints);
+        for (const group of groups) {
+          for (const dup of group.duplicates) {
+            const result = mergePairInMemory(group.primary, dup);
+            if (result) mergedCount++;
+          }
+        }
+        if (mergedCount > 0) persistComplaints();
+      }
+    }
+
+    return res.status(200).json({
+      autoMergeEnabled: updatedValue,
+      mergedCount,
+      message: updatedValue
+        ? mergedCount > 0
+          ? `Auto-Merge enabled. Merged ${mergedCount} existing duplicate complaint${mergedCount === 1 ? "" : "s"}.`
+          : "Auto-Merge enabled for incoming duplicate complaints."
+        : "Auto-Merge disabled. Officers will review and merge duplicates manually.",
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message });
+  }
+};
+
 module.exports = {
   getAdminStats,
   assignOfficer,
   getAllComplaints,
   getDuplicateSuggestions,
   mergeComplaints,
+  getAdminSettings,
+  updateAdminSettings,
   getAllUsers,
   createOfficer,
   updateOfficer,

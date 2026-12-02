@@ -10,6 +10,8 @@ const { assertOwnedUpload, getImageDataUrl, isStorageKey } = require("../lib/clo
 const { getOrSetCache, invalidateComplaintCaches } = require("../lib/redisCache");
 const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore");
 const { detectLanguage, translateComplaint } = require("../utils/translationService");
+const { getAutoMergeEnabled } = require("../lib/systemSettings");
+const { areSameComplaints } = require("../utils/complaintMerge");
 
 // Helper to check citizen ownership matching either user._id or email
 const isCitizenMatch = (citizenField, user) => {
@@ -176,6 +178,85 @@ const submitComplaint = async (req, res) => {
       }
 
       const complaintNumber = `GRV${Math.floor(100 + Math.random() * 900)}`;
+
+      // Auto-Merge if enabled in Admin Dashboard settings
+      if (await getAutoMergeEnabled()) {
+        const activeCandidates = await Complaint.find({
+          isMerged: { $ne: true },
+          isClosed: { $ne: true },
+          status: { $nin: ["Closed", "Rejected"] },
+        })
+          .populate("citizen", "name email")
+          .populate("department", "departmentName")
+          .sort({ createdAt: 1 });
+
+        const candidatePreview = {
+          _id: "pending_new",
+          title: title.trim(),
+          description: description.trim(),
+          category: aiValidation.detectedCategory || category || "General",
+          department: departmentRecord,
+          location: location || "Not specified",
+          coordinates: validCoordinates,
+          evidenceAnalysis: aiValidation.evidenceAnalysis,
+        };
+
+        const existingMatch = activeCandidates.find((c) => areSameComplaints(c, candidatePreview));
+        if (existingMatch) {
+          const primaryCode = existingMatch.complaintNumber || `#GRV-${String(existingMatch._id).slice(-5).toUpperCase()}`;
+          existingMatch.coCitizens = Array.isArray(existingMatch.coCitizens) ? existingMatch.coCitizens : [];
+          const primaryOwnerId = String(existingMatch.citizen?._id || existingMatch.citizen || "");
+          if (
+            String(req.user._id) !== primaryOwnerId &&
+            !existingMatch.coCitizens.some((co) => String(co?._id || co) === String(req.user._id))
+          ) {
+            existingMatch.coCitizens.push(req.user._id);
+          }
+
+          existingMatch.mergedReports = Array.isArray(existingMatch.mergedReports) ? existingMatch.mergedReports : [];
+          existingMatch.mergedReports.push({
+            originalComplaintNumber: primaryCode,
+            citizen: req.user._id,
+            citizenName: req.user.name || "Citizen",
+            citizenEmail: req.user.email || "",
+            title: title.trim(),
+            description: description.trim(),
+            submittedAt: new Date(),
+          });
+
+          existingMatch.timeline = Array.isArray(existingMatch.timeline) ? existingMatch.timeline : [];
+          existingMatch.timeline.push({
+            title: `Auto-Merged Citizen Report into ${primaryCode}`,
+            timestamp: new Date(),
+            description: `${req.user.name || "A citizen"} submitted a matching grievance ("${title.trim()}"). Auto-merged under shared ID ${primaryCode}.`,
+            completed: true,
+          });
+
+          await existingMatch.save();
+          await invalidateComplaintCaches(existingMatch._id);
+
+          await createNotification({
+            userId: req.user._id,
+            message: `Your grievance ("${title.trim()}") matched an existing active report and was auto-merged under shared ID #${primaryCode}.`,
+            type: "Complaint",
+          });
+          if (existingMatch.assignedOfficer) {
+            await createNotification({
+              userId: existingMatch.assignedOfficer,
+              message: `Another citizen reported the same issue and was auto-merged into #${primaryCode}.`,
+              type: "Complaint",
+            });
+          }
+
+          const populatedMatch = await Complaint.findById(existingMatch._id)
+            .populate("citizen", "name email")
+            .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
+            .populate("department", "departmentName slaHours slaLabel")
+            .populate("assignedOfficer", "name email");
+
+          return res.status(201).json(populatedMatch || existingMatch);
+        }
+      }
 
       // Multilingual script detection & automated English translation pipeline
       const detectedLanguage = detectLanguage(`${title} ${description}`);
@@ -425,6 +506,64 @@ const submitComplaint = async (req, res) => {
       updatedAt: new Date().toISOString(),
     };
 
+    if (await getAutoMergeEnabled()) {
+      const existingMemMatch = inMemoryComplaints.find(
+        (c) =>
+          !c.isMerged &&
+          !c.isClosed &&
+          c.status !== "Closed" &&
+          c.status !== "Rejected" &&
+          areSameComplaints(c, newComplaint)
+      );
+
+      if (existingMemMatch) {
+        const primaryCode =
+          existingMemMatch.complaintNumber || `#GRV-${String(existingMemMatch._id).slice(-5).toUpperCase()}`;
+        existingMemMatch.coCitizens = Array.isArray(existingMemMatch.coCitizens) ? existingMemMatch.coCitizens : [];
+        const primaryOwnerId = String(existingMemMatch.citizen?._id || existingMemMatch.citizen || "");
+        if (
+          String(req.user._id) !== primaryOwnerId &&
+          !existingMemMatch.coCitizens.some((co) => String(co?._id || co) === String(req.user._id))
+        ) {
+          existingMemMatch.coCitizens.push({
+            _id: req.user._id,
+            name: req.user.name,
+            email: req.user.email,
+          });
+        }
+
+        existingMemMatch.mergedReports = Array.isArray(existingMemMatch.mergedReports)
+          ? existingMemMatch.mergedReports
+          : [];
+        existingMemMatch.mergedReports.push({
+          originalComplaintNumber: primaryCode,
+          citizen: req.user._id,
+          citizenName: req.user.name || "Citizen",
+          citizenEmail: req.user.email || "",
+          title: newComplaint.title,
+          description: newComplaint.description,
+          submittedAt: new Date().toISOString(),
+        });
+
+        existingMemMatch.timeline = Array.isArray(existingMemMatch.timeline) ? existingMemMatch.timeline : [];
+        existingMemMatch.timeline.push({
+          title: `Auto-Merged Citizen Report into ${primaryCode}`,
+          timestamp: new Date().toISOString(),
+          description: `${req.user.name || "A citizen"} submitted a matching grievance ("${newComplaint.title}"). Auto-merged under shared ID ${primaryCode}.`,
+          completed: true,
+        });
+
+        persistComplaints();
+        await createNotification({
+          userId: req.user._id,
+          message: `Your grievance ("${newComplaint.title}") matched an existing active report and was auto-merged under shared ID #${primaryCode}.`,
+          type: "Complaint",
+        });
+
+        return res.status(201).json(existingMemMatch);
+      }
+    }
+
     inMemoryComplaints.unshift(newComplaint);
     persistComplaints();
     return res.status(201).json(newComplaint);
@@ -458,7 +597,7 @@ const getMyComplaints = async (req, res) => {
 
         return Complaint.find({ $and: andConditions })
           .populate("citizen", "name email")
-          .populate("coCitizens", "name email")
+          .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
           .populate("department", "departmentName")
           .populate("assignedOfficer", "name email")
           .sort({ createdAt: -1 })
@@ -493,14 +632,14 @@ const getComplaintById = async (req, res) => {
       const { data } = await getOrSetCache(`complaint:${req.params.id}`, 45, async () => {
         let doc = await Complaint.findById(req.params.id)
           .populate("citizen", "name email")
-          .populate("coCitizens", "name email")
+          .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
           .populate("department", "departmentName slaHours slaLabel")
           .populate("assignedOfficer", "name email")
           .lean();
         if (doc && doc.isMerged && doc.mergedInto) {
           const primaryDoc = await Complaint.findById(doc.mergedInto)
             .populate("citizen", "name email")
-            .populate("coCitizens", "name email")
+            .populate({ path: "coCitizens", select: "name email", strictPopulate: false })
             .populate("department", "departmentName slaHours slaLabel")
             .populate("assignedOfficer", "name email")
             .lean();

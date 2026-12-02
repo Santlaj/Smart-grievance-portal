@@ -271,6 +271,7 @@ const complaintSchema = new mongoose.Schema(
   {
     timestamps: true,
     strict: false,
+    strictPopulate: false,
   }
 );
 
@@ -278,4 +279,7 @@ complaintSchema.index({ citizen: 1, createdAt: -1 });
 complaintSchema.index({ department: 1, isClosed: 1, status: 1, createdAt: -1 });
 complaintSchema.index({ assignedOfficer: 1, isClosed: 1, status: 1, createdAt: -1 });
 
+if (process.env.NODE_ENV !== "production" && mongoose.models.Complaint) {
+  delete mongoose.models.Complaint;
+}
 module.exports = mongoose.models.Complaint || mongoose.model("Complaint", complaintSchema);

@@ -58,6 +58,16 @@ export const complaintService = {
     return response.data;
   },
 
+  getOfficerDuplicateSuggestions: async () => {
+    const response = await api.get("/officer/merge-complaints");
+    return response.data;
+  },
+
+  mergeOfficerComplaints: async (payload) => {
+    const response = await api.post("/officer/merge-complaints", payload);
+    return response.data;
+  },
+
   // Admin / Supervisory
   getAllComplaints: async (params = {}) => {
     const response = await api.get("/admin/complaints", { params });

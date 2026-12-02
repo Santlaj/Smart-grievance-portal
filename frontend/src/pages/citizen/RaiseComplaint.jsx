@@ -14,7 +14,6 @@ import {
   FileText,
   Building2,
   Save,
-  Lock,
   Plus,
   LocateFixed,
 } from "lucide-react";
@@ -446,7 +445,7 @@ export function RaiseComplaint() {
 
   return (
     <CitizenLayout>
-      <div className="max-w-6xl mx-auto space-y-5">
+      <div className="max-w-6xl mx-auto space-y-5 pb-20">
         {/* ================= HEADER + 3-STEP PROGRESS BAR ================= */}
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -812,13 +811,8 @@ export function RaiseComplaint() {
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200/80 px-5 py-3.5 shadow-2xs">
-            <p className="text-xs text-slate-500 flex items-center gap-1.5">
-              <Lock className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>All submissions and GPS coordinates are logged for verification.</span>
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto justify-end">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200/80 px-5 py-3.5 sm:pr-48 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2.5">
               <Button
                 type="button"
                 variant="outline"
@@ -836,15 +830,16 @@ export function RaiseComplaint() {
                 <Save className="h-3.5 w-3.5" />
                 <span>Save as Draft</span>
               </Button>
-              <Button
-                type="submit"
-                disabled={submitting}
-                className="h-9 px-5 bg-[#0E1B38] hover:bg-[#162544] text-white text-xs font-bold rounded-xl shadow-xs gap-1.5 cursor-pointer"
-              >
-                <span>{submitting ? "Submitting & Auto-Routing…" : "Submit Complaint"}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Button>
             </div>
+
+            <Button
+              type="submit"
+              disabled={submitting}
+              className="h-9 px-5 bg-[#0E1B38] hover:bg-[#162544] text-white text-xs font-bold rounded-xl shadow-xs gap-1.5 cursor-pointer self-start sm:self-auto"
+            >
+              <span>{submitting ? "Submitting & Auto-Routing…" : "Submit Complaint"}</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Button>
           </div>
         </form>
       </div>

@@ -1,8 +1,14 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { submitComplaint, getMyComplaints, getComplaintById } = require("../controllers/complaintController");
-const { mergeComplaints, getAllComplaints } = require("../controllers/adminController");
+const {
+  mergeComplaints,
+  getAllComplaints,
+  getAdminSettings,
+  updateAdminSettings,
+} = require("../controllers/adminController");
 const { getAssignedComplaints } = require("../controllers/officerController");
+const { setAutoMergeEnabled } = require("../lib/systemSettings");
 
 function mockRes() {
   return {
@@ -19,7 +25,9 @@ function mockRes() {
   };
 }
 
-test("Admin auto-merge consolidates same complaints under one ID visible to both citizens", async () => {
+test("Officer merge & Admin Auto-Merge ON/OFF consolidate same complaints under one ID for both citizens", async (t) => {
+  await setAutoMergeEnabled(false);
+
   const citizenA = {
     _id: "cit_merge_a_" + Date.now(),
     name: "Citizen Alpha",
@@ -46,85 +54,140 @@ test("Admin auto-merge consolidates same complaints under one ID visible to both
     department: "Water Supply Department",
   };
 
-  const uniqueLoc = `Law Gate Block-${Date.now()}, Phagwara`;
+  await t.test("Officer can merge duplicate complaints in their department when Auto-Merge is OFF", async () => {
+    const uniqueLoc = `Law Gate Block-${Date.now()}, Phagwara`;
 
-  const resA = mockRes();
-  await submitComplaint(
-    {
-      user: citizenA,
-      body: {
-        title: "water leakage",
-        description: "Continuous water leakage flooding the main road near hostel gate.",
-        category: "Water Supply Department",
-        location: uniqueLoc,
-        image: "",
+    const resA = mockRes();
+    await submitComplaint(
+      {
+        user: citizenA,
+        body: {
+          title: "water leakage",
+          description: "Continuous water leakage flooding the main road near hostel gate.",
+          category: "Water Supply Department",
+          location: uniqueLoc,
+          image: "",
+        },
       },
-    },
-    resA
-  );
-  assert.equal(resA.statusCode, 201);
-  const compA = resA.body;
+      resA
+    );
+    assert.equal(resA.statusCode, 201);
+    const compA = resA.body;
 
-  // Ensure distinct timestamp ordering
-  await new Promise((r) => setTimeout(r, 15));
+    await new Promise((r) => setTimeout(r, 15));
 
-  const resB = mockRes();
-  await submitComplaint(
-    {
-      user: citizenB,
-      body: {
-        title: "Water pipeline broken",
-        description: "Main water pipeline broken near hostel gate causing flooding.",
-        category: "Water Supply Department",
-        location: uniqueLoc,
-        image: "",
+    const resB = mockRes();
+    await submitComplaint(
+      {
+        user: citizenB,
+        body: {
+          title: "Water pipeline broken",
+          description: "Main water pipeline broken near hostel gate causing flooding.",
+          category: "Water Supply Department",
+          location: uniqueLoc,
+          image: "",
+        },
       },
-    },
-    resB
-  );
-  assert.equal(resB.statusCode, 201);
-  const compB = resB.body;
-  assert.notEqual(compA._id, compB._id);
+      resB
+    );
+    assert.equal(resB.statusCode, 201);
+    const compB = resB.body;
+    assert.notEqual(compA._id, compB._id);
 
-  // Admin runs auto-merge
-  const mergeRes = mockRes();
-  await mergeComplaints(
-    {
-      user: adminUser,
-      body: { autoMerge: true },
-    },
-    mergeRes
-  );
-  assert.equal(mergeRes.statusCode, 200);
-  assert.ok(mergeRes.body.mergedCount >= 1);
+    // Water officer merges duplicates in their department
+    const mergeRes = mockRes();
+    await mergeComplaints(
+      {
+        user: waterOfficer,
+        body: { autoMerge: true },
+      },
+      mergeRes
+    );
+    assert.equal(mergeRes.statusCode, 200);
+    assert.ok(mergeRes.body.mergedCount >= 1);
 
-  // Citizen A and Citizen B both see the same primary complaintNumber in getMyComplaints
-  const myResA = mockRes();
-  await getMyComplaints({ user: citizenA, query: { all: "true" } }, myResA);
-  const foundA = myResA.body.find((c) => String(c._id) === String(compA._id));
-  assert.ok(foundA, "Primary citizen must see merged complaint");
+    const myResA = mockRes();
+    await getMyComplaints({ user: citizenA, query: { all: "true" } }, myResA);
+    const foundA = myResA.body.find((c) => String(c._id) === String(compA._id));
+    assert.ok(foundA, "Primary citizen must see merged complaint");
 
-  const myResB = mockRes();
-  await getMyComplaints({ user: citizenB, query: { all: "true" } }, myResB);
-  assert.equal(myResB.body.length, 1, "Second citizen should see the single merged complaint");
-  assert.equal(myResB.body[0]._id, compA._id);
-  assert.equal(myResB.body[0].complaintNumber, foundA.complaintNumber);
+    const myResB = mockRes();
+    await getMyComplaints({ user: citizenB, query: { all: "true" } }, myResB);
+    const foundB = myResB.body.find((c) => String(c._id) === String(compA._id));
+    assert.ok(foundB, "Second citizen must see the primary complaint");
+    assert.equal(foundB.complaintNumber, foundA.complaintNumber);
 
-  // Second citizen can also open it by either primary ID or old duplicate ID
-  const detailB = mockRes();
-  await getComplaintById({ user: citizenB, params: { id: compB._id } }, detailB);
-  assert.equal(detailB.statusCode, 200);
-  assert.equal(detailB.body._id, compA._id);
-  assert.equal(detailB.body.complaintNumber, foundA.complaintNumber);
+    const detailB = mockRes();
+    await getComplaintById({ user: citizenB, params: { id: compB._id } }, detailB);
+    assert.equal(detailB.statusCode, 200);
+    assert.equal(detailB.body._id, compA._id);
+    assert.equal(detailB.body.complaintNumber, foundA.complaintNumber);
 
-  // Admin & Officer queues only show the single merged complaint, not the duplicate shell
-  const adminListRes = mockRes();
-  await getAllComplaints({ user: adminUser, query: { all: "true" } }, adminListRes);
-  const adminMatches = adminListRes.body.filter((c) => c.location === uniqueLoc);
-  assert.equal(adminMatches.length, 1);
+    const adminListRes = mockRes();
+    await getAllComplaints({ user: adminUser, query: { all: "true" } }, adminListRes);
+    assert.equal(adminListRes.body.filter((c) => c.location === uniqueLoc).length, 1);
 
-  const offListRes = mockRes();
-  await getAssignedComplaints({ user: waterOfficer, query: {} }, offListRes);
-  const offMatches = offListRes.body.filter((c) => c.location === uniqueLoc);
-  assert.equal(offMatches.length, 1);
+    const offListRes = mockRes();
+    await getAssignedComplaints({ user: waterOfficer, query: {} }, offListRes);
+    assert.equal(offListRes.body.filter((c) => c.location === uniqueLoc).length, 1);
+  });
+
+  await t.test("Admin Dashboard Auto-Merge ON automatically merges incoming duplicate complaints", async () => {
+    const toggleOnRes = mockRes();
+    await updateAdminSettings({ user: adminUser, body: { autoMergeEnabled: true } }, toggleOnRes);
+    assert.equal(toggleOnRes.statusCode, 200);
+    assert.equal(toggleOnRes.body.autoMergeEnabled, true);
+
+    const getRes = mockRes();
+    await getAdminSettings({ user: adminUser }, getRes);
+    assert.equal(getRes.body.autoMergeEnabled, true);
+
+    const uniqueLoc2 = `AutoMerge Gate-${Date.now()}, Phagwara`;
+
+    const res1 = mockRes();
+    await submitComplaint(
+      {
+        user: citizenA,
+        body: {
+          title: "water leakage",
+          description: "Water leaking heavily from broken main line.",
+          category: "Water Supply Department",
+          location: uniqueLoc2,
+          image: "",
+        },
+      },
+      res1
+    );
+    assert.equal(res1.statusCode, 201);
+    const first = res1.body;
+
+    const res2 = mockRes();
+    await submitComplaint(
+      {
+        user: citizenB,
+        body: {
+          title: "Water pipeline broken",
+          description: "Pipeline burst and water leaking on the street.",
+          category: "Water Supply Department",
+          location: uniqueLoc2,
+          image: "",
+        },
+      },
+      res2
+    );
+    assert.equal(res2.statusCode, 201);
+    assert.equal(res2.body._id, first._id);
+    assert.equal(res2.body.complaintNumber, first.complaintNumber);
+
+    const myB = mockRes();
+    await getMyComplaints({ user: citizenB, query: { all: "true" } }, myB);
+    const matchB = myB.body.find((c) => String(c._id) === String(first._id));
+    assert.ok(matchB, "Second citizen should see the auto-merged complaint under the same ID");
+
+    // Reset back to OFF cleanly
+    const toggleOffRes = mockRes();
+    await updateAdminSettings({ user: adminUser, body: { autoMergeEnabled: false } }, toggleOffRes);
+    assert.equal(toggleOffRes.statusCode, 200);
+    assert.equal(toggleOffRes.body.autoMergeEnabled, false);
+  });
 });

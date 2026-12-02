@@ -53,6 +53,16 @@ export const adminService = {
     const response = await api.post("/admin/announcements", payload);
     return response.data;
   },
+
+  getSettings: async () => {
+    const response = await api.get("/admin/settings");
+    return response.data;
+  },
+
+  updateSettings: async (payload) => {
+    const response = await api.put("/admin/settings", payload);
+    return response.data;
+  },
 };
 
 export default adminService;
