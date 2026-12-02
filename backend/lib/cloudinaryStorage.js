@@ -115,7 +115,7 @@ async function getCloudinaryResource(publicId) {
 }
 
 async function assertOwnedUpload({ userId, role, key, purpose }) {
-  uploadAuthorized({ userId, role, key, purpose });
+  await uploadAuthorized({ userId, role, key, purpose });
   await getCloudinaryResource(key);
 }
 

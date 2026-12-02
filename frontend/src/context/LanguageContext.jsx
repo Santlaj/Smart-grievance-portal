@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
 import { LANGUAGES, translations, PHRASE_TO_KEY } from "../translations/translations";
 import assistantService from "../services/assistantService";
+import api from "../utils/api";
 
 const LanguageContext = createContext(null);
 const STORAGE_KEY = "app_language";
@@ -221,6 +222,10 @@ export function LanguageProvider({ children }) {
         localStorage.setItem(STORAGE_KEY, newLang);
         localStorage.setItem(LEGACY_STORAGE_KEY, newLang);
         document.documentElement.lang = newLang;
+        const currentUser = JSON.parse(localStorage.getItem("currentUser") || "null");
+        if (currentUser?.token) {
+          api.put("/auth/profile", { preferredLanguage: newLang }).catch(() => {});
+        }
       } catch {
         // ignore
       }

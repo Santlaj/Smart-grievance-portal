@@ -27,6 +27,7 @@ import GovernmentLayout from "../../components/government/GovernmentLayout";
 import { Button } from "../../components/ui/Button";
 import { Input, Textarea, Label, Badge } from "../../components/ui/Input";
 import announcementService from "../../services/announcementService";
+import departmentService from "../../services/departmentService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 
@@ -45,6 +46,7 @@ export function Announcements() {
   const [civicFilter, setCivicFilter] = useState("all");
 
   // Form State for Civic Broadcast with Auto-Disappear Expiration Time
+  const [departments, setDepartments] = useState([]);
   const [form, setForm] = useState({
     title: "",
     message: "",
@@ -55,14 +57,10 @@ export function Announcements() {
     customExpiresAt: "",
   });
 
-  const categories = [
-    "Roads & Infrastructure",
-    "Water Supply & Drainage",
-    "Sanitation & Waste Management",
-    "Electricity & Power",
-    "Public Health & Safety",
-    "General Civic Notice",
-  ];
+  const categories =
+    departments.length > 0
+      ? [...departments.map((d) => d.departmentName), "General Civic Notice"]
+      : ["General Civic Notice"];
 
   const fetchAnnouncements = async () => {
     try {
@@ -71,7 +69,7 @@ export function Announcements() {
         setAnnouncements(data);
       }
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to load announcements.");
     } finally {
       setLoading(false);
     }
@@ -79,6 +77,18 @@ export function Announcements() {
 
   useEffect(() => {
     fetchAnnouncements();
+    departmentService
+      .getDepartments()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          setDepartments(list);
+          setForm((prev) => ({
+            ...prev,
+            category: list[0].departmentName || prev.category,
+          }));
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const handleCreateAnnouncement = async (e) => {
@@ -695,7 +705,7 @@ export function Announcements() {
                     <span>
                       Issued by:{" "}
                       <strong className="text-slate-600">
-                        {a.createdBy?.name || (isOfficerDirective ? "Anita Deshmukh (Admin HQ)" : "Chief Officer")}
+                        {a.createdBy?.name || (isOfficerDirective ? "Municipal Administration" : "Department Officer")}
                       </strong>
                     </span>
                   </div>

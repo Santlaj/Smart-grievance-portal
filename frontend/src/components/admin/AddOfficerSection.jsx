@@ -6,22 +6,15 @@ import { Input, Label } from "../ui/Input";
 import adminService from "../../services/adminService";
 import departmentService from "../../services/departmentService";
 
-const DEFAULT_DEPARTMENTS = [
-  "Roads & Infrastructure",
-  "Water Supply Department",
-  "Sanitation Department",
-  "Electricity Department",
-  "Public Safety Department",
-];
-
 export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onCreated }) {
-  const [departments, setDepartments] = useState(DEFAULT_DEPARTMENTS);
+  const [departments, setDepartments] = useState([]);
+  const [deptError, setDeptError] = useState("");
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     name: "",
     email: "",
     password: "",
-    department: initialDepartment || DEFAULT_DEPARTMENTS[0],
+    department: initialDepartment || "",
     phone: "",
     address: "",
   });
@@ -37,7 +30,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
     departmentService
       .getDepartments()
       .then((data) => {
-        if (!active || !Array.isArray(data) || data.length === 0) return;
+        if (!active || !Array.isArray(data)) return;
         const names = [];
         for (const item of data) {
           const deptName = item?.departmentName?.trim();
@@ -45,9 +38,19 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             names.push(deptName);
           }
         }
-        if (names.length > 0) setDepartments(names);
+        setDepartments(names);
+        setDeptError("");
+        if (names.length > 0) {
+          setForm((prev) => ({
+            ...prev,
+            department: prev.department || names[0],
+          }));
+        }
       })
-      .catch(() => {});
+      .catch((err) => {
+        if (!active) return;
+        setDeptError(err.response?.data?.message || "Could not load departments from server.");
+      });
 
     return () => {
       active = false;
@@ -88,7 +91,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         name: "",
         email: "",
         password: "",
-        department: initialDepartment || departments[0] || DEFAULT_DEPARTMENTS[0],
+        department: initialDepartment || departments[0] || "",
         phone: "",
         address: "",
       });
@@ -171,16 +174,23 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         <div>
           <Label className="text-slate-700">Department *</Label>
           <select
+            required
+            disabled={departments.length === 0}
             value={form.department}
             onChange={updateField("department")}
-            className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-purple-600"
+            className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-purple-600 disabled:opacity-60"
           >
-            {departments.map((deptName) => (
-              <option key={deptName} value={deptName}>
-                {deptName}
-              </option>
-            ))}
+            {departments.length === 0 ? (
+              <option value="">{deptError ? "Failed to load departments" : "Loading departments…"}</option>
+            ) : (
+              departments.map((deptName) => (
+                <option key={deptName} value={deptName}>
+                  {deptName}
+                </option>
+              ))
+            )}
           </select>
+          {deptError && <p className="mt-1 text-[11px] font-semibold text-rose-600">{deptError}</p>}
         </div>
 
         <div>

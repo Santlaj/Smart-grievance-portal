@@ -30,8 +30,8 @@ export const authService = {
     return response.data;
   },
 
-  updateProfile: async ({ name, phone, address }) => {
-    const response = await api.put("/auth/profile", { name, phone, address });
+  updateProfile: async (payload) => {
+    const response = await api.put("/auth/profile", payload);
     const user = response.data;
     if (user?.token) {
       const prev = JSON.parse(localStorage.getItem("currentUser") || "{}");

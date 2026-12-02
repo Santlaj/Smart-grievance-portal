@@ -28,12 +28,14 @@ import { useLanguage } from "../../context/LanguageContext";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Input";
 import complaintService from "../../services/complaintService";
+import departmentService from "../../services/departmentService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 
 export function TrackStatus() {
   const { t } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
+  const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [trackingInput, setTrackingInput] = useState("");
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -41,25 +43,34 @@ export function TrackStatus() {
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
   useEffect(() => {
+    departmentService
+      .getDepartments()
+      .then((list) => {
+        if (Array.isArray(list)) setDepartments(list);
+      })
+      .catch(() => {});
+
     async function loadComplaints() {
       try {
-        const data = await complaintService.getMyComplaints();
+        const data = await complaintService.getMyComplaints({ all: "true" });
         if (Array.isArray(data)) {
           setComplaints(data);
 
-          // Check if an ID was passed in query string or default to first complaint
-          const qId = searchParams.get("id");
+          // Check if an ID or search query was passed in query string or default to first complaint
+          const qId = searchParams.get("id") || searchParams.get("search");
           if (qId) {
+            const normalizedQ = qId.replace(/^#/, "").toLowerCase();
             const found = data.find(
               (c) =>
                 c._id === qId ||
-                c.complaintNumber?.toLowerCase() === qId.toLowerCase()
+                c.complaintNumber?.replace(/^#/, "").toLowerCase() === normalizedQ
             );
             if (found) {
               setSelectedComplaint(found);
               setTrackingInput(found.complaintNumber || `#GRV-${found._id.slice(-5).toUpperCase()}`);
-            } else if (data.length > 0) {
-              setSelectedComplaint(data[0]);
+            } else {
+              setSelectedComplaint(null);
+              setTrackingInput(qId);
             }
           } else if (data.length > 0) {
             setSelectedComplaint(data[0]);
@@ -102,14 +113,24 @@ export function TrackStatus() {
   };
 
   // Milestone timeline calculation
-  const isSubmitted = Boolean(selectedComplaint);
-  const isAssigned =
-    selectedComplaint?.status === "Assigned" ||
-    selectedComplaint?.status === "In Progress" ||
-    selectedComplaint?.status === "Resolved";
+  const status = selectedComplaint?.status;
+  const isRejected = status === "Rejected";
+  const isNeedsInfo = status === "Needs More Information";
+  const isUnderReview = status === "Under Manual Review";
+  const isResolved =
+    !isRejected &&
+    (status === "Resolved" ||
+      status === "RESOLVED_AWAITING_FEEDBACK" ||
+      status === "Closed" ||
+      Boolean(selectedComplaint?.isClosed));
   const isInProgress =
-    selectedComplaint?.status === "In Progress" || selectedComplaint?.status === "Resolved";
-  const isResolved = selectedComplaint?.status === "Resolved";
+    !isRejected && (status === "In Progress" || status === "Reopened" || isResolved);
+  const isAssigned =
+    !isRejected &&
+    (status === "Assigned" ||
+      status === "Accepted and Assigned" ||
+      Boolean(selectedComplaint?.assignedOfficer) ||
+      isInProgress);
 
   const trackingCode = selectedComplaint
     ? selectedComplaint.complaintNumber || `#GRV-${selectedComplaint._id.slice(-5).toUpperCase()}`
@@ -244,6 +265,21 @@ export function TrackStatus() {
                 </div>
               </div>
 
+              {/* Rejected Grievance Notice */}
+              {isRejected && (
+                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-2.5 text-xs">
+                  <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-extrabold text-rose-950 block">
+                      Grievance Rejected
+                    </span>
+                    <span className="text-rose-800">
+                      Reason: &ldquo;{selectedComplaint.rejectionReason || selectedComplaint.remarks || "Complaint did not pass verification requirements."}&rdquo;
+                    </span>
+                  </div>
+                </div>
+              )}
+
               {/* Re-opened Grievance Notice */}
               {selectedComplaint.reopenedAt && (
                 <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2.5 text-xs">
@@ -306,10 +342,24 @@ export function TrackStatus() {
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
-                        isAssigned ? "bg-emerald-600" : "bg-blue-600"
+                        isRejected
+                          ? "bg-rose-600"
+                          : isAssigned
+                          ? "bg-emerald-600"
+                          : isNeedsInfo || isUnderReview
+                          ? "bg-amber-500"
+                          : "bg-blue-600"
                       }`}
                     >
-                      {isAssigned ? <Check className="h-3 w-3 stroke-[3]" /> : <Sparkles className="h-3 w-3" />}
+                      {isRejected ? (
+                        <X className="h-3 w-3 stroke-[3]" />
+                      ) : isAssigned ? (
+                        <Check className="h-3 w-3 stroke-[3]" />
+                      ) : isNeedsInfo || isUnderReview ? (
+                        <AlertCircle className="h-3 w-3" />
+                      ) : (
+                        <Sparkles className="h-3 w-3" />
+                      )}
                     </div>
                     <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-2">
                       <div className="flex items-center justify-between">
@@ -318,24 +368,54 @@ export function TrackStatus() {
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                            isAssigned
+                            isRejected
+                              ? "text-rose-700 bg-rose-50 border-rose-200"
+                              : isAssigned
                               ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                              : isNeedsInfo || isUnderReview
+                              ? "text-amber-700 bg-amber-50 border-amber-200"
                               : "text-blue-700 bg-blue-50 border-blue-200"
                           }`}
                         >
-                          {isAssigned ? "Routed" : "In Progress"}
+                          {isRejected
+                            ? "Rejected"
+                            : isAssigned
+                            ? "Routed"
+                            : isNeedsInfo
+                            ? "Action Required"
+                            : isUnderReview
+                            ? "Under Review"
+                            : "In Progress"}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Categorized under{" "}
-                        <strong className="text-slate-900">
-                          {selectedComplaint.category || "Municipal Redressal"}
-                        </strong>
-                        . Auto-assigned to{" "}
-                        <strong className="text-blue-700">
-                          {selectedComplaint.department?.departmentName || "Civic Services Department"}
-                        </strong>
-                        . Duplicate & spam prevention verification passed.
+                        {isRejected ? (
+                          <>
+                            Rejected during verification/review. Reason:{" "}
+                            <strong className="text-rose-700">
+                              {selectedComplaint.rejectionReason ||
+                                selectedComplaint.remarks ||
+                                "Did not meet verification requirements."}
+                            </strong>
+                          </>
+                        ) : (
+                          <>
+                            Categorized under{" "}
+                            <strong className="text-slate-900">
+                              {selectedComplaint.category || "Municipal Redressal"}
+                            </strong>
+                            . Auto-assigned to{" "}
+                            <strong className="text-blue-700">
+                              {selectedComplaint.department?.departmentName || "Civic Services Department"}
+                            </strong>
+                            .{" "}
+                            {isUnderReview
+                              ? "Flagged for manual officer review before dispatch."
+                              : isNeedsInfo
+                              ? "Awaiting clarification details from citizen."
+                              : "Duplicate & spam prevention verification passed."}
+                          </>
+                        )}
                       </p>
                     </div>
                   </div>
@@ -344,9 +424,11 @@ export function TrackStatus() {
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
-                        isResolved
+                        isRejected
+                          ? "bg-slate-300"
+                          : isResolved
                           ? "bg-emerald-600"
-                          : isInProgress
+                          : isInProgress || isAssigned
                           ? "bg-blue-600"
                           : "bg-slate-300"
                       }`}
@@ -364,23 +446,35 @@ export function TrackStatus() {
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                            isResolved
+                            isRejected
+                              ? "text-slate-500 bg-slate-100 border-slate-200"
+                              : isResolved
                               ? "text-emerald-700 bg-emerald-50 border-emerald-200"
                               : isInProgress
                               ? "text-amber-700 bg-amber-50 border-amber-200"
+                              : isAssigned
+                              ? "text-blue-700 bg-blue-50 border-blue-200"
                               : "text-slate-500 bg-slate-100 border-slate-200"
                           }`}
                         >
-                          {isResolved
+                          {isRejected
+                            ? "Cancelled"
+                            : isResolved
                             ? "Inspected"
                             : isInProgress
                             ? "Active Inspection"
+                            : isAssigned
+                            ? "Assigned"
                             : "Queued"}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        {isInProgress
+                        {isRejected
+                          ? "Field inspection was not scheduled because this grievance was rejected."
+                          : isInProgress
                           ? "Municipal field team is conducting on-site inspection and remedial civic action."
+                          : isAssigned
+                          ? "Assigned to department officer; field inspection scheduled."
                           : "Awaiting field officer dispatch schedule."}
                       </p>
                       {selectedComplaint.remarks && (
@@ -398,10 +492,16 @@ export function TrackStatus() {
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
-                        isResolved ? "bg-emerald-600" : "bg-slate-300"
+                        isRejected
+                          ? "bg-rose-600"
+                          : isResolved
+                          ? "bg-emerald-600"
+                          : "bg-slate-300"
                       }`}
                     >
-                      {isResolved ? (
+                      {isRejected ? (
+                        <X className="h-3 w-3 stroke-[3]" />
+                      ) : isResolved ? (
                         <Check className="h-3 w-3 stroke-[3]" />
                       ) : (
                         <Clock className="h-3 w-3" />
@@ -414,16 +514,26 @@ export function TrackStatus() {
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
-                            isResolved
+                            isRejected
+                              ? "text-rose-700 bg-rose-50 border-rose-200"
+                              : isResolved
                               ? "text-emerald-700 bg-emerald-50 border-emerald-200"
                               : "text-slate-500 bg-slate-100 border-slate-200"
                           }`}
                         >
-                          {isResolved ? "Resolved" : "Pending"}
+                          {isRejected
+                            ? "Closed (Rejected)"
+                            : status === "Closed" || selectedComplaint?.isClosed
+                            ? "Closed"
+                            : isResolved
+                            ? "Resolved"
+                            : "Pending"}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        {isResolved
+                        {isRejected
+                          ? "This grievance has been closed as rejected and will not proceed to field resolution."
+                          : isResolved
                           ? "Grievance has been fully resolved on-site and closed with official photo verification."
                           : "Resolution pending on-site repair and photographic closure documentation."}
                       </p>
@@ -484,7 +594,8 @@ export function TrackStatus() {
                       Assigned Ward Officer
                     </span>
                     <p className="font-bold text-slate-800 mt-0.5">
-                      {selectedComplaint.assignedOfficer?.name || "Inspector Vikram Malhotra"}
+                      {selectedComplaint.assignedOfficer?.name ||
+                        (isRejected ? "Not Assigned (Rejected)" : "Pending Assignment")}
                     </p>
                   </div>
 
@@ -493,7 +604,13 @@ export function TrackStatus() {
                       Resolution SLA Benchmark
                     </span>
                     <p className="font-bold text-emerald-700 mt-0.5">
-                      Within 48 hours SLA Commitment
+                      {selectedComplaint.department?.slaLabel ||
+                        departments.find(
+                          (d) =>
+                            String(d._id) === String(selectedComplaint.department?._id || selectedComplaint.department) ||
+                            d.departmentName === selectedComplaint.department?.departmentName
+                        )?.slaLabel ||
+                        "Standard Municipal SLA"}
                     </p>
                   </div>
                 </div>

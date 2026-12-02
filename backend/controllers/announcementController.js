@@ -297,10 +297,10 @@ const getAnnouncements = async (req, res) => {
     if (getIsConnected()) {
       let query = {};
 
-      if (audienceQuery) {
+      if (audienceQuery && userRole === "admin") {
         query.targetAudience = audienceQuery;
-      } else if (userRole === "client" || userRole === "citizen") {
-        // Citizens ONLY see public citizen announcements that have NOT expired
+      } else if (!userRole || userRole === "client" || userRole === "citizen") {
+        // Unauthenticated guests and Citizens ONLY see non-expired public notices
         query.$and = [
           {
             $or: [
@@ -387,10 +387,10 @@ const getAnnouncements = async (req, res) => {
     let items = [...inMemoryAnnouncements];
     const nowMs = Date.now();
 
-    if (audienceQuery) {
+    if (audienceQuery && userRole === "admin") {
       items = items.filter((a) => a.targetAudience === audienceQuery);
-    } else if (userRole === "client" || userRole === "citizen") {
-      // Hide expired announcements from citizens
+    } else if (!userRole || userRole === "client" || userRole === "citizen") {
+      // Hide expired announcements and internal officer directives from guests/citizens
       items = items.filter((a) => {
         if (a.targetAudience && a.targetAudience !== "citizens" && a.targetAudience !== "all") {
           return false;

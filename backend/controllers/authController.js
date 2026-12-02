@@ -348,6 +348,11 @@ const loginUser = async (req, res) => {
     );
 
     if (memUser) {
+      if (memUser.isSuspended) {
+        return res.status(403).json({
+          message: "This officer account has been suspended by the Central Administrator. Contact HQ for clearance.",
+        });
+      }
       const match = await bcrypt.compare(password, memUser.passwordHash);
       if (match) {
         if (role) {
@@ -368,6 +373,9 @@ const loginUser = async (req, res) => {
           address: memUser.address || "",
           role: memUser.role,
           department: memUser.department || null,
+          preferredLanguage: memUser.preferredLanguage || "en",
+          notificationPreferences: memUser.notificationPreferences || {},
+          privacySettings: memUser.privacySettings || {},
           token: generateToken(memUser._id),
         });
       }
@@ -386,7 +394,11 @@ const getUserProfile = async (req, res) => {
   try {
     if (getIsConnected()) {
       const user = await User.findById(req.user._id).select("-password").populate("department", "departmentName");
-      if (user) return res.json(user);
+      if (user) {
+        const plain = user.toObject();
+        plain.department = plain.department?.departmentName || plain.department || null;
+        return res.json(plain);
+      }
     }
     const memUser = inMemoryUsers.find((u) => String(u._id) === String(req.user._id));
     if (memUser) {
@@ -402,14 +414,23 @@ const getUserProfile = async (req, res) => {
 // Update Profile
 const updateUserProfile = async (req, res) => {
   try {
-    const { name, phone, address } = req.body;
+    const { name, phone, address, preferredLanguage, notificationPreferences, privacySettings } = req.body;
 
     if (getIsConnected()) {
-      const user = await User.findById(req.user._id);
+      const user = await User.findById(req.user._id).populate("department", "departmentName");
       if (user) {
         if (name && user.role !== "officer") user.name = name.trim();
         if (phone !== undefined) user.phone = phone.trim();
         if (address !== undefined) user.address = address.trim();
+        if (preferredLanguage && ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(preferredLanguage)) {
+          user.preferredLanguage = preferredLanguage;
+        }
+        if (notificationPreferences && typeof notificationPreferences === "object") {
+          user.notificationPreferences = { ...(user.notificationPreferences || {}), ...notificationPreferences };
+        }
+        if (privacySettings && typeof privacySettings === "object") {
+          user.privacySettings = { ...(user.privacySettings || {}), ...privacySettings };
+        }
         const updated = await user.save();
         await invalidateUserAndDeptCaches();
 
@@ -420,6 +441,10 @@ const updateUserProfile = async (req, res) => {
           phone: updated.phone,
           address: updated.address,
           role: updated.role === "citizen" ? "client" : updated.role,
+          department: updated.department ? updated.department.departmentName || updated.department : null,
+          preferredLanguage: updated.preferredLanguage || "en",
+          notificationPreferences: updated.notificationPreferences || {},
+          privacySettings: updated.privacySettings || {},
           token: generateToken(updated._id),
         });
       }
@@ -430,6 +455,15 @@ const updateUserProfile = async (req, res) => {
       if (name && memUser.role !== "officer") memUser.name = name.trim();
       if (phone !== undefined) memUser.phone = phone.trim();
       if (address !== undefined) memUser.address = address.trim();
+      if (preferredLanguage && ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"].includes(preferredLanguage)) {
+        memUser.preferredLanguage = preferredLanguage;
+      }
+      if (notificationPreferences && typeof notificationPreferences === "object") {
+        memUser.notificationPreferences = { ...(memUser.notificationPreferences || {}), ...notificationPreferences };
+      }
+      if (privacySettings && typeof privacySettings === "object") {
+        memUser.privacySettings = { ...(memUser.privacySettings || {}), ...privacySettings };
+      }
 
       return res.json({
         _id: memUser._id,
@@ -438,6 +472,10 @@ const updateUserProfile = async (req, res) => {
         phone: memUser.phone,
         address: memUser.address,
         role: memUser.role,
+        department: memUser.department || null,
+        preferredLanguage: memUser.preferredLanguage || "en",
+        notificationPreferences: memUser.notificationPreferences || {},
+        privacySettings: memUser.privacySettings || {},
         token: generateToken(memUser._id),
       });
     }

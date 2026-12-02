@@ -345,7 +345,7 @@ export function Notifications() {
                                 : "bg-blue-50 text-blue-800 border border-blue-200"
                             }`}
                           >
-                            {isNotice ? "Official Civic Notice" : "Grievance Milestone"}
+                            {isNotice ? "Official Civic Notice" : "Complaint Update"}
                           </span>
                           {!n.isRead && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">

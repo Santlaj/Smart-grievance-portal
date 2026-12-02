@@ -25,18 +25,18 @@ import CitizenLayout from "../../components/citizen/CitizenLayout";
 import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Input";
 import complaintService from "../../services/complaintService";
+import departmentService from "../../services/departmentService";
 import { uploadEvidence } from "../../services/uploadService";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import skylineImg from "../../assets/skyline.jpg";
 
-const CATEGORIES = [
-  "Select civic category",
+const DEFAULT_CATEGORIES = [
   "Roads & Infrastructure",
-  "Sanitation & Waste Management",
-  "Water Supply & Drainage",
-  "Electricity & Power",
-  "Public Health & Safety",
+  "Water Supply Department",
+  "Sanitation Department",
+  "Electricity Department",
+  "Public Safety Department",
   "Other Civic Issue",
 ];
 
@@ -45,6 +45,8 @@ export function GrievanceCenter() {
   const [searchParams] = useSearchParams();
   const { user, selectedLocation } = useAuth();
   const { t } = useLanguage();
+
+  const [departments, setDepartments] = useState([]);
 
   // Active view tab on mobile/small screens (both visible on lg)
   const [activeTab, setActiveTab] = useState("all"); // "report" | "complaints" | "all"
@@ -91,6 +93,32 @@ export function GrievanceCenter() {
   useEffect(() => {
     fetchComplaints(historyMode === "history");
   }, [historyMode]);
+
+  useEffect(() => {
+    departmentService
+      .getDepartments()
+      .then((data) => {
+        if (Array.isArray(data) && data.length > 0) setDepartments(data);
+      })
+      .catch(() => {});
+
+    try {
+      const savedDraft = localStorage.getItem("grievance_draft");
+      if (savedDraft && !searchParams.get("title") && !searchParams.get("description")) {
+        const parsed = JSON.parse(savedDraft);
+        if (parsed.title) setTitle(parsed.title);
+        if (parsed.description) setDescription(parsed.description);
+        if (parsed.category) setCategory(parsed.category);
+        if (parsed.priority) setPriority(parsed.priority);
+        if (parsed.location) setLocation(parsed.location);
+      }
+    } catch {}
+  }, []);
+
+  const categoryOptions = [
+    "Select civic category",
+    ...(departments.length > 0 ? departments.map((d) => d.departmentName) : DEFAULT_CATEGORIES),
+  ];
 
   // Handle Photo Upload
   const handleImageChange = (e) => {
@@ -210,16 +238,25 @@ export function GrievanceCenter() {
       return;
     }
 
+    if (!location.trim()) {
+      toast.error("Please enter or detect the incident location.");
+      return;
+    }
+    if (!category || category === "Select civic category") {
+      toast.error("Please select a civic department/category.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const selectedDept = category !== "Select civic category" ? category : "Roads & Infrastructure";
+      const selectedDept = category;
       const payload = {
         title: title.trim(),
         description: description.trim(),
         category: selectedDept,
         department: selectedDept,
         priority: priority || "Medium",
-        location: location || "Phagwara, Punjab",
+        location: location.trim(),
       };
       if (imageFile) {
         Object.assign(payload, await uploadEvidence(imageFile, "evidence"));
@@ -231,7 +268,6 @@ export function GrievanceCenter() {
       // Prepend newly created complaint to state
       const createdItem = {
         ...res,
-        complaintNumber: res.complaintNumber || `SG${Math.floor(10000000 + Math.random() * 90000000)}`,
         createdAt: res.createdAt || new Date().toISOString(),
       };
       setComplaints((prev) => [createdItem, ...prev]);
@@ -414,7 +450,7 @@ export function GrievanceCenter() {
                     onChange={(e) => setCategory(e.target.value)}
                     className="w-full h-10 px-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 transition"
                   >
-                    {CATEGORIES.map((cat) => (
+                    {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>
                         {t(cat)}
                       </option>
@@ -448,7 +484,7 @@ export function GrievanceCenter() {
                     <span>Photographic Evidence</span>
                   </label>
                   <span className="text-[10px] text-slate-400 font-medium">
-                    JPG, PNG, WEBP up to 15MB (Max 5 images)
+                    JPG, PNG, WEBP up to 15MB (Single evidence photo)
                   </span>
                 </div>
 
@@ -626,11 +662,21 @@ export function GrievanceCenter() {
                   className="h-9.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
                   <option value="All">All Statuses</option>
-                  <option value="Pending">Pending / Awaiting</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="RESOLVED_AWAITING_FEEDBACK">Needs Feedback</option>
-                  <option value="Resolved">Resolved</option>
-                  <option value="Closed">Closed</option>
+                  {historyMode === "history" ? (
+                    <option value="Closed">Closed</option>
+                  ) : (
+                    <>
+                      <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
+                      <option value="Under Manual Review">Under Manual Review</option>
+                      <option value="Needs More Information">Needs More Information</option>
+                      <option value="Accepted and Assigned">Accepted and Assigned</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Reopened">Reopened</option>
+                      <option value="Resolved">Resolved</option>
+                      <option value="RESOLVED_AWAITING_FEEDBACK">Needs Feedback</option>
+                      <option value="Rejected">Rejected</option>
+                    </>
+                  )}
                 </select>
 
                 <select

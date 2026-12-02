@@ -52,6 +52,9 @@ export function Settings() {
   const [profileSaving, setProfileSaving] = useState(false);
 
   const [notifPrefs, setNotifPrefs] = useState(() => {
+    if (user?.notificationPreferences && Object.keys(user.notificationPreferences).length > 0) {
+      return { ...DEFAULT_NOTIF_PREFS, ...user.notificationPreferences };
+    }
     try {
       const saved = localStorage.getItem("officer_notif_prefs");
       return saved ? { ...DEFAULT_NOTIF_PREFS, ...JSON.parse(saved) } : DEFAULT_NOTIF_PREFS;
@@ -74,12 +77,29 @@ export function Settings() {
     if (user) {
       setPhone(user.phone || "");
       setAddress(user.address || "");
+      if (user.notificationPreferences && Object.keys(user.notificationPreferences).length > 0) {
+        setNotifPrefs({ ...DEFAULT_NOTIF_PREFS, ...user.notificationPreferences });
+      }
     }
   }, [user]);
 
+  useEffect(() => {
+    authService
+      .getProfile()
+      .then((profile) => {
+        if (!profile?._id) return;
+        if (updateUser) updateUser(profile);
+        if (profile.notificationPreferences && Object.keys(profile.notificationPreferences).length > 0) {
+          setNotifPrefs({ ...DEFAULT_NOTIF_PREFS, ...profile.notificationPreferences });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const roleLabel = user?.role === "admin" ? "Administrator" : "Department Officer";
+  const rawDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
   const departmentLabel =
-    user?.department || (user?.role === "admin" ? "All Departments" : "Unassigned");
+    rawDept || (user?.role === "admin" ? "All Departments" : "Unassigned");
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();
@@ -98,15 +118,27 @@ export function Settings() {
     }
   };
 
-  const handleSaveNotifications = () => {
+  const handleSaveNotifications = async () => {
     localStorage.setItem("officer_notif_prefs", JSON.stringify(notifPrefs));
-    toast.success("Notification preferences saved.");
+    try {
+      const updated = await authService.updateProfile({ notificationPreferences: notifPrefs });
+      if (updateUser) updateUser(updated);
+      toast.success("Notification preferences saved.");
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to save notification preferences.");
+    }
   };
 
-  const handleResetNotifications = () => {
+  const handleResetNotifications = async () => {
     setNotifPrefs(DEFAULT_NOTIF_PREFS);
     localStorage.setItem("officer_notif_prefs", JSON.stringify(DEFAULT_NOTIF_PREFS));
-    toast.info("Notification preferences reset.");
+    try {
+      const updated = await authService.updateProfile({ notificationPreferences: DEFAULT_NOTIF_PREFS });
+      if (updateUser) updateUser(updated);
+      toast.info("Notification preferences reset.");
+    } catch {
+      toast.info("Notification preferences reset locally.");
+    }
   };
 
   const handleChangePassword = async (e) => {

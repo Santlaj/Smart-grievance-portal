@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   Search,
   Filter,
@@ -29,10 +29,16 @@ import { useLanguage } from "../../context/LanguageContext";
 
 export function MyComplaints() {
   const { t } = useLanguage();
+  const [searchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState("active"); // "active" | "history"
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(() => searchParams.get("search") || "");
+
+  useEffect(() => {
+    const q = searchParams.get("search");
+    if (q !== null) setSearch(q);
+  }, [searchParams]);
   const [statusFilter, setStatusFilter] = useState("All");
   const [priorityFilter, setPriorityFilter] = useState("All");
   const [activeReceiptComplaint, setActiveReceiptComplaint] = useState(null);
@@ -163,8 +169,19 @@ export function MyComplaints() {
           {/* Status Pills */}
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
             {(viewMode === "active"
-              ? ["All", "Submitted — Awaiting Validation", "Accepted and Assigned", "In Progress", "Under Manual Review", "Needs More Information", "Resolved", "Reopened"]
-              : ["All", "Closed", "Resolved"]
+              ? [
+                  "All",
+                  "Submitted — Awaiting Validation",
+                  "Accepted and Assigned",
+                  "In Progress",
+                  "Under Manual Review",
+                  "Needs More Information",
+                  "Resolved",
+                  "RESOLVED_AWAITING_FEEDBACK",
+                  "Reopened",
+                  "Rejected",
+                ]
+              : ["All", "Closed"]
             ).map((s) => {
               const count = getStatusCount(s);
               const active = statusFilter === s;

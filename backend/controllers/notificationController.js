@@ -39,7 +39,8 @@ const getNotifications = async (req, res) => {
 // Mark Notification as Read
 const markAsRead = async (req, res) => {
   try {
-    if (getIsConnected()) {
+    const mongoose = require("mongoose");
+    if (getIsConnected() && mongoose.Types.ObjectId.isValid(req.params.id)) {
       const note = await Notification.findOneAndUpdate(
         { _id: req.params.id, user: req.user._id },
         { isRead: true },
@@ -51,7 +52,9 @@ const markAsRead = async (req, res) => {
       }
     }
 
-    const note = inMemoryNotifications.find((n) => String(n._id) === String(req.params.id));
+    const note = inMemoryNotifications.find(
+      (n) => String(n._id) === String(req.params.id) && String(n.user?._id || n.user) === String(req.user._id)
+    );
     if (note) {
       note.isRead = true;
       return res.status(200).json(note);

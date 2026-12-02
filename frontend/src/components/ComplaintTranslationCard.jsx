@@ -21,6 +21,10 @@ export function ComplaintTranslationCard({ complaint, onUpdate, isOfficer = fals
   const [isRetrying, setIsRetrying] = useState(false);
   const [activeComplaint, setActiveComplaint] = useState(complaint);
 
+  React.useEffect(() => {
+    setActiveComplaint(complaint);
+  }, [complaint]);
+
   if (!complaint) return null;
 
   const current = activeComplaint || complaint;

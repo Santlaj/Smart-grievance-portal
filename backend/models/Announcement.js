@@ -40,6 +40,11 @@ const announcementSchema = new mongoose.Schema(
       default: '',
     },
 
+    targetWard: {
+      type: String,
+      default: 'All Wards',
+    },
+
     directiveType: {
       type: String,
       default: 'Official Memo',

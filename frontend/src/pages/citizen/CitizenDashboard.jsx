@@ -80,27 +80,37 @@ export function CitizenDashboard() {
           setUnreadNotices(activeNotices);
         }
 
+        if (dashRes.status === "fulfilled" && dashRes.value) {
+          const d = dashRes.value;
+          setStats({
+            totalComplaints: (d.totalComplaints || 0) + (d.closed || 0),
+            pending: d.pending || 0,
+            assigned: d.assigned || 0,
+            resolved: (d.resolved || 0) + (d.closed || 0),
+          });
+        }
+
         if (compRes.status === "fulfilled" && Array.isArray(compRes.value)) {
           setAllComplaints(compRes.value);
-          const total = compRes.value.length;
-          const pend = compRes.value.filter((c) =>
-            ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"].includes(c.status)
-          ).length;
-          const inProg = compRes.value.filter((c) =>
-            ["In Progress", "Assigned", "Accepted and Assigned", "Reopened"].includes(c.status)
-          ).length;
-          const res = compRes.value.filter((c) =>
-            ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status) || c.isClosed
-          ).length;
+          if (dashRes.status !== "fulfilled" || !dashRes.value) {
+            const total = compRes.value.length;
+            const pend = compRes.value.filter((c) =>
+              ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"].includes(c.status)
+            ).length;
+            const inProg = compRes.value.filter((c) =>
+              ["In Progress", "Assigned", "Accepted and Assigned", "Reopened"].includes(c.status)
+            ).length;
+            const res = compRes.value.filter((c) =>
+              ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status) || c.isClosed
+            ).length;
 
-          setStats({
-            totalComplaints: total,
-            pending: pend,
-            assigned: inProg,
-            resolved: res,
-          });
-        } else if (dashRes.status === "fulfilled" && dashRes.value) {
-          setStats(dashRes.value);
+            setStats({
+              totalComplaints: total,
+              pending: pend,
+              assigned: inProg,
+              resolved: res,
+            });
+          }
         }
       } catch (err) {
         console.error("Citizen dashboard load error", err);
@@ -206,21 +216,21 @@ export function CitizenDashboard() {
       title: "Garbage Management",
       line1: "Garbage",
       line2: "Management",
-      category: "Sanitation & Waste Management",
+      category: "Sanitation Department",
       image: garbageImg,
     },
     {
       title: "Water Leakage",
       line1: "Water",
       line2: "Leakage",
-      category: "Water Supply & Drainage",
+      category: "Water Supply Department",
       image: waterLeakageImg,
     },
     {
       title: "Street Lighting",
       line1: "Street",
       line2: "Lighting",
-      category: "Electricity & Power",
+      category: "Electricity Department",
       image: streetLightImg,
     },
   ];
@@ -402,10 +412,9 @@ export function CitizenDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">{t("Total Complaints")}</p>
               </div>
             </div>
-            {/* Sparkline curve */}
-            <svg className="w-16 h-8 text-blue-400 shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 24 C 20 22, 35 15, 50 18 C 58 20, 64 6, 68 8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {stats.totalComplaints > 0 ? "Live" : "No Data"}
+            </span>
           </div>
 
           {/* 2. Pending */}
@@ -419,10 +428,9 @@ export function CitizenDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">{t("Pending")}</p>
               </div>
             </div>
-            {/* Sparkline curve */}
-            <svg className="w-16 h-8 text-amber-400 shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 18 C 18 20, 30 26, 45 15 C 55 7, 62 12, 68 14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-semibold text-amber-600">
+              {stats.totalComplaints > 0 ? `${Math.round((stats.pending / stats.totalComplaints) * 100)}%` : "0%"}
+            </span>
           </div>
 
           {/* 3. In Progress */}
@@ -436,10 +444,9 @@ export function CitizenDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">{t("In Progress")}</p>
               </div>
             </div>
-            {/* Sparkline curve */}
-            <svg className="w-16 h-8 text-slate-300 shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 15 C 20 15, 35 15, 50 15 C 58 15, 64 15, 68 15" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="3 3" />
-            </svg>
+            <span className="text-[11px] font-semibold text-blue-600">
+              {stats.totalComplaints > 0 ? `${Math.round((stats.assigned / stats.totalComplaints) * 100)}%` : "0%"}
+            </span>
           </div>
 
           {/* 4. Resolved */}
@@ -453,10 +460,9 @@ export function CitizenDashboard() {
                 <p className="text-[11px] text-slate-400 font-medium">{t("Resolved")}</p>
               </div>
             </div>
-            {/* Sparkline curve */}
-            <svg className="w-16 h-8 text-emerald-400 shrink-0" viewBox="0 0 70 30" fill="none">
-              <path d="M2 26 C 22 24, 38 18, 52 10 C 58 6, 64 8, 68 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <span className="text-[11px] font-semibold text-emerald-600">
+              {stats.totalComplaints > 0 ? `${Math.round((stats.resolved / stats.totalComplaints) * 100)}%` : "0%"}
+            </span>
           </div>
         </div>
 
@@ -756,11 +762,13 @@ export function CitizenDashboard() {
                           {item.title}
                         </h4>
                         <span className="text-[10px] text-slate-400 block mt-0.5">
-                          {new Date(item.createdAt || Date.now()).toLocaleDateString("en-GB", {
-                            day: "numeric",
-                            month: "short",
-                            year: "numeric",
-                          })}
+                          {item.createdAt
+                            ? new Date(item.createdAt).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                year: "numeric",
+                              })
+                            : "Recently"}
                         </span>
                       </div>
                     </div>
@@ -819,11 +827,13 @@ export function CitizenDashboard() {
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
                     <span className="text-[10px] font-medium text-slate-400 block">Date Issued</span>
                     <span className="font-semibold text-slate-800 mt-0.5 block">
-                      {new Date(selectedAnnouncement.createdAt || Date.now()).toLocaleDateString("en-GB", {
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric",
-                      })}
+                      {selectedAnnouncement.createdAt
+                        ? new Date(selectedAnnouncement.createdAt).toLocaleDateString("en-GB", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })
+                        : "Recently"}
                     </span>
                   </div>
                 </div>
@@ -882,11 +892,13 @@ export function CitizenDashboard() {
                         {ann.category}
                       </span>
                       <span className="text-[11px] text-slate-400">
-                        {new Date(ann.createdAt || Date.now()).toLocaleDateString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
+                        {ann.createdAt
+                          ? new Date(ann.createdAt).toLocaleDateString("en-GB", {
+                              day: "numeric",
+                              month: "short",
+                              year: "numeric",
+                            })
+                          : "Recently"}
                       </span>
                     </div>
 

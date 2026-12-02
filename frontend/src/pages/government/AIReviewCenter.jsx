@@ -34,23 +34,15 @@ import { Button } from "../../components/ui/Button";
 import { useAuth } from "../../context/AuthContext";
 import { useLanguage } from "../../context/LanguageContext";
 import complaintService from "../../services/complaintService";
+import departmentService from "../../services/departmentService";
 import aiReviewService from "../../services/aiReviewService";
-
-const CANONICAL_DEPARTMENTS = [
-  { name: "Roads Department", label: "Roads Department (Potholes, Damaged Roads, Footpaths)" },
-  { name: "Water Supply Department", label: "Water Supply (Leakage, Broken Pipes, Contamination)" },
-  { name: "Sanitation Department", label: "Sanitation (Garbage, Overflowing Bins, Open Sewage)" },
-  { name: "Electricity Department", label: "Electricity (Damaged Wires, Streetlights, Power Outage)" },
-  { name: "Public Safety Department", label: "Public Safety (Deep Hazards, Open Manholes, Collapse)" },
-  { name: "Other Civic Issue", label: "Other / Unclear (Manual Verification Queue)" },
-];
 
 const CANONICAL_CATEGORIES = [
   "Roads & Infrastructure",
-  "Water Supply & Drainage",
-  "Sanitation & Waste Management",
-  "Electricity & Power",
-  "Public Health & Safety",
+  "Water Supply Department",
+  "Sanitation Department",
+  "Electricity Department",
+  "Public Safety Department",
   "Other Civic Issue",
 ];
 
@@ -58,8 +50,10 @@ export function AIReviewCenter() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const isAdmin = user?.role === "admin";
-  const officerDept = user?.department || "Water Supply Department";
+  const officerDept =
+    (typeof user?.department === "object" ? user?.department?.departmentName : user?.department) || "";
 
+  const [departments, setDepartments] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTab, setSelectedTab] = useState("suspicious");
@@ -84,12 +78,8 @@ export function AIReviewCenter() {
   const [actionModalType, setActionModalType] = useState(null); // 'correct_category' | 'request_info' | 'mark_duplicate' | 'reject'
 
   // Modal Form Inputs
-  const [selectedCategory, setSelectedCategory] = useState(
-    user?.department?.toLowerCase().includes("water")
-      ? "Water Supply & Drainage"
-      : user?.department || "Water Supply & Drainage"
-  );
-  const [selectedDepartment, setSelectedDepartment] = useState(user?.department || "Water Supply Department");
+  const [selectedCategory, setSelectedCategory] = useState(officerDept || CANONICAL_CATEGORIES[0]);
+  const [selectedDepartment, setSelectedDepartment] = useState(officerDept || CANONICAL_CATEGORIES[0]);
   const [modalRemarks, setModalRemarks] = useState("");
   const [modalReason, setModalReason] = useState("");
 
@@ -101,7 +91,13 @@ export function AIReviewCenter() {
   const fetchComplaints = async () => {
     setLoading(true);
     try {
-      const data = await complaintService.getAssignedComplaints();
+      const [data, deptList] = await Promise.all([
+        complaintService.getAssignedComplaints(),
+        departmentService.getDepartments().catch(() => []),
+      ]);
+      if (Array.isArray(deptList) && deptList.length > 0) {
+        setDepartments(deptList);
+      }
       if (Array.isArray(data)) {
         // Enforce strict departmental scoping for officers
         const scopedData = isAdmin
@@ -109,8 +105,8 @@ export function AIReviewCenter() {
           : data.filter((c) => {
               const cDept = typeof c.department === "object" ? c.department?.departmentName : c.department;
               return (
-                (cDept && cDept.toLowerCase().includes(officerDept.toLowerCase().split(" ")[0])) ||
-                (c.category && c.category.toLowerCase().includes(officerDept.toLowerCase().split(" ")[0])) ||
+                (officerDept && cDept && cDept.toLowerCase().includes(officerDept.toLowerCase().split(" ")[0])) ||
+                (officerDept && c.category && c.category.toLowerCase().includes(officerDept.toLowerCase().split(" ")[0])) ||
                 String(c.assignedOfficer?._id || c.assignedOfficer) === String(user?._id)
               );
             });
@@ -120,7 +116,7 @@ export function AIReviewCenter() {
         setAnalysis(res);
       }
     } catch (err) {
-      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to load AI review queue.");
     } finally {
       setLoading(false);
     }
@@ -356,7 +352,7 @@ export function AIReviewCenter() {
 
         {/* Direct Link to details */}
         <Button asChild size="sm" variant="ghost" className="h-8 px-2 text-[11px] text-slate-500 hover:text-navy">
-          <Link to={`/government/assigned?id=${c._id}`}>
+          <Link to={`/government/complaints?id=${c._id}`}>
             <ExternalLink className="h-3.5 w-3.5" />
           </Link>
         </Button>
@@ -367,15 +363,17 @@ export function AIReviewCenter() {
   // Helper to render AI Validation Card Metrics
   const renderAIMetrics = (c) => {
     const aiVal = c.aiValidation || {};
-    const detectedCat = aiVal.detectedCategory || c.category || "General";
+    const detectedCat = aiVal.detectedCategory || c.category || "Uncategorized";
     const recommendedDept =
       aiVal.recommendedDepartment ||
       (typeof c.department === "object" ? c.department?.departmentName : c.department) ||
-      "Roads Department";
-    const classificationConf = aiVal.classificationConfidence ?? (c.authenticityScore ?? 85);
-    const imgRelevance = aiVal.imageRelevance || c.evidenceAnalysis?.imageIntegrity || "Relevant Civic Evidence";
-    const dupProb = aiVal.duplicateProbability ?? (c.aiFlag?.includes("Duplicate") ? 82 : 0);
-    const recAction = aiVal.recommendedAction || "Auto-Route & Assign";
+      "Pending Routing";
+    const classificationConf = aiVal.classificationConfidence ?? c.authenticityScore ?? null;
+    const imgRelevance = c.image
+      ? aiVal.imageRelevance || c.evidenceAnalysis?.imageIntegrity || "Pending Review"
+      : "No Photo Provided";
+    const dupProb = aiVal.duplicateProbability ?? (c.aiFlag?.toLowerCase().includes("duplicate") ? 75 : 0);
+    const recAction = aiVal.recommendedAction || "Officer Verification";
 
     return (
       <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 space-y-3 text-xs">
@@ -402,7 +400,9 @@ export function AIReviewCenter() {
 
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
             <span className="text-[10px] font-semibold text-slate-400 block uppercase">Text Confidence</span>
-            <span className="font-black text-emerald-700 block mt-0.5">{classificationConf}% Confident</span>
+            <span className="font-black text-emerald-700 block mt-0.5">
+              {classificationConf !== null ? `${classificationConf}% Confident` : "Pending"}
+            </span>
           </div>
 
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
@@ -540,7 +540,9 @@ export function AIReviewCenter() {
             <option value="Needs More Information">Needs More Information</option>
             <option value="Under Manual Review">Under Manual Review</option>
             <option value="In Progress">In Progress</option>
+            <option value="Reopened">Reopened</option>
             <option value="Resolved">Resolved</option>
+            <option value="Closed">Closed</option>
             <option value="Rejected">Rejected</option>
           </select>
         </div>
@@ -561,7 +563,7 @@ export function AIReviewCenter() {
             ) : (
               filteredFlagged.map(({ complaint: c, flags, score }) => {
                 const trackingId = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
-                const authScore = score ?? c.authenticityScore ?? 22;
+                const authScore = score ?? c.authenticityScore ?? 0;
 
                 return (
                   <div
@@ -781,7 +783,10 @@ export function AIReviewCenter() {
                     className="w-full h-10 rounded-xl border border-slate-200 px-3 bg-white font-medium"
                     required
                   >
-                    {CANONICAL_CATEGORIES.map((cat) => (
+                    {(departments.length > 0
+                      ? departments.map((d) => d.departmentName)
+                      : CANONICAL_CATEGORIES
+                    ).map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
@@ -795,7 +800,13 @@ export function AIReviewCenter() {
                     className="w-full h-10 rounded-xl border border-slate-200 px-3 bg-white font-medium"
                     required
                   >
-                    {CANONICAL_DEPARTMENTS.map((d) => (
+                    {(departments.length > 0
+                      ? departments.map((d) => ({
+                          name: d.departmentName,
+                          label: d.description ? `${d.departmentName} (${d.description})` : d.departmentName,
+                        }))
+                      : CANONICAL_CATEGORIES.map((name) => ({ name, label: name }))
+                    ).map((d) => (
                       <option key={d.name} value={d.name}>{d.label}</option>
                     ))}
                   </select>

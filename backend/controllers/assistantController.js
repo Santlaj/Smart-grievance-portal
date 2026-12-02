@@ -343,11 +343,21 @@ async function handleTrackingTelemetry(query, user, lang) {
     };
   }
 
-  // 2. Authenticated user: retrieve real-time complaints
+  // 2. Authenticated user: retrieve real-time complaints (filtered by query if specified)
+  const cleanQuery = (query || "").trim().replace(/^#/, "").toLowerCase();
+  const isSpecificQuery = cleanQuery && !["track", "status", "my complaints", "check status", "track grievance"].includes(cleanQuery);
   let userComplaints = [];
   if (getIsConnected()) {
     try {
-      userComplaints = await Complaint.find({ citizen: user._id })
+      const dbFilter = { citizen: user._id };
+      if (isSpecificQuery) {
+        const escaped = cleanQuery.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        dbFilter.$or = [
+          { complaintNumber: { $regex: escaped, $options: "i" } },
+          { title: { $regex: escaped, $options: "i" } },
+        ];
+      }
+      userComplaints = await Complaint.find(dbFilter)
         .populate("department", "departmentName")
         .populate("assignedOfficer", "name email")
         .sort({ createdAt: -1 })
@@ -356,9 +366,16 @@ async function handleTrackingTelemetry(query, user, lang) {
       userComplaints = [];
     }
   } else {
-    userComplaints = inMemoryComplaints.filter(
-      (c) => String(c.citizen?._id || c.citizen) === String(user._id)
-    ).slice(0, 5);
+    userComplaints = inMemoryComplaints.filter((c) => {
+      const cUserId = String(c.citizen?._id || c.citizen || "");
+      const cEmail = (c.citizen?.email || "").toLowerCase();
+      const owns = cUserId === String(user._id) || (user.email && cEmail === user.email.toLowerCase());
+      if (!owns) return false;
+      if (!isSpecificQuery) return true;
+      const num = (c.complaintNumber || "").toLowerCase();
+      const title = (c.title || "").toLowerCase();
+      return num.includes(cleanQuery) || title.includes(cleanQuery) || String(c._id).toLowerCase().includes(cleanQuery);
+    }).slice(0, 5);
   }
 
   if (userComplaints.length === 0) {

@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { Globe, ChevronDown, Check } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 
-export function LanguageSelector({ variant = "default", className = "" }) {
+export function LanguageSelector({ variant = "default", isCompact: isCompactProp = false, className = "" }) {
   const { language, setLanguage, languages, currentLanguage } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -24,7 +24,7 @@ export function LanguageSelector({ variant = "default", className = "" }) {
   };
 
   const isDark = variant === "dark";
-  const isCompact = variant === "compact";
+  const isCompact = isCompactProp || variant === "compact";
 
   return (
     <div className={`relative inline-block text-left ${className}`} ref={dropdownRef}>

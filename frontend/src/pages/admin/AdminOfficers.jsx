@@ -37,29 +37,33 @@ import { Button } from "../../components/ui/Button";
 import { Input, Label, Textarea } from "../../components/ui/Input";
 import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
+import departmentService from "../../services/departmentService";
 
-const CANONICAL_DEPARTMENTS = [
-  { name: "Roads & Infrastructure", id: "roads", icon: Compass, color: "text-amber-600 bg-amber-50 border-amber-200" },
-  { name: "Water Supply Department", id: "water", icon: Droplets, color: "text-blue-600 bg-blue-50 border-blue-200" },
-  { name: "Sanitation Department", id: "sanitation", icon: Trash2, color: "text-emerald-600 bg-emerald-50 border-emerald-200" },
-  { name: "Electricity Department", id: "electricity", icon: Zap, color: "text-amber-500 bg-amber-50 border-amber-200" },
-  { name: "Public Safety Department", id: "safety", icon: ShieldAlert, color: "text-rose-600 bg-rose-50 border-rose-200" },
-];
-
-function getDeptKey(name = "") {
+function getDeptStyle(name = "") {
   const lower = name.toLowerCase();
-  if (lower.includes("road") || lower.includes("pothole") || lower.includes("infra")) return "roads";
-  if (lower.includes("water") || lower.includes("drain") || lower.includes("jal")) return "water";
-  if (lower.includes("sanitation") || lower.includes("garbage") || lower.includes("waste")) return "sanitation";
-  if (lower.includes("electric") || lower.includes("power")) return "electricity";
-  if (lower.includes("safety") || lower.includes("hazard")) return "safety";
-  return "other";
+  if (lower.includes("road") || lower.includes("pothole") || lower.includes("infra")) {
+    return { icon: Compass, color: "text-amber-600 bg-amber-50 border-amber-200" };
+  }
+  if (lower.includes("water") || lower.includes("drain") || lower.includes("jal")) {
+    return { icon: Droplets, color: "text-blue-600 bg-blue-50 border-blue-200" };
+  }
+  if (lower.includes("sanitation") || lower.includes("garbage") || lower.includes("waste")) {
+    return { icon: Trash2, color: "text-emerald-600 bg-emerald-50 border-emerald-200" };
+  }
+  if (lower.includes("electric") || lower.includes("power")) {
+    return { icon: Zap, color: "text-amber-500 bg-amber-50 border-amber-200" };
+  }
+  if (lower.includes("safety") || lower.includes("hazard")) {
+    return { icon: ShieldAlert, color: "text-rose-600 bg-rose-50 border-rose-200" };
+  }
+  return { icon: Building2, color: "text-purple-600 bg-purple-50 border-purple-200" };
 }
 
 export function AdminOfficers() {
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
+  const [departmentsList, setDepartmentsList] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedDeptFilter, setSelectedDeptFilter] = useState("All");
 
@@ -69,7 +73,7 @@ export function AdminOfficers() {
   const [actionSubmitting, setActionSubmitting] = useState(false);
 
   // Transfer State
-  const [newDepartment, setNewDepartment] = useState("Roads & Infrastructure");
+  const [newDepartment, setNewDepartment] = useState("");
 
   // Directive State
   const [directiveForm, setDirectiveForm] = useState({
@@ -84,13 +88,21 @@ export function AdminOfficers() {
   const [newPassword, setNewPassword] = useState("");
 
   const [showAddSection, setShowAddSection] = useState(searchParams.get("add") === "true");
-  const [addDeptDefault, setAddDeptDefault] = useState("Roads & Infrastructure");
+  const [addDeptDefault, setAddDeptDefault] = useState("");
 
   const loadData = async () => {
     setLoading(true);
     try {
-      const data = await adminService.getStats();
+      const [data, depts] = await Promise.all([
+        adminService.getStats(),
+        departmentService.getDepartments().catch(() => []),
+      ]);
       setStats(data);
+      const deptSource = Array.isArray(depts) && depts.length > 0 ? depts : data?.departmentBreakdown || [];
+      setDepartmentsList(deptSource);
+      if (deptSource.length > 0) {
+        setAddDeptDefault((prev) => prev || deptSource[0].departmentName);
+      }
     } catch {
       toast.error("Failed to load officers directory.");
     } finally {
@@ -104,28 +116,37 @@ export function AdminOfficers() {
 
   const officers = stats?.officerPerformance || [];
 
-  // Group officers by canonical department
-  const departmentOfficersMap = useMemo(() => {
-    const map = {
-      roads: [],
-      water: [],
-      sanitation: [],
-      electricity: [],
-      safety: [],
-      other: [],
-    };
-
-    officers.forEach((off) => {
-      const key = getDeptKey(off.department);
-      if (map[key]) {
-        map[key].push(off);
-      } else {
-        map.other.push(off);
+  const liveDepartments = useMemo(() => {
+    const map = new Map();
+    departmentsList.forEach((d) => {
+      if (d?.departmentName) {
+        const style = getDeptStyle(d.departmentName);
+        map.set(d.departmentName, { name: d.departmentName, ...style });
       }
     });
+    officers.forEach((off) => {
+      const dName = off.department || "Unassigned";
+      if (!map.has(dName)) {
+        const style = getDeptStyle(dName);
+        map.set(dName, { name: dName, ...style });
+      }
+    });
+    return Array.from(map.values());
+  }, [departmentsList, officers]);
 
+  // Group officers by department name
+  const departmentOfficersMap = useMemo(() => {
+    const map = {};
+    liveDepartments.forEach((d) => {
+      map[d.name] = [];
+    });
+    officers.forEach((off) => {
+      const key = off.department || "Unassigned";
+      if (!map[key]) map[key] = [];
+      map[key].push(off);
+    });
     return map;
-  }, [officers]);
+  }, [officers, liveDepartments]);
 
   // Filtered officers list
   const filteredOfficers = useMemo(() => {
@@ -137,7 +158,7 @@ export function AdminOfficers() {
 
       const matchesDept =
         selectedDeptFilter === "All" ||
-        getDeptKey(off.department) === selectedDeptFilter;
+        (off.department || "Unassigned") === selectedDeptFilter;
 
       return matchesSearch && matchesDept;
     });
@@ -233,7 +254,18 @@ export function AdminOfficers() {
     }
   };
 
-  const openAddSection = (deptName = "Roads & Infrastructure") => {
+  const handleDeleteOfficer = async (off) => {
+    if (!window.confirm(`Decommission and remove officer ${off.name} (${off.email})?`)) return;
+    try {
+      await adminService.deleteOfficer(off._id);
+      toast.success(`Officer ${off.name} removed.`);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || "Failed to remove officer");
+    }
+  };
+
+  const openAddSection = (deptName = liveDepartments[0]?.name || "") => {
     setAddDeptDefault(deptName);
     setShowAddSection(true);
   };
@@ -308,16 +340,16 @@ export function AdminOfficers() {
               <span>All Officers ({officers.length})</span>
             </button>
 
-            {CANONICAL_DEPARTMENTS.map((dept) => {
+            {liveDepartments.map((dept) => {
               const Icon = dept.icon;
-              const count = departmentOfficersMap[dept.id]?.length || 0;
+              const count = departmentOfficersMap[dept.name]?.length || 0;
               return (
                 <button
-                  key={dept.id}
+                  key={dept.name}
                   type="button"
-                  onClick={() => setSelectedDeptFilter(dept.id)}
+                  onClick={() => setSelectedDeptFilter(dept.name)}
                   className={`px-3.5 py-2 rounded-xl font-bold transition cursor-pointer shrink-0 flex items-center gap-1.5 ${
-                    selectedDeptFilter === dept.id
+                    selectedDeptFilter === dept.name
                       ? "bg-purple-600 text-white shadow-xs"
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
@@ -345,15 +377,15 @@ export function AdminOfficers() {
         {selectedDeptFilter === "All" ? (
           // View by Department Hierarchy
           <div className="space-y-8">
-            {CANONICAL_DEPARTMENTS.map((dept) => {
+            {liveDepartments.map((dept) => {
               const Icon = dept.icon;
-              const deptOfficersList = departmentOfficersMap[dept.id] || [];
+              const deptOfficersList = departmentOfficersMap[dept.name] || [];
               const totalCases = deptOfficersList.reduce((acc, o) => acc + (o.totalCases || 0), 0);
               const resolvedCases = deptOfficersList.reduce((acc, o) => acc + (o.resolvedCases || 0), 0);
-              const efficiency = totalCases > 0 ? Math.round((resolvedCases / totalCases) * 100) : 100;
+              const efficiency = totalCases > 0 ? Math.round((resolvedCases / totalCases) * 100) : 0;
 
               return (
-                <div key={dept.id} className="space-y-4">
+                <div key={dept.name} className="space-y-4">
                   {/* Department Division Header */}
                   <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
                     <div className="flex items-center gap-3">
@@ -375,7 +407,7 @@ export function AdminOfficers() {
                         {efficiency}% Division Efficiency
                       </span>
                       <Button
-                        size="xs"
+                        size="sm"
                         variant="outline"
                         onClick={() => openAddSection(dept.name)}
                         className="text-xs font-bold rounded-lg border-dashed"
@@ -454,7 +486,7 @@ export function AdminOfficers() {
                   onChange={(e) => setNewDepartment(e.target.value)}
                   className="w-full h-10 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:border-purple-600"
                 >
-                  {CANONICAL_DEPARTMENTS.map((d) => (
+                  {liveDepartments.map((d) => (
                     <option key={d.name} value={d.name}>{d.name}</option>
                   ))}
                 </select>
@@ -503,10 +535,10 @@ export function AdminOfficers() {
               <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                  Official Notice to {activeOfficer.name} ({activeOfficer.department})
+                  Department Notice via {activeOfficer.name} ({activeOfficer.department})
                 </p>
                 <p className="text-amber-800 text-[11px]">
-                  This supervisory directive will be delivered straight to this officer's notifications and priority dashboard.
+                  This supervisory directive will be dispatched to all {activeOfficer.department} officers' notifications and directives board.
                 </p>
               </div>
 
@@ -548,6 +580,16 @@ export function AdminOfficers() {
                       <option value="Medium">Standard Advisory</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <Label className="text-xs font-bold text-slate-700">Compliance Deadline (Optional)</Label>
+                  <Input
+                    type="date"
+                    value={directiveForm.deadlineDate}
+                    onChange={(e) => setDirectiveForm((prev) => ({ ...prev, deadlineDate: e.target.value }))}
+                    className="mt-1 h-9 rounded-xl text-xs"
+                  />
                 </div>
 
                 <div>
@@ -675,7 +717,7 @@ export function AdminOfficers() {
 
             <div className="flex items-center gap-1 text-amber-500 font-black text-xs bg-amber-50 px-2.5 py-1 rounded-xl border border-amber-200">
               <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-              <span>{off.avgRating}</span>
+              <span>{off.avgRating ?? "N/A"}</span>
             </div>
           </div>
 
@@ -688,7 +730,11 @@ export function AdminOfficers() {
             <button
               onClick={() => {
                 setActiveOfficer(off);
-                setNewDepartment(off.department);
+                setNewDepartment(
+                  liveDepartments.some((d) => d.name === off.department)
+                    ? off.department
+                    : liveDepartments[0]?.name || ""
+                );
                 setActionType("transfer");
               }}
               title="Transfer to different department"
@@ -706,11 +752,11 @@ export function AdminOfficers() {
             </p>
             <p className="flex items-center gap-2 text-[11px]">
               <Phone className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>{off.phone}</span>
+              <span>{off.phone || "No phone registered"}</span>
             </p>
             <p className="flex items-center gap-2 text-[11px]">
               <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span className="truncate">{off.address}</span>
+              <span className="truncate">{off.address || "No office address set"}</span>
             </p>
           </div>
 
@@ -741,14 +787,18 @@ export function AdminOfficers() {
           <div className="grid grid-cols-2 gap-1.5">
             {/* POWER 1: TRANSFER DEPARTMENT */}
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
               onClick={() => {
                 setActiveOfficer(off);
-                setNewDepartment(off.department);
+                setNewDepartment(
+                  liveDepartments.some((d) => d.name === off.department)
+                    ? off.department
+                    : liveDepartments[0]?.name || ""
+                );
                 setActionType("transfer");
               }}
-              className="text-[11px] font-bold rounded-xl justify-start px-2.5 py-1.5 text-slate-700 hover:text-purple-700 hover:bg-purple-50"
+              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-purple-700 hover:bg-purple-50"
             >
               <ArrowRightLeft className="h-3 w-3 mr-1.5 text-purple-600" />
               <span>Transfer Dept</span>
@@ -756,13 +806,13 @@ export function AdminOfficers() {
 
             {/* POWER 2: DISPATCH DIRECTIVE */}
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
               onClick={() => {
                 setActiveOfficer(off);
                 setActionType("directive");
               }}
-              className="text-[11px] font-bold rounded-xl justify-start px-2.5 py-1.5 text-slate-700 hover:text-amber-700 hover:bg-amber-50"
+              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-amber-700 hover:bg-amber-50"
             >
               <Send className="h-3 w-3 mr-1.5 text-amber-600" />
               <span>Send Directive</span>
@@ -770,13 +820,13 @@ export function AdminOfficers() {
 
             {/* POWER 3: RESET PASSWORD */}
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
               onClick={() => {
                 setActiveOfficer(off);
                 setActionType("password");
               }}
-              className="text-[11px] font-bold rounded-xl justify-start px-2.5 py-1.5 text-slate-700 hover:text-blue-700 hover:bg-blue-50"
+              className="h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 text-slate-700 hover:text-blue-700 hover:bg-blue-50"
             >
               <KeyRound className="h-3 w-3 mr-1.5 text-blue-600" />
               <span>Reset Pass</span>
@@ -784,10 +834,10 @@ export function AdminOfficers() {
 
             {/* POWER 4: SUSPEND / RESTORE */}
             <Button
-              size="xs"
+              size="sm"
               variant="outline"
               onClick={() => handleToggleSuspend(off)}
-              className={`text-[11px] font-bold rounded-xl justify-start px-2.5 py-1.5 ${
+              className={`h-8 text-[11px] font-bold rounded-xl justify-start px-2.5 ${
                 isSuspended
                   ? "text-emerald-700 hover:bg-emerald-50 border-emerald-300"
                   : "text-rose-700 hover:bg-rose-50 border-rose-200"
@@ -807,13 +857,25 @@ export function AdminOfficers() {
             </Button>
           </div>
 
-          {/* POWER 5: INSPECT WORK QUEUE */}
-          <Button asChild variant="ghost" size="xs" className="w-full font-bold text-[11px] text-purple-700 hover:bg-purple-50 rounded-xl justify-between px-2">
-            <Link to={`/admin/complaints?officer=${encodeURIComponent(off.name)}`}>
-              <span>Inspect {off.name.split(" ")[0]}'s Full Queue</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {/* POWER 5: INSPECT WORK QUEUE */}
+            <Button asChild variant="ghost" size="sm" className="flex-1 h-8 font-bold text-[11px] text-purple-700 hover:bg-purple-50 rounded-xl justify-between px-2">
+              <Link to={`/admin/complaints?officer=${encodeURIComponent(off.name)}`}>
+                <span>Inspect {off.name.split(" ")[0]}'s Queue</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => handleDeleteOfficer(off)}
+              title="Remove officer"
+              className="h-8 px-2.5 text-[11px] font-bold text-rose-600 hover:bg-rose-50 rounded-xl shrink-0"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       </div>
     );

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams, useLocation } from "react-router-dom";
 import {
   Mail,
   Lock,
@@ -31,16 +31,39 @@ const GOV_DEMO_ACCOUNTS = [
 export function Login() {
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
   const portalParam = searchParams.get("portal");
+  const redirectParam = searchParams.get("redirect") || location.state?.from?.pathname || "";
   const [govMode, setGovMode] = useState(portalParam === "gov");
 
   const navigate = useNavigate();
   const { user, login, isCitizen, isGovernment } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(() => {
+    try {
+      return localStorage.getItem("remembered_login_email") || "";
+    } catch {
+      return "";
+    }
+  });
   const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(() => {
+    try {
+      return Boolean(localStorage.getItem("remembered_login_email"));
+    } catch {
+      return false;
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+
+  const getSafeRedirect = (role) => {
+    if (!redirectParam || !redirectParam.startsWith("/")) return null;
+    if (role === "admin" && redirectParam.startsWith("/admin")) return redirectParam;
+    if ((role === "officer" || role === "admin") && redirectParam.startsWith("/government")) return redirectParam;
+    if ((role === "client" || role === "citizen") && redirectParam.startsWith("/citizen")) return redirectParam;
+    return null;
+  };
 
   useEffect(() => {
     if (portalParam === "gov") setGovMode(true);
@@ -49,8 +72,16 @@ export function Login() {
 
   useEffect(() => {
     if (user) {
-      if (isGovernment) navigate("/government/dashboard", { replace: true });
-      else if (isCitizen) navigate("/citizen/dashboard", { replace: true });
+      const target = getSafeRedirect(user.role);
+      if (target) {
+        navigate(target, { replace: true });
+      } else if (user.role === "admin") {
+        navigate("/admin/dashboard", { replace: true });
+      } else if (isGovernment) {
+        navigate("/government/dashboard", { replace: true });
+      } else if (isCitizen) {
+        navigate("/citizen/dashboard", { replace: true });
+      }
     }
   }, [user, isCitizen, isGovernment, navigate]);
 
@@ -69,9 +100,20 @@ export function Login() {
         role: govMode ? undefined : "client",
       });
 
+      try {
+        if (rememberMe) {
+          localStorage.setItem("remembered_login_email", email.trim());
+        } else {
+          localStorage.removeItem("remembered_login_email");
+        }
+      } catch {}
+
       toast.success(`Welcome back, ${loggedUser.name}!`);
 
-      if (loggedUser.role === "admin") {
+      const target = getSafeRedirect(loggedUser.role);
+      if (target) {
+        navigate(target);
+      } else if (loggedUser.role === "admin") {
         navigate("/admin/dashboard");
       } else if (loggedUser.role === "officer") {
         navigate("/government/dashboard");
@@ -182,6 +224,8 @@ export function Login() {
             <label className="flex items-center gap-1.5 cursor-pointer select-none text-muted-foreground hover:text-slate-800">
               <input
                 type="checkbox"
+                checked={rememberMe}
+                onChange={(e) => setRememberMe(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-slate-300 text-primary focus:ring-primary accent-primary"
               />
               <span>Remember me</span>

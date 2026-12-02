@@ -18,12 +18,14 @@ import {
 } from "lucide-react";
 import { Button } from "../../components/ui/Button";
 import complaintService from "../../services/complaintService";
+import dashboardService from "../../services/dashboardService";
 import authService from "../../services/authService";
 
 export function Profile() {
   const { user, updateUser, selectedLocation, setSelectedLocation } = useAuth();
   const { t } = useLanguage();
   const [complaints, setComplaints] = useState([]);
+  const [dashStats, setDashStats] = useState(null);
   const [isEditing, setIsEditing] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
@@ -44,20 +46,46 @@ export function Profile() {
   }, [user]);
 
   useEffect(() => {
+    authService
+      .getProfile()
+      .then((profile) => {
+        if (profile?._id) updateUser(profile);
+      })
+      .catch(() => {});
+
+    dashboardService
+      .getCitizenDashboard()
+      .then((stats) => {
+        if (stats) setDashStats(stats);
+      })
+      .catch(() => {});
+
     complaintService
-      .getMyComplaints()
+      .getMyComplaints({ all: "true" })
       .then((data) => {
         if (Array.isArray(data)) setComplaints(data);
       })
       .catch(() => {});
   }, []);
 
-  const total = complaints.length;
-  const pending = complaints.filter(
-    (c) => c.status === "Pending" || c.status === "Assigned"
-  ).length;
-  const inProgress = complaints.filter((c) => c.status === "In Progress").length;
-  const resolved = complaints.filter((c) => c.status === "Resolved").length;
+  const total = dashStats
+    ? (dashStats.totalComplaints || 0) + (dashStats.closed || 0)
+    : complaints.length;
+  const pending = dashStats
+    ? dashStats.pending || 0
+    : complaints.filter((c) =>
+        ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"].includes(c.status)
+      ).length;
+  const inProgress = dashStats
+    ? dashStats.assigned || 0
+    : complaints.filter((c) =>
+        ["Assigned", "Accepted and Assigned", "In Progress", "Reopened"].includes(c.status)
+      ).length;
+  const resolved = dashStats
+    ? (dashStats.resolved || 0) + (dashStats.closed || 0)
+    : complaints.filter((c) =>
+        ["Resolved", "RESOLVED_AWAITING_FEEDBACK", "Closed"].includes(c.status) || c.isClosed
+      ).length;
 
   const handleSave = async (e) => {
     e.preventDefault();

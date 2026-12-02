@@ -149,15 +149,29 @@ const officerDashboard = async (req, res) => {
     }
 
     // In-memory
-    const officer = inMemoryUsers.find((u) => String(u._id) === String(officerId));
+    const officer = inMemoryUsers.find((u) => String(u._id) === String(officerId)) || req.user;
+    const offDeptName = typeof officer?.department === "object"
+      ? officer?.department?.departmentName
+      : officer?.department;
+    const isScopedMatch = (c) => {
+      if (String(c.assignedOfficer?._id || c.assignedOfficer) === String(officerId)) return true;
+      if (officer?.role === "admin") return true;
+      const cDept = typeof c.department === "object" ? c.department?.departmentName : c.department;
+      if (!c.assignedOfficer && offDeptName && cDept) {
+        const a = offDeptName.toLowerCase().split(" ")[0];
+        const b = cDept.toLowerCase().split(" ")[0];
+        return cDept.toLowerCase().includes(a) || offDeptName.toLowerCase().includes(b);
+      }
+      return false;
+    };
+
     const assignedComplaints = inMemoryComplaints.filter((c) => {
       if (c.isClosed || c.status === "Closed") return false;
-      return (
-        !c.assignedOfficer ||
-        String(c.assignedOfficer?._id || c.assignedOfficer) === String(officerId) ||
-        (officer?.department && String(c.department?._id || c.department) === String(officer.department))
-      );
+      return isScopedMatch(c);
     });
+    const closedComplaintsCount = inMemoryComplaints.filter(
+      (c) => (c.isClosed || c.status === "Closed") && isScopedMatch(c)
+    ).length;
 
     const resolved = assignedComplaints.filter((c) => ["Resolved", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status)).length;
     const inProgress = assignedComplaints.filter((c) => ["In Progress", "Accepted and Assigned", "Reopened"].includes(c.status)).length;
@@ -169,7 +183,7 @@ const officerDashboard = async (req, res) => {
       pending,
       inProgress,
       resolved,
-      closed: inMemoryComplaints.filter((c) => c.isClosed || c.status === "Closed").length,
+      closed: closedComplaintsCount,
     });
   } catch (error) {
     res.json({
@@ -232,7 +246,7 @@ const adminDashboard = async (req, res) => {
       closedComplaints: inMemoryComplaints.filter((c) => c.isClosed || c.status === "Closed").length,
       departments: (inMemoryDepartments || []).length,
       resolved: active.filter((c) => ["Resolved", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status)).length,
-      pending: active.filter((c) => ["Pending", "Submitted — Awaiting Validation", "Under Manual Review"].includes(c.status)).length,
+      pending: active.filter((c) => ["Pending", "Submitted — Awaiting Validation", "Needs More Information", "Under Manual Review"].includes(c.status)).length,
       officers: inMemoryUsers.filter((u) => u.role === "officer").length,
     });
   } catch (error) {

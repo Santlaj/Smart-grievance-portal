@@ -1,5 +1,5 @@
 const { runHandler } = require("../../../../lib/nextAdapter");
-const { getAnnouncements, createAnnouncement } = require("../../../../controllers/adminController");
+const { getAnnouncements, createAnnouncement } = require("../../../../controllers/announcementController");
 
 export async function GET(request, context) {
   return runHandler(getAnnouncements, request, context);
