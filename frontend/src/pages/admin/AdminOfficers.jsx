@@ -219,11 +219,16 @@ export function AdminOfficers() {
 
   // Filtered officers list
   const filteredOfficers = useMemo(() => {
+    const q = String(search || "").toLowerCase();
     return officers.filter((off) => {
+      const offDept =
+        off.department && typeof off.department === "object"
+          ? off.department.departmentName || ""
+          : off.department || "";
       const matchesSearch =
-        off.name.toLowerCase().includes(search.toLowerCase()) ||
-        off.email.toLowerCase().includes(search.toLowerCase()) ||
-        off.department.toLowerCase().includes(search.toLowerCase());
+        String(off.name || "").toLowerCase().includes(q) ||
+        String(off.email || "").toLowerCase().includes(q) ||
+        String(offDept).toLowerCase().includes(q);
 
       const matchesDept =
         selectedDeptFilter === "All" ||

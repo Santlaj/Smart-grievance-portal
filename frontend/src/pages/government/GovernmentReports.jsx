@@ -538,7 +538,11 @@ export function GovernmentReports() {
                     const deptKey = dept.departmentName.toLowerCase().split(" ")[0];
                     const deptComplaints = filteredComplaints.filter((c) => {
                       const cDeptId = c.department?._id || c.department;
-                      const cDeptName = (typeof c.department === "object" ? c.department?.departmentName : c.department || "").toLowerCase();
+                      const cDeptName = (
+                        c.department && typeof c.department === "object"
+                          ? c.department.departmentName || ""
+                          : c.department || ""
+                      ).toLowerCase();
                       const cCat = (c.category || "").toLowerCase();
                       return (
                         String(cDeptId) === String(dept._id) ||

@@ -1,7 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { submitComplaint, getMyComplaints, getComplaintById } = require("../controllers/complaintController");
-const { updateComplaintStatus, getAssignedComplaints } = require("../controllers/officerController");
+const { updateComplaintStatus, getAssignedComplaints, getClosedHistory } = require("../controllers/officerController");
 
 function mockRes() {
   const res = {
@@ -41,10 +41,10 @@ test("Complaint Lifecycle & Persistence: Submit, View, Update without disappeari
     const req = {
       user: citizenUser,
       body: {
-        title: "Test Potholes on Main Road",
-        description: "Large deep potholes near the crossroad",
+        title: `Bridge Approach Road Potholes ${Date.now()}`,
+        description: "Large deep potholes near the new bridge approach crossroad",
         category: "Roads & Infrastructure",
-        location: "Sector 14 Crossroad",
+        location: `Sector 89 Bridge Crossroad ${Date.now()}`,
         priority: "High",
         image: "",
       },
@@ -118,5 +118,67 @@ test("Complaint Lifecycle & Persistence: Submit, View, Update without disappeari
     assert.equal(res.body.complaint._id, targetScreenshotId);
     assert.equal(res.body.complaint.status, "Needs More Information");
     assert.equal(res.body.complaint.remarks, "done");
+  });
+
+  await t.test("rejecting a complaint closes it with reason, removes it from active queues, and moves it to history", async () => {
+    const rejectReason = "Uploaded photo is an unrelated lantern illustration.";
+    const rejectRes = mockRes();
+    await updateComplaintStatus(
+      {
+        user: roadsOfficer,
+        params: { id: createdId },
+        body: {
+          status: "Rejected",
+          aiAction: "reject",
+          rejectionReason: rejectReason,
+          remarks: rejectReason,
+        },
+      },
+      rejectRes
+    );
+    assert.equal(rejectRes.statusCode, 200);
+    assert.equal(rejectRes.body.complaint.status, "Rejected");
+    assert.equal(rejectRes.body.complaint.isClosed, true);
+    assert.ok(rejectRes.body.complaint.closedAt);
+    assert.equal(rejectRes.body.complaint.rejectionReason, rejectReason);
+
+    const activeOfficerRes = mockRes();
+    await getAssignedComplaints({ user: roadsOfficer }, activeOfficerRes);
+    assert.ok(
+      !activeOfficerRes.body.some((c) => String(c._id) === String(createdId)),
+      "Rejected complaint must not remain in officer Active Queue"
+    );
+
+    const closedOfficerRes = mockRes();
+    await getClosedHistory({ user: roadsOfficer }, closedOfficerRes);
+    assert.ok(
+      closedOfficerRes.body.some((c) => String(c._id) === String(createdId) && c.rejectionReason === rejectReason),
+      "Rejected complaint must appear in officer Closed History with rejection reason"
+    );
+
+    const activeCitizenRes = mockRes();
+    await getMyComplaints({ user: citizenUser, query: { history: "false" } }, activeCitizenRes);
+    assert.ok(
+      activeCitizenRes.body.some((c) => String(c._id) === String(createdId) && c.rejectionReason === rejectReason),
+      "Rejected complaint must remain visible in citizen My Complaints with rejection reason"
+    );
+
+    const historyCitizenRes = mockRes();
+    await getMyComplaints({ user: citizenUser, query: { history: "true" } }, historyCitizenRes);
+    assert.ok(
+      historyCitizenRes.body.some((c) => String(c._id) === String(createdId) && c.rejectionReason === rejectReason),
+      "Rejected complaint must appear in citizen history with rejection reason"
+    );
+
+    const lockedUpdateRes = mockRes();
+    await updateComplaintStatus(
+      {
+        user: roadsOfficer,
+        params: { id: createdId },
+        body: { status: "In Progress", remarks: "Trying to reopen" },
+      },
+      lockedUpdateRes
+    );
+    assert.equal(lockedUpdateRes.statusCode, 400);
   });
 });

@@ -162,3 +162,59 @@
   font-family: var(--font-sans) !important;
   border-radius: 1.5rem !important;
 }
+
+/* Official Grievance Receipt Print Isolation: print only 1 clean single-page copy */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+
+  body.printing-receipt > *:not(.receipt-print-backdrop),
+  body:has(#printable-receipt) > *:not(.receipt-print-backdrop) {
+    display: none !important;
+  }
+
+  html:has(body.printing-receipt),
+  html:has(#printable-receipt),
+  body.printing-receipt,
+  body:has(#printable-receipt) {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .receipt-print-backdrop {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    overflow: visible !important;
+  }
+
+  .receipt-print-card {
+    position: static !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+  }
+
+  #printable-receipt {
+    padding: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

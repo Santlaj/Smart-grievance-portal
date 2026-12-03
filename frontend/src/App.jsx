@@ -31,6 +31,7 @@ const Settings = lazy(() => import("./pages/government/Settings"));
 
 // Administrator Portal Pages
 const AdminDashboard = lazy(() => import("./pages/admin/AdminDashboard"));
+const AdminUsers = lazy(() => import("./pages/admin/AdminUsers"));
 const AdminOfficers = lazy(() => import("./pages/admin/AdminOfficers"));
 const AdminComplaints = lazy(() => import("./pages/admin/AdminComplaints"));
 const AdminDirectives = lazy(() => import("./pages/admin/AdminDirectives"));
@@ -189,6 +190,14 @@ export function App() {
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/users"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminUsers />
                 </ProtectedRoute>
               }
             />

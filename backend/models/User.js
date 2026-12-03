@@ -48,6 +48,32 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
 
+    blockedReason: {
+      type: String,
+      default: "",
+    },
+
+    blockedAt: {
+      type: Date,
+      default: null,
+    },
+
+    blockedBy: {
+      type: String,
+      enum: ["", "admin", "auto"],
+      default: "",
+    },
+
+    fakeComplaintsBaseline: {
+      type: Number,
+      default: 0,
+    },
+
+    blockedAppeals: {
+      type: [mongoose.Schema.Types.Mixed],
+      default: [],
+    },
+
     preferredLanguage: {
       type: String,
       enum: ["en", "hi", "pa", "bn", "ta", "te", "mr", "gu"],
@@ -78,5 +104,17 @@ const userSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
+
+// Ensure Next.js HMR reloads the schema when moderation fields are updated
+if (
+  mongoose.models.User &&
+  (!mongoose.models.User.schema.path("blockedAppeals") ||
+    !mongoose.models.User.schema.path("blockedReason") ||
+    !mongoose.models.User.schema.path("blockedBy") ||
+    !mongoose.models.User.schema.path("blockedAt") ||
+    !mongoose.models.User.schema.path("fakeComplaintsBaseline"))
+) {
+  mongoose.deleteModel("User");
+}
 
 module.exports = mongoose.models.User || mongoose.model("User", userSchema);

@@ -110,8 +110,8 @@ const CANONICAL_DIVISIONS = [
 function getComplaintDivisionId(c) {
   if (!c) return "other";
   const deptName = (
-    typeof c.department === "object"
-      ? c.department?.departmentName
+    c.department && typeof c.department === "object"
+      ? c.department.departmentName || ""
       : c.department || c.category || ""
   ).toLowerCase();
 
@@ -334,10 +334,16 @@ export function AssignedComplaints() {
       toast.success(
         updateStatus === "Resolved"
           ? "Work marked resolved. Citizen prompted for satisfaction confirmation!"
+          : updateStatus === "Rejected"
+          ? "Complaint rejected with reason and moved to Closed History."
           : "Complaint status and official remarks updated!"
       );
       await loadData();
       setResolutionImageFile(null);
+      if (updateStatus === "Rejected" && viewQueue !== "closed_history") {
+        setActiveComplaint(null);
+        return;
+      }
       // Use server-returned populated complaint (preserving signed resolutionImage & timeline)
       if (res?.complaint) {
         setActiveComplaint(res.complaint);
@@ -394,9 +400,12 @@ export function AssignedComplaints() {
 
   // Complaints belonging ONLY to the selected department
   const needsReviewPredicate = (c) =>
-    ["Under Manual Review", "Needs More Information", "Submitted — Awaiting Validation", "Reopened"].includes(c.status) ||
-    (c.aiFlag &&
-      !["Clean", "Verified by Officer", "Verified Civic Complaint", "Verified & Confirmed by Officer"].includes(c.aiFlag));
+    !c.isClosed &&
+    c.status !== "Closed" &&
+    c.status !== "Rejected" &&
+    (["Under Manual Review", "Needs More Information", "Submitted — Awaiting Validation", "Reopened"].includes(c.status) ||
+      (c.aiFlag &&
+        !["Clean", "Verified by Officer", "Verified Civic Complaint", "Verified & Confirmed by Officer"].includes(c.aiFlag)));
 
   const departmentComplaints = effectiveDivisionId
     ? complaints.filter((c) => getComplaintDivisionId(c) === effectiveDivisionId)
@@ -486,30 +495,48 @@ export function AssignedComplaints() {
               </div>
             </div>
 
-            {/* Closed Archive Banner if closed */}
-            {(activeComplaint.isClosed || activeComplaint.status === "Closed") && (
-              <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 flex items-center justify-between shadow-2xs">
-                <div className="flex items-center gap-3">
-                  <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
-                  <div>
-                    <h4 className="font-black text-sm">Complaint Officially Closed &amp; Archived in MongoDB</h4>
-                    <p className="text-xs text-emerald-800 mt-0.5">
-                      Citizen confirmed satisfactory resolution on{" "}
-                      {activeComplaint.closedAt
-                        ? new Date(activeComplaint.closedAt).toLocaleDateString("en-IN")
-                        : "Official Record"}
-                      . Preserved in official archive.
+            {/* Closed / Rejected Archive Banner */}
+            {activeComplaint.status === "Rejected" ? (
+              <div className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 flex items-start gap-3 shadow-2xs">
+                <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <h4 className="font-black text-sm">Complaint Rejected &amp; Closed</h4>
+                  <p className="text-xs text-rose-800">
+                    <strong>Rejection Reason:</strong>{" "}
+                    {activeComplaint.rejectionReason || activeComplaint.remarks || "Did not meet actionable civic criteria."}
+                  </p>
+                  {activeComplaint.closedAt && (
+                    <p className="text-[11px] text-rose-600">
+                      Closed on {new Date(activeComplaint.closedAt).toLocaleDateString("en-IN")}
                     </p>
-                  </div>
+                  )}
                 </div>
-
-                {activeComplaint.citizenSatisfaction?.feedbackRating && (
-                  <div className="flex items-center gap-1 text-amber-500 font-bold text-xs bg-white/80 px-3 py-1.5 rounded-xl border border-emerald-200 shrink-0">
-                    <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
-                    <span>{activeComplaint.citizenSatisfaction.feedbackRating} / 5 Stars</span>
-                  </div>
-                )}
               </div>
+            ) : (
+              (activeComplaint.isClosed || activeComplaint.status === "Closed") && (
+                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 text-emerald-950 flex items-center justify-between shadow-2xs">
+                  <div className="flex items-center gap-3">
+                    <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
+                    <div>
+                      <h4 className="font-black text-sm">Complaint Officially Closed &amp; Archived in MongoDB</h4>
+                      <p className="text-xs text-emerald-800 mt-0.5">
+                        Citizen confirmed satisfactory resolution on{" "}
+                        {activeComplaint.closedAt
+                          ? new Date(activeComplaint.closedAt).toLocaleDateString("en-IN")
+                          : "Official Record"}
+                        . Preserved in official archive.
+                      </p>
+                    </div>
+                  </div>
+
+                  {activeComplaint.citizenSatisfaction?.feedbackRating && (
+                    <div className="flex items-center gap-1 text-amber-500 font-bold text-xs bg-white/80 px-3 py-1.5 rounded-xl border border-emerald-200 shrink-0">
+                      <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+                      <span>{activeComplaint.citizenSatisfaction.feedbackRating} / 5 Stars</span>
+                    </div>
+                  )}
+                </div>
+              )
             )}
 
             {/* Details Grid */}
@@ -788,180 +815,186 @@ export function AssignedComplaints() {
                       </div>
                     )}
 
-                    {/* Quick Triage & Department Transfer */}
-                    {(() => {
-                      const isAlreadyAccepted = [
-                        "Accepted and Assigned",
-                        "In Progress",
-                        "Resolved",
-                        "RESOLVED_AWAITING_FEEDBACK",
-                        "Closed",
-                        "Rejected",
-                      ].includes(activeComplaint.status);
-                      const isClosedComplaint = Boolean(
-                        activeComplaint.isClosed || activeComplaint.status === "Closed"
-                      );
-                      return (
-                        <div className="pt-2 border-t border-slate-100 space-y-2.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            {isAlreadyAccepted ? (
-                              <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] h-8 px-3">
-                                <CheckCircle2 className="h-3.5 w-3.5" />
-                                Confirmed in Queue
-                              </span>
-                            ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={updating}
-                                onClick={() => handleQuickTriage("confirm")}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 px-3 rounded-lg"
-                              >
-                                Confirm &amp; Accept
-                              </Button>
-                            )}
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={updating || isClosedComplaint}
-                              onClick={() =>
-                                handleQuickTriage("request_info", {
-                                  infoRequestReason:
-                                    remarks.trim() ||
-                                    "Please provide clearer photo evidence or exact landmark details.",
-                                })
-                              }
-                              className="text-amber-800 border-amber-300 hover:bg-amber-50 font-bold text-[11px] h-8 px-3 rounded-lg"
-                            >
-                              Request Info
-                            </Button>
-                          </div>
-
-                          {departmentsList.length > 0 && (
-                            <div className="flex items-center gap-2">
-                              <select
-                                value={rerouteDept}
-                                disabled={updating || isClosedComplaint}
-                                onChange={(e) => setRerouteDept(e.target.value)}
-                                className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
-                              >
-                                {departmentsList.map((d) => (
-                                  <option key={d._id} value={d.departmentName}>
-                                    {d.departmentName}
-                                  </option>
-                                ))}
-                              </select>
+                    {/* Quick Triage & Department Transfer (Hidden once closed or rejected) */}
+                    {!(
+                      activeComplaint.isClosed ||
+                      activeComplaint.status === "Closed" ||
+                      activeComplaint.status === "Rejected"
+                    ) &&
+                      (() => {
+                        const isAlreadyAccepted = [
+                          "Accepted and Assigned",
+                          "In Progress",
+                          "Resolved",
+                          "RESOLVED_AWAITING_FEEDBACK",
+                        ].includes(activeComplaint.status);
+                        return (
+                          <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {isAlreadyAccepted ? (
+                                <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-[11px] h-8 px-3">
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Confirmed in Queue
+                                </span>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  disabled={updating}
+                                  onClick={() => handleQuickTriage("confirm")}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] h-8 px-3 rounded-lg"
+                                >
+                                  Confirm &amp; Accept
+                                </Button>
+                              )}
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="outline"
-                                disabled={updating || isClosedComplaint || !rerouteDept}
+                                disabled={updating}
                                 onClick={() =>
-                                  handleQuickTriage("correct_category", {
-                                    correctedCategory: rerouteDept,
-                                    correctedDepartment: rerouteDept,
-                                    remarks: remarks.trim() || `Re-routed to ${rerouteDept}.`,
+                                  handleQuickTriage("request_info", {
+                                    infoRequestReason:
+                                      remarks.trim() ||
+                                      "Please provide clearer photo evidence or exact landmark details.",
                                   })
                                 }
-                                className="h-8 text-[11px] font-bold shrink-0"
+                                className="text-amber-800 border-amber-300 hover:bg-amber-50 font-bold text-[11px] h-8 px-3 rounded-lg"
                               >
-                                Re-route Dept
+                                Request Info
                               </Button>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })()}
+
+                            {departmentsList.length > 0 && (
+                              <div className="flex items-center gap-2">
+                                <select
+                                  value={rerouteDept}
+                                  disabled={updating}
+                                  onChange={(e) => setRerouteDept(e.target.value)}
+                                  className="h-8 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-semibold text-slate-700"
+                                >
+                                  {departmentsList.map((d) => (
+                                    <option key={d._id} value={d.departmentName}>
+                                      {d.departmentName}
+                                    </option>
+                                  ))}
+                                </select>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={updating || !rerouteDept}
+                                  onClick={() =>
+                                    handleQuickTriage("correct_category", {
+                                      correctedCategory: rerouteDept,
+                                      correctedDepartment: rerouteDept,
+                                      remarks: remarks.trim() || `Re-routed to ${rerouteDept}.`,
+                                    })
+                                  }
+                                  className="h-8 text-[11px] font-bold shrink-0"
+                                >
+                                  Re-route Dept
+                                </Button>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                   </div>
                 </div>
 
-                {/* Update Status Card */}
-                <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-4 text-xs">
-                  <h3 className="text-sm font-extrabold text-slate-900">Update Grievance Status</h3>
+                {/* Update Status Card (Hidden once closed or rejected) */}
+                {!(
+                  activeComplaint.isClosed ||
+                  activeComplaint.status === "Closed" ||
+                  activeComplaint.status === "Rejected"
+                ) && (
+                  <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-4 text-xs">
+                    <h3 className="text-sm font-extrabold text-slate-900">Update Grievance Status</h3>
 
-                  <form onSubmit={handleUpdateComplaint} className="space-y-3.5">
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">New Status</Label>
-                      <select
-                        value={updateStatus}
-                        onChange={(e) => setUpdateStatus(e.target.value)}
-                        className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
-                        required
-                      >
-                        <option value="In Progress">In Progress</option>
-                        <option value="Accepted and Assigned">Accepted and Assigned</option>
-                        <option value="Needs More Information">Needs More Information</option>
-                        <option value="Under Manual Review">Under Manual Review</option>
-                        <option value="Resolved">Resolved (Awaiting Citizen Confirmation)</option>
-                        <option value="Rejected">Rejected with Reason</option>
-                      </select>
-                    </div>
+                    <form onSubmit={handleUpdateComplaint} className="space-y-3.5">
+                      <div className="space-y-1">
+                        <Label className="text-[11px] font-bold text-slate-600">New Status</Label>
+                        <select
+                          value={updateStatus}
+                          onChange={(e) => setUpdateStatus(e.target.value)}
+                          className="h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
+                          required
+                        >
+                          <option value="In Progress">In Progress</option>
+                          <option value="Accepted and Assigned">Accepted and Assigned</option>
+                          <option value="Needs More Information">Needs More Information</option>
+                          <option value="Under Manual Review">Under Manual Review</option>
+                          <option value="Resolved">Resolved (Awaiting Citizen Confirmation)</option>
+                          <option value="Rejected">Rejected with Reason</option>
+                        </select>
+                      </div>
 
-                    <div className="space-y-1">
-                      <Label className="text-[11px] font-bold text-slate-600">
-                        {updateStatus === "Rejected" ? "Rejection Reason *" : "Official Remarks"}
-                      </Label>
-                      <Textarea
-                        rows={3}
-                        value={remarks}
-                        onChange={(e) => setRemarks(e.target.value)}
-                        placeholder={
-                          updateStatus === "Rejected"
-                            ? "Explain why complaint is rejected (e.g. invalid photo, non-civic dispute)..."
-                            : "Add official status update or action taken..."
-                        }
-                        className="text-xs"
-                        required={updateStatus === "Rejected"}
-                      />
-                    </div>
-
-                    {/* Upload Resolution Photo */}
-                    <div className="space-y-1.5">
-                      <Label className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
-                        <span>Upload Resolution Photo (Field Proof)</span>
-                        {resolutionImage && (
-                          <span className="text-emerald-600 font-bold text-[10px]">Attached</span>
-                        )}
-                      </Label>
-
-                      {resolutionImage ? (
-                        <div className="relative rounded-xl overflow-hidden border max-h-36 bg-slate-900 flex items-center justify-center">
-                          <img
-                            src={resolutionImage}
-                            alt="Resolution"
-                            className="max-h-36 w-full object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setResolutionImage("");
-                              setResolutionImageFile(null);
-                            }}
-                            className="absolute top-2 right-2 rounded-lg bg-rose-600 text-white p-1"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleResolutionPhotoUpload}
-                          className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-600 file:mr-2 file:py-0.5 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white"
+                      <div className="space-y-1">
+                        <Label className="text-[11px] font-bold text-slate-600">
+                          {updateStatus === "Rejected" ? "Rejection Reason *" : "Official Remarks"}
+                        </Label>
+                        <Textarea
+                          rows={3}
+                          value={remarks}
+                          onChange={(e) => setRemarks(e.target.value)}
+                          placeholder={
+                            updateStatus === "Rejected"
+                              ? "Explain why complaint is rejected (e.g. invalid photo, non-civic dispute)..."
+                              : "Add official status update or action taken..."
+                          }
+                          className="text-xs"
+                          required={updateStatus === "Rejected"}
                         />
-                      )}
-                    </div>
+                      </div>
 
-                    <Button
-                      type="submit"
-                      disabled={updating}
-                      className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
-                    >
-                      {updating ? "Updating…" : "Update Complaint Status"}
-                    </Button>
-                  </form>
-                </div>
+                      {/* Upload Resolution Photo */}
+                      <div className="space-y-1.5">
+                        <Label className="text-[11px] font-bold text-slate-600 flex items-center justify-between">
+                          <span>Upload Resolution Photo (Field Proof)</span>
+                          {resolutionImage && (
+                            <span className="text-emerald-600 font-bold text-[10px]">Attached</span>
+                          )}
+                        </Label>
+
+                        {resolutionImage ? (
+                          <div className="relative rounded-xl overflow-hidden border max-h-36 bg-slate-900 flex items-center justify-center">
+                            <img
+                              src={resolutionImage}
+                              alt="Resolution"
+                              className="max-h-36 w-full object-contain"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResolutionImage("");
+                                setResolutionImageFile(null);
+                              }}
+                              className="absolute top-2 right-2 rounded-lg bg-rose-600 text-white p-1"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ) : (
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleResolutionPhotoUpload}
+                            className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50 px-2 py-1.5 text-xs text-slate-600 file:mr-2 file:py-0.5 file:px-2 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white"
+                          />
+                        )}
+                      </div>
+
+                      <Button
+                        type="submit"
+                        disabled={updating}
+                        className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs"
+                      >
+                        {updating ? "Updating…" : "Update Complaint Status"}
+                      </Button>
+                    </form>
+                  </div>
+                )}
 
                 {/* Audit Status History */}
                 <div className="rounded-2xl border bg-white p-5 shadow-2xs space-y-3.5 text-xs">

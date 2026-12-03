@@ -1,4 +1,5 @@
-import React, { useRef } from "react";
+import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useLanguage } from "../../context/LanguageContext";
 import {
   Printer,
@@ -16,6 +17,15 @@ import {
 
 export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
   const { t } = useLanguage();
+
+  useEffect(() => {
+    if (!isOpen || !complaint) return undefined;
+    document.body.classList.add("printing-receipt");
+    return () => {
+      document.body.classList.remove("printing-receipt");
+    };
+  }, [isOpen, complaint]);
+
   if (!isOpen || !complaint) return null;
 
   const trackingId =
@@ -43,14 +53,23 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
     complaint.feedback?.rating || complaint.citizenSatisfaction?.feedbackRating || 0;
   const feedbackComment =
     complaint.feedback?.comment || complaint.citizenSatisfaction?.feedbackComment || "";
+  const officialRemarks =
+    complaint.remarks || complaint.resolutionDetails?.remarks || "";
+  const resolutionPhoto =
+    complaint.resolutionImage || complaint.resolutionDetails?.resolutionImage || "";
+  const resolvedAt =
+    complaint.resolvedAt || complaint.resolutionDetails?.resolvedAt || complaint.closedAt || null;
+  const isResolvedOrClosed =
+    ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(complaint.status) ||
+    Boolean(complaint.isClosed && !isRejected);
 
   const handlePrint = () => {
     window.print();
   };
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/60 backdrop-blur-sm overflow-y-auto print:p-0 print:bg-white print:fixed print:inset-0">
-      <div className="relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-8 print:shadow-none print:border-none print:m-0 print:max-w-full">
+  return createPortal(
+    <div className="receipt-print-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy/60 backdrop-blur-sm overflow-y-auto print:static print:inset-auto print:block print:p-0 print:bg-white print:overflow-visible">
+      <div className="receipt-print-card relative w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-8 print:shadow-none print:border-none print:rounded-none print:m-0 print:max-w-full print:overflow-visible">
         {/* Modal Top Actions (Hidden in Print) */}
         <div className="flex items-center justify-between px-6 py-4 border-b bg-slate-50 print:hidden">
           <div className="flex items-center gap-2">
@@ -80,7 +99,7 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
         </div>
 
         {/* Printable Receipt Body */}
-        <div className="p-8 sm:p-10 space-y-6 text-slate-800 print:p-8" id="printable-receipt">
+        <div className="p-8 sm:p-10 space-y-6 text-slate-800 print:p-0 print:space-y-4" id="printable-receipt">
           {/* Official Government Header */}
           <div className="text-center border-b-2 border-slate-800 pb-5 space-y-1">
             <div className="flex items-center justify-center gap-2 text-primary font-black text-xs uppercase tracking-widest">
@@ -176,10 +195,26 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
                         : "bg-amber-100 text-amber-800"
                     }`}
                   >
-                    {complaint.status}
+                    {complaint.status === "RESOLVED_AWAITING_FEEDBACK"
+                      ? "Resolved — Awaiting Confirmation"
+                      : complaint.status}
                   </span>
                 </span>
               </div>
+              {resolvedAt && isResolvedOrClosed && (
+                <div className="grid grid-cols-3 p-3">
+                  <span className="font-semibold text-slate-500">Resolved / Closed On:</span>
+                  <span className="col-span-2 font-semibold text-emerald-700">
+                    {new Date(resolvedAt).toLocaleString("en-IN", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                </div>
+              )}
               <div className="grid grid-cols-3 p-3">
                 <span className="font-semibold text-slate-500">AI Authenticity Score:</span>
                 <span
@@ -203,13 +238,58 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
             </div>
           </div>
 
+          {/* Rejection Reason (if rejected) */}
+          {isRejected && complaint.rejectionReason && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+              <span className="font-bold text-rose-800 uppercase tracking-wider text-[10px]">
+                Official Rejection Reason:
+              </span>
+              <p className="text-rose-900 leading-relaxed">{complaint.rejectionReason}</p>
+            </div>
+          )}
+
           {/* Official Remarks (if present) */}
-          {complaint.remarks && (
+          {officialRemarks && (
             <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
               <span className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">
                 Department Action Remarks:
               </span>
-              <p className="text-slate-600 leading-relaxed italic">{complaint.remarks}</p>
+              <p className="text-slate-600 leading-relaxed italic">{officialRemarks}</p>
+            </div>
+          )}
+
+          {/* Before & After Resolution Proof (shown on resolved/closed reports) */}
+          {isResolvedOrClosed && (complaint.image || resolutionPhoto) && (
+            <div className="p-3.5 rounded-xl bg-emerald-50/50 border border-emerald-200 text-xs space-y-2.5">
+              <span className="font-bold text-emerald-900 uppercase tracking-wider text-[10px] block">
+                Photographic Redressal Proof:
+              </span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {complaint.image && (
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold text-rose-700 block">
+                      Before Redressal (Citizen Evidence)
+                    </span>
+                    <img
+                      src={complaint.image}
+                      alt="Before redressal evidence"
+                      className="h-32 w-full object-cover rounded-lg border border-slate-200 bg-white"
+                    />
+                  </div>
+                )}
+                {resolutionPhoto && (
+                  <div className="space-y-1">
+                    <span className="text-[10px] font-bold text-emerald-700 block">
+                      After Redressal (Official Proof)
+                    </span>
+                    <img
+                      src={resolutionPhoto}
+                      alt="After redressal proof"
+                      className="h-32 w-full object-cover rounded-lg border border-emerald-200 bg-white"
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -242,7 +322,8 @@ export function ComplaintReceiptModal({ complaint, isOpen, onClose }) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

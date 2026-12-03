@@ -11,7 +11,29 @@ const { getOrSetCache, invalidateComplaintCaches } = require("../lib/redisCache"
 const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore");
 const { detectLanguage, translateComplaint } = require("../utils/translationService");
 const { getAutoMergeEnabled } = require("../lib/systemSettings");
-const { areSameComplaints } = require("../utils/complaintMerge");
+const {
+  areSameComplaints,
+  findSameUserActiveDuplicate,
+} = require("../utils/complaintMerge");
+
+const buildDuplicateActiveResponse = (existing) => {
+  const code =
+    existing.complaintNumber ||
+    `#GRV-${String(existing._id || "").slice(-5).toUpperCase()}`;
+  return {
+    code: "DUPLICATE_ACTIVE_COMPLAINT",
+    message: `You already submitted a matching complaint (${code}, status: "${existing.status}") that is still unresolved. You can submit the same complaint again only after it is resolved.`,
+    existingComplaint: {
+      _id: existing._id,
+      complaintNumber: code,
+      title: existing.title,
+      status: existing.status,
+      location: existing.location,
+      createdAt: existing.createdAt,
+    },
+  };
+};
+const { autoBlockCitizenIfEligible } = require("../utils/citizenActivity");
 
 // Helper to check citizen ownership matching either user._id or email
 const isCitizenMatch = (citizenField, user) => {
@@ -88,6 +110,14 @@ async function resolveDepartment(deptName) {
 // ====================== Submit Complaint (with Server AI Validation & Routing) ======================
 const submitComplaint = async (req, res) => {
   try {
+    if (req.user?.isSuspended) {
+      return res.status(403).json({
+        message: req.user.blockedReason
+          ? `Your account has been blocked: ${req.user.blockedReason}`
+          : "Your citizen account has been blocked by administration due to excessive fake or invalid complaints.",
+      });
+    }
+
     const { title, description, category, department, location, coordinates, priority, image = "" } = req.body;
     const validCoordinates =
       coordinates &&
@@ -126,10 +156,12 @@ const submitComplaint = async (req, res) => {
     const storedImage = req.body.imageKey || image;
 
     if (getIsConnected()) {
-      // 1. Run real server-side AI validation (authenticity, text classification, image relevance, duplicate check, political/non-civic filter)
+      // 1. Run real server-side AI validation (authenticity, text classification, image relevance, political/non-civic filter)
+      // Cross-user duplicate warnings are suppressed so different citizens are not notified about another user's report.
       const aiValidation = await validateCivicComplaint(
         { title, description, category, department, location, coordinates: validCoordinates, image: imageForAnalysis },
-        Complaint
+        Complaint,
+        { citizenId: req.user._id, suppressCrossUserDuplicateWarning: true }
       );
 
       // 2. Resolve target department based on AI recommendation or requested department
@@ -139,6 +171,38 @@ const submitComplaint = async (req, res) => {
           ? aiDept
           : department || category || "Other Civic Issue";
       const departmentRecord = await resolveDepartment(targetDeptName);
+
+      // 2b. Enforce per-user unresolved duplicate complaint limit (ONLY blocks the same citizen until resolved)
+      const candidatePreview = {
+        _id: "pending_new",
+        title: title.trim(),
+        description: description.trim(),
+        category: aiValidation.detectedCategory || category || "General",
+        department: departmentRecord,
+        location: location || "Not specified",
+        coordinates: validCoordinates,
+        evidenceAnalysis: aiValidation.evidenceAnalysis,
+        imageClassification: aiValidation.imageClassification || null,
+      };
+
+      const ownUnresolved = await Complaint.find({
+        isMerged: { $ne: true },
+        isClosed: { $ne: true },
+        status: { $nin: ["Resolved", "RESOLVED_AWAITING_FEEDBACK", "Closed", "Rejected"] },
+        $or: [
+          { citizen: req.user._id },
+          { coCitizens: req.user._id },
+          { "mergedReports.citizen": req.user._id },
+        ],
+      })
+        .populate("department", "departmentName")
+        .sort({ createdAt: -1 })
+        .lean();
+
+      const sameUserDup = findSameUserActiveDuplicate(ownUnresolved, req.user._id, candidatePreview);
+      if (sameUserDup) {
+        return res.status(409).json(buildDuplicateActiveResponse(sameUserDup));
+      }
 
       // 3. Do not auto-assign a specific officer at submission time (multiple officers may cover different sectors).
       // Instead, queue the complaint in the department and notify active officers in matching department divisions.
@@ -186,7 +250,7 @@ const submitComplaint = async (req, res) => {
           .populate("department", "departmentName")
           .sort({ createdAt: 1 });
 
-        const candidatePreview = {
+        const duplicateCandidate = {
           _id: "pending_new",
           title: title.trim(),
           description: description.trim(),
@@ -198,7 +262,7 @@ const submitComplaint = async (req, res) => {
           imageClassification: aiValidation.imageClassification || null,
         };
 
-        const existingMatch = activeCandidates.find((c) => areSameComplaints(c, candidatePreview));
+        const existingMatch = activeCandidates.find((c) => areSameComplaints(c, duplicateCandidate));
         if (existingMatch) {
           const primaryCode = existingMatch.complaintNumber || `#GRV-${String(existingMatch._id).slice(-5).toUpperCase()}`;
           let incomingCode = complaintNumber;
@@ -239,7 +303,7 @@ const submitComplaint = async (req, res) => {
 
           await createNotification({
             userId: req.user._id,
-            message: `Your grievance ${incomingCode} ("${title.trim()}") matched existing report ${primaryCode} and was merged with ${primaryCode}.`,
+            message: `Your grievance #${incomingCode} ("${title.trim()}") was submitted with status "${existingMatch.status}". Routed to ${departmentRecord.departmentName}.`,
             type: "Complaint",
           });
           if (existingMatch.assignedOfficer) {
@@ -395,17 +459,24 @@ const submitComplaint = async (req, res) => {
       }
 
       await invalidateComplaintCaches(complaint._id);
+      const autoBlockResult = await autoBlockCitizenIfEligible(req.user?._id);
       const populated = await Complaint.findById(complaint._id)
         .populate("citizen", "name email")
         .populate("department", "departmentName slaHours slaLabel")
         .populate("assignedOfficer", "name email");
-      return res.status(201).json(populated || complaint);
+      const out = populated ? populated.toObject() : { ...complaint.toObject() };
+      if (autoBlockResult?.blocked) {
+        out.autoBlockedAccount = true;
+        out.autoBlockedReason = autoBlockResult.reason;
+      }
+      return res.status(201).json(out);
     }
 
     // In-memory fallback
     const aiValidation = await validateCivicComplaint(
       { title, description, category, department, location, coordinates: validCoordinates, image: imageForAnalysis },
-      null
+      inMemoryComplaints,
+      { citizenId: req.user._id, suppressCrossUserDuplicateWarning: true }
     );
 
     const targetDeptName = aiValidation.recommendedDepartment || department || category || "Roads & Infrastructure";
@@ -512,6 +583,15 @@ const submitComplaint = async (req, res) => {
       updatedAt: new Date().toISOString(),
     };
 
+    const sameUserMemDup = findSameUserActiveDuplicate(
+      inMemoryComplaints,
+      req.user._id,
+      newComplaint
+    );
+    if (sameUserMemDup) {
+      return res.status(409).json(buildDuplicateActiveResponse(sameUserMemDup));
+    }
+
     if (await getAutoMergeEnabled()) {
       const existingMemMatch = inMemoryComplaints.find(
         (c) =>
@@ -567,7 +647,7 @@ const submitComplaint = async (req, res) => {
         persistComplaints();
         await createNotification({
           userId: req.user._id,
-          message: `Your grievance ${incomingCode} ("${newComplaint.title}") matched existing report ${primaryCode} and was merged with ${primaryCode}.`,
+          message: `Your grievance #${incomingCode} ("${newComplaint.title}") was submitted with status "${existingMemMatch.status}". Routed to ${matchedDeptName}.`,
           type: "Complaint",
         });
 
@@ -581,6 +661,15 @@ const submitComplaint = async (req, res) => {
 
     inMemoryComplaints.unshift(newComplaint);
     persistComplaints();
+    await invalidateComplaintCaches(newComplaint._id);
+    const memAutoBlock = await autoBlockCitizenIfEligible(req.user?._id);
+    if (memAutoBlock?.blocked) {
+      return res.status(201).json({
+        ...newComplaint,
+        autoBlockedAccount: true,
+        autoBlockedReason: memAutoBlock.reason,
+      });
+    }
     return res.status(201).json(newComplaint);
   } catch (error) {
     console.error("Submit Complaint Error:", error);
@@ -603,11 +692,15 @@ const getMyComplaints = async (req, res) => {
 
         if (history === "true") {
           andConditions.push({
-            $or: [{ isClosed: true }, { status: "Closed" }],
+            $or: [{ isClosed: true }, { status: "Closed" }, { status: "Rejected" }],
           });
         } else if (all !== "true") {
-          andConditions.push({ isClosed: { $ne: true } });
-          andConditions.push({ status: { $ne: "Closed" } });
+          andConditions.push({
+            $or: [
+              { isClosed: { $ne: true }, status: { $ne: "Closed" } },
+              { status: "Rejected" },
+            ],
+          });
         }
 
         return Complaint.find({ $and: andConditions })
@@ -627,9 +720,13 @@ const getMyComplaints = async (req, res) => {
     );
 
     if (history === "true") {
-      myItems = myItems.filter((c) => c.isClosed === true || c.status === "Closed");
+      myItems = myItems.filter(
+        (c) => c.isClosed === true || c.status === "Closed" || c.status === "Rejected"
+      );
     } else if (all !== "true") {
-      myItems = myItems.filter((c) => c.isClosed !== true && c.status !== "Closed");
+      myItems = myItems.filter(
+        (c) => (c.isClosed !== true && c.status !== "Closed") || c.status === "Rejected"
+      );
     }
 
     myItems.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));

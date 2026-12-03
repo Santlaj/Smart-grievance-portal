@@ -19,9 +19,15 @@ import {
   ArrowLeft,
   ChevronDown,
   GitMerge,
+  Printer,
+  Star,
+  Shield,
+  Check,
+  ZoomIn,
 } from "lucide-react";
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
+import ComplaintReceiptModal from "../../components/citizen/ComplaintReceiptModal";
 import ComplaintLocationView from "../../components/ComplaintLocationView";
 import { Button } from "../../components/ui/Button";
 import { Badge, Input, Label } from "../../components/ui/Input";
@@ -40,13 +46,17 @@ export function AdminComplaints() {
   const [complaints, setComplaints] = useState([]);
   const [officers, setOfficers] = useState([]);
   const [departments, setDepartments] = useState([]);
-  const [search, setSearch] = useState(searchParams.get("id") || queryOfficer || "");
+  const [search, setSearch] = useState(
+    searchParams.get("id") || searchParams.get("search") || queryOfficer || ""
+  );
   const [selectedDept, setSelectedDept] = useState(queryDept);
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [selectedPriority, setSelectedPriority] = useState("All");
 
-  // Reassignment & Inspection Modal State
+  // Reassignment, Inspection & Citizen Report Modal State
   const [inspectModal, setInspectModal] = useState(null);
+  const [receiptComplaint, setReceiptComplaint] = useState(null);
+  const [activeZoomImage, setActiveZoomImage] = useState(null);
   const [reassignModal, setReassignModal] = useState(null); // complaint object
   const [targetOfficerId, setTargetOfficerId] = useState("");
   const [reassigning, setReassigning] = useState(false);
@@ -101,21 +111,30 @@ export function AdminComplaints() {
     }
   }, [searchParams, complaints]);
 
+  const getDeptLabel = (dept) =>
+    dept && typeof dept === "object" ? dept.departmentName || "" : String(dept || "");
+
+  const getOfficerLabel = (officer) =>
+    officer && typeof officer === "object" ? officer.name || "" : String(officer || "");
+
   const filteredComplaints = complaints.filter((c) => {
-    const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
-    const deptName = (typeof c.department === "object" ? c.department?.departmentName : c.department || "").toLowerCase();
-    const officerName = (typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : "").toLowerCase();
+    const code = c.complaintNumber || `#GRV-${String(c._id || "").slice(-5).toUpperCase()}`;
+    const deptName = getDeptLabel(c.department).toLowerCase();
+    const officerName = getOfficerLabel(c.assignedOfficer).toLowerCase();
+    const citizenName = String(c.citizen?.name || "").toLowerCase();
+    const q = String(search || "").toLowerCase();
 
     const matchesSearch =
-      c.title?.toLowerCase().includes(search.toLowerCase()) ||
-      c.location?.toLowerCase().includes(search.toLowerCase()) ||
-      c.category?.toLowerCase().includes(search.toLowerCase()) ||
-      code.toLowerCase().includes(search.toLowerCase()) ||
-      officerName.includes(search.toLowerCase());
+      String(c.title || "").toLowerCase().includes(q) ||
+      String(c.location || "").toLowerCase().includes(q) ||
+      String(c.category || "").toLowerCase().includes(q) ||
+      code.toLowerCase().includes(q) ||
+      officerName.includes(q) ||
+      citizenName.includes(q);
 
     const matchesDept =
       selectedDept === "All" ||
-      deptName.includes(selectedDept.toLowerCase().split(" ")[0]);
+      deptName.includes(String(selectedDept || "").toLowerCase().split(" ")[0]);
 
     const matchesStatus = selectedStatus === "All" || c.status === selectedStatus;
     const matchesPriority = selectedPriority === "All" || c.priority === selectedPriority;
@@ -259,9 +278,9 @@ export function AdminComplaints() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {filteredComplaints.map((c) => {
-              const deptName = typeof c.department === "object" ? c.department?.departmentName : c.department || "General";
-              const officerName = typeof c.assignedOfficer === "object" ? c.assignedOfficer?.name : null;
-              const code = c.complaintNumber || `#GRV-${String(c._id).slice(-5).toUpperCase()}`;
+              const deptName = getDeptLabel(c.department) || "General";
+              const officerName = getOfficerLabel(c.assignedOfficer) || null;
+              const code = c.complaintNumber || `#GRV-${String(c._id || "").slice(-5).toUpperCase()}`;
               const mergeInfo = getMergedComplaintInfo(c);
 
               return (
@@ -321,7 +340,23 @@ export function AdminComplaints() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => setReceiptComplaint(c)}
+                      className={`inline-flex items-center gap-1 font-semibold text-xs px-3 py-1.5 rounded-lg transition cursor-pointer ${
+                        ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status) || (c.isClosed && c.status !== "Rejected")
+                          ? "text-emerald-800 hover:text-emerald-950 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200"
+                          : "text-slate-600 hover:text-slate-900 bg-slate-50 hover:bg-slate-100 border border-slate-200"
+                      }`}
+                    >
+                      <Printer className="h-3.5 w-3.5" />
+                      <span>
+                        {["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status) || (c.isClosed && c.status !== "Rejected")
+                          ? "Citizen Report"
+                          : "Receipt"}
+                      </span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => setInspectModal(c)}
@@ -438,32 +473,215 @@ export function AdminComplaints() {
                 );
               })()}
 
-              {(inspectModal.image || inspectModal.resolutionImage) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {inspectModal.image && (
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-slate-400">Citizen Evidence</span>
-                      <img
-                        src={inspectModal.image}
-                        alt="Complaint evidence"
-                        className="h-36 w-full object-cover rounded-xl border border-slate-200 bg-slate-900"
-                      />
-                    </div>
-                  )}
-                  {inspectModal.resolutionImage && (
-                    <div className="space-y-1">
-                      <span className="text-[10px] font-bold uppercase text-emerald-700">Officer Resolution Proof</span>
-                      <img
-                        src={inspectModal.resolutionImage}
-                        alt="Resolution evidence"
-                        className="h-36 w-full object-cover rounded-xl border border-emerald-200 bg-slate-900"
-                      />
-                    </div>
-                  )}
-                </div>
-              )}
+              {(() => {
+                const isRejected = inspectModal.status === "Rejected";
+                const isClosed = (inspectModal.isClosed === true || inspectModal.status === "Closed") && !isRejected;
+                const isResolved =
+                  ["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(inspectModal.status) || isClosed;
+                const resolutionPhoto =
+                  inspectModal.resolutionImage || inspectModal.resolutionDetails?.resolutionImage || "";
+                const officialRemarks =
+                  inspectModal.remarks || inspectModal.resolutionDetails?.remarks || "";
+                const resolvedAt =
+                  inspectModal.resolvedAt ||
+                  inspectModal.resolutionDetails?.resolvedAt ||
+                  inspectModal.closedAt ||
+                  null;
+                const feedbackRating =
+                  inspectModal.feedback?.rating ||
+                  inspectModal.citizenSatisfaction?.feedbackRating ||
+                  0;
+                const feedbackComment =
+                  inspectModal.feedback?.comment ||
+                  inspectModal.citizenSatisfaction?.feedbackComment ||
+                  "";
+                const timeline = Array.isArray(inspectModal.timeline) ? inspectModal.timeline : [];
 
-              <div className="pt-2 flex justify-end gap-2 border-t">
+                return (
+                  <div className="space-y-4">
+                    {/* Citizen-Facing Resolution Banner */}
+                    {isResolved && (
+                      <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 space-y-2 text-xs">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-extrabold text-emerald-950 flex items-center gap-1.5">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            <span>
+                              Citizen Resolution Report —{" "}
+                              {isClosed
+                                ? "Closed & Confirmed"
+                                : inspectModal.status === "RESOLVED_AWAITING_FEEDBACK"
+                                ? "Resolved (Awaiting Citizen Confirmation)"
+                                : "Resolved"}
+                            </span>
+                          </span>
+                          {resolvedAt && (
+                            <span className="text-[11px] font-semibold text-emerald-800">
+                              {new Date(resolvedAt).toLocaleString("en-IN")}
+                            </span>
+                          )}
+                        </div>
+
+                        {feedbackRating > 0 && (
+                          <div className="rounded-xl bg-white border border-emerald-100 p-2.5 space-y-1">
+                            <div className="flex items-center gap-1.5 font-bold text-amber-700">
+                              <span>Citizen Satisfaction:</span>
+                              <span>
+                                {"★".repeat(feedbackRating)}
+                                {"☆".repeat(Math.max(0, 5 - feedbackRating))}
+                              </span>
+                              <span>({feedbackRating}/5)</span>
+                            </div>
+                            {feedbackComment && (
+                              <p className="text-slate-600 italic">&ldquo;{feedbackComment}&rdquo;</p>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Rejection Banner */}
+                    {isRejected && (
+                      <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs space-y-1">
+                        <p className="font-extrabold text-rose-900">Rejected &amp; Closed Notice Shown to Citizen</p>
+                        <p className="text-rose-800">
+                          <strong>Reason:</strong>{" "}
+                          {inspectModal.rejectionReason ||
+                            officialRemarks ||
+                            "Complaint rejected by municipal authority."}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Before & After Photographic Proof */}
+                    {(inspectModal.image || resolutionPhoto || isResolved) && (
+                      <div className="space-y-2">
+                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
+                          Before &amp; After Redressal Proof (Citizen View)
+                        </p>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+                            <span className="text-[10px] font-black uppercase text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 inline-block">
+                              Before Redressal (Citizen Evidence)
+                            </span>
+                            {inspectModal.image ? (
+                              <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 h-36">
+                                <img
+                                  src={inspectModal.image}
+                                  alt="Complaint evidence"
+                                  className="h-full w-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveZoomImage(inspectModal.image)}
+                                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] font-bold text-white hover:bg-black cursor-pointer"
+                                >
+                                  <ZoomIn className="h-3 w-3" /> Zoom
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="h-36 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-slate-400">
+                                No initial photo attached
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="space-y-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3">
+                            <span className="text-[10px] font-black uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 inline-block">
+                              After Redressal (Official Proof)
+                            </span>
+                            {resolutionPhoto ? (
+                              <div className="relative rounded-xl overflow-hidden border border-emerald-300 bg-slate-900 h-36">
+                                <img
+                                  src={resolutionPhoto}
+                                  alt="Resolution evidence"
+                                  className="h-full w-full object-cover"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => setActiveZoomImage(resolutionPhoto)}
+                                  className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] font-bold text-white hover:bg-black cursor-pointer"
+                                >
+                                  <ZoomIn className="h-3 w-3" /> Zoom
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="h-36 rounded-xl border border-dashed border-emerald-300 bg-white flex items-center justify-center text-center px-3 text-[11px] text-emerald-700">
+                                {isResolved
+                                  ? "Marked resolved without closure photo attachment."
+                                  : "Awaiting field resolution photo"}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Official Municipal Status & Remarks */}
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1">
+                      <span className="font-bold text-slate-700 flex items-center gap-1.5">
+                        <Shield className="h-3.5 w-3.5 text-blue-600" />
+                        <span>Official Municipal Remarks (Shown to Citizen)</span>
+                      </span>
+                      <p className="text-slate-700 leading-relaxed">
+                        {officialRemarks
+                          ? officialRemarks
+                          : isClosed
+                          ? "Grievance officially closed following citizen satisfaction confirmation."
+                          : isResolved
+                          ? "Grievance marked as resolved by municipal authority."
+                          : "No official officer remarks recorded yet."}
+                      </p>
+                    </div>
+
+                    {/* Audit Timeline */}
+                    {timeline.length > 0 && (
+                      <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs space-y-2">
+                        <span className="font-bold text-slate-800 block">
+                          Audit Timeline ({timeline.length} Events)
+                        </span>
+                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                          {timeline.map((step, idx) => (
+                            <div key={idx} className="flex items-start gap-2.5 text-[11px]">
+                              <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-emerald-600 text-white">
+                                <Check className="h-2.5 w-2.5" />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="font-bold text-slate-900">{step.title}</span>
+                                  {step.timestamp && (
+                                    <span className="text-[10px] text-slate-400 shrink-0">
+                                      {new Date(step.timestamp).toLocaleDateString("en-IN")}
+                                    </span>
+                                  )}
+                                </div>
+                                {step.description && (
+                                  <p className="text-slate-500">{step.description}</p>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="pt-2 flex flex-wrap justify-end gap-2 border-t">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const target = inspectModal;
+                    setInspectModal(null);
+                    setReceiptComplaint(target);
+                  }}
+                  className="font-bold rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                >
+                  <Printer className="h-3.5 w-3.5 mr-1.5" />
+                  <span>Open Citizen Report / Receipt</span>
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -562,6 +780,35 @@ export function AdminComplaints() {
             </div>
           </div>
         )}
+
+        {/* Full Photo Zoom Modal */}
+        {activeZoomImage && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-xs p-4 animate-in fade-in">
+            <div className="relative max-w-4xl max-h-[90vh] w-full bg-slate-950 rounded-3xl p-4 shadow-2xl flex flex-col items-center">
+              <button
+                type="button"
+                onClick={() => setActiveZoomImage(null)}
+                className="absolute top-4 right-4 z-10 rounded-full bg-white/20 hover:bg-white/40 p-2 text-white transition cursor-pointer"
+              >
+                <X className="h-5 w-5" />
+              </button>
+              <div className="overflow-auto max-h-[82vh] w-full flex items-center justify-center">
+                <img
+                  src={activeZoomImage}
+                  alt="Full-resolution proof"
+                  className="max-h-[80vh] w-auto rounded-xl object-contain"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Official Citizen Report / Receipt Modal */}
+        <ComplaintReceiptModal
+          complaint={receiptComplaint}
+          isOpen={Boolean(receiptComplaint)}
+          onClose={() => setReceiptComplaint(null)}
+        />
       </div>
     </AdminLayout>
   );

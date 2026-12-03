@@ -8,6 +8,7 @@ const { createNotification } = require("./notificationController");
 const { assertOwnedUpload, isStorageKey } = require("../lib/cloudinaryStorage");
 const { getOrSetCache, invalidateComplaintCaches, invalidateUserAndDeptCaches } = require("../lib/redisCache");
 const { translateText } = require("../utils/translationService");
+const { autoBlockCitizenIfEligible } = require("../utils/citizenActivity");
 
 // Helper to resolve Department model ID for a department name or keyword
 async function resolveDepartment(deptName) {
@@ -83,7 +84,7 @@ const getAssignedComplaints = async (req, res) => {
         let query = {
           isMerged: { $ne: true },
           isClosed: { $ne: true },
-          status: { $ne: "Closed" },
+          status: { $nin: ["Closed", "Rejected"] },
         };
 
         if (!isSupervisorOrAdmin) {
@@ -111,7 +112,7 @@ const getAssignedComplaints = async (req, res) => {
     const officerEmail = String(req.user.email || "").toLowerCase();
     const officerDept = req.user.department;
     const assigned = inMemoryComplaints.filter((c) => {
-      if (c.isMerged || c.isClosed || c.status === "Closed") return false;
+      if (c.isMerged || c.isClosed || c.status === "Closed" || c.status === "Rejected") return false;
       if (isSupervisorOrAdmin) return true;
 
       const assignedId = String(c.assignedOfficer?._id || c.assignedOfficer || "");
@@ -150,14 +151,14 @@ const getClosedHistory = async (req, res) => {
       const { data } = await getOrSetCache(cacheKey, 45, async () => {
         let query = {
           isMerged: { $ne: true },
-          $or: [{ isClosed: true }, { status: "Closed" }],
+          $or: [{ isClosed: true }, { status: "Closed" }, { status: "Rejected" }],
         };
 
         if (!isSupervisorOrAdmin) {
           const divisionDeptIds = await getOfficerDivisionDepartmentIds(officer);
           query.$and = [
             { isMerged: { $ne: true } },
-            { $or: [{ isClosed: true }, { status: "Closed" }] },
+            { $or: [{ isClosed: true }, { status: "Closed" }, { status: "Rejected" }] },
             {
               $or: [
                 { department: { $in: divisionDeptIds } },
@@ -184,7 +185,7 @@ const getClosedHistory = async (req, res) => {
     const officerId = String(req.user._id);
     const officerDept = req.user.department;
     const closed = inMemoryComplaints.filter((c) => {
-      if (c.isMerged || (!c.isClosed && c.status !== "Closed")) return false;
+      if (c.isMerged || (!c.isClosed && c.status !== "Closed" && c.status !== "Rejected")) return false;
       if (isSupervisorOrAdmin) return true;
       const cDeptName = typeof c.department === "object" ? c.department?.departmentName : c.department;
       if (officerDept) {
@@ -246,6 +247,10 @@ const updateComplaintStatus = async (req, res) => {
           if (String(assignedOfficerId || "") !== String(req.user._id) && !hasDepartmentAccess) {
             return res.status(403).json({ message: "You may only update complaints assigned to you or your department." });
           }
+        }
+
+        if (complaint.isClosed || complaint.status === "Closed" || complaint.status === "Rejected") {
+          return res.status(400).json({ message: "This complaint is already closed and cannot be modified." });
         }
 
       complaint.timeline = complaint.timeline || [];
@@ -320,13 +325,19 @@ const updateComplaintStatus = async (req, res) => {
           completed: false,
         });
       } else if (aiAction === "reject") {
-        // Reject with clear reason
+        // Reject with clear reason and close from active queues
         const reason = (rejectionReason || remarks || "Complaint does not meet actionable civic criteria.").trim();
         complaint.status = "Rejected";
+        complaint.isClosed = true;
+        complaint.closedAt = new Date();
         complaint.rejectionReason = reason;
+        complaint.remarks = reason;
         complaint.aiFlag = `Rejected: ${reason}`;
+        if (!complaint.assignedOfficer) {
+          complaint.assignedOfficer = req.user._id;
+        }
         complaint.timeline.push({
-          title: "Complaint Rejected with Reason",
+          title: "Complaint Rejected & Closed",
           timestamp: new Date().toISOString(),
           description: reason,
           completed: true,
@@ -358,7 +369,12 @@ const updateComplaintStatus = async (req, res) => {
         if (remarks !== undefined) complaint.remarks = remarks;
         if (resolutionImage) complaint.resolutionImage = resolutionImage;
         if (status === "Rejected") {
-          complaint.rejectionReason = (rejectionReason || remarks || "Rejected by municipal officer after verification.").trim();
+          const reason = (rejectionReason || remarks || "Rejected by municipal officer after verification.").trim();
+          complaint.rejectionReason = reason;
+          complaint.remarks = reason;
+          complaint.isClosed = true;
+          complaint.closedAt = new Date();
+          complaint.aiFlag = `Rejected: ${reason}`;
         } else if (status === "Needs More Information") {
           complaint.moreInfoRequested = {
             requested: true,
@@ -403,6 +419,9 @@ const updateComplaintStatus = async (req, res) => {
       await invalidateComplaintCaches(complaint._id);
       if (aiAction === "correct_category") {
         await invalidateUserAndDeptCaches();
+      }
+      if (complaint.status === "Rejected" && complaint.citizen) {
+        await autoBlockCitizenIfEligible(complaint.citizen._id || complaint.citizen);
       }
 
       // Notify primary and co-citizens of the update
@@ -493,6 +512,10 @@ const updateComplaintStatus = async (req, res) => {
         }
       }
 
+      if (item.isClosed || item.status === "Closed" || item.status === "Rejected") {
+        return res.status(400).json({ message: "This complaint is already closed and cannot be modified." });
+      }
+
       if (status) item.status = status;
       if (remarks !== undefined) {
         item.remarks = remarks;
@@ -535,19 +558,32 @@ const updateComplaintStatus = async (req, res) => {
         });
       } else if (aiAction === "mark_duplicate") {
         item.status = "Rejected";
+        item.isClosed = true;
+        item.closedAt = new Date().toISOString();
         item.rejectionReason = (rejectionReason || remarks || "Marked as duplicate of an existing municipal complaint.").trim();
+        item.remarks = item.rejectionReason;
         item.aiFlag = "Duplicate Complaint";
+        if (!item.assignedOfficer) {
+          item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
+        }
         item.timeline.push({
-          title: "Marked as Duplicate & Rejected",
+          title: "Marked as Duplicate & Closed",
           timestamp: new Date().toISOString(),
           description: item.rejectionReason,
           completed: true,
         });
       } else if (aiAction === "reject" || status === "Rejected") {
         item.status = "Rejected";
+        item.isClosed = true;
+        item.closedAt = new Date().toISOString();
         item.rejectionReason = (rejectionReason || remarks || "Rejected by officer").trim();
+        item.remarks = item.rejectionReason;
+        item.aiFlag = `Rejected: ${item.rejectionReason}`;
+        if (!item.assignedOfficer) {
+          item.assignedOfficer = { _id: req.user._id, name: req.user.name, email: req.user.email };
+        }
         item.timeline.push({
-          title: "Complaint Rejected",
+          title: "Complaint Rejected & Closed",
           timestamp: new Date().toISOString(),
           description: item.rejectionReason,
           completed: true,
@@ -600,6 +636,10 @@ const updateComplaintStatus = async (req, res) => {
       }
 
       persistComplaints();
+      await invalidateComplaintCaches(item._id);
+      if (item.status === "Rejected" && item.citizen) {
+        await autoBlockCitizenIfEligible(item.citizen._id || item.citizen);
+      }
       const memNotifyIds = new Set();
       if (item.citizen) memNotifyIds.add(String(item.citizen._id || item.citizen));
       if (Array.isArray(item.coCitizens)) {

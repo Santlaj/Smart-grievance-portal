@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import authService from "../services/authService";
+import { AUTH_BLOCKED_EVENT, clearBlockedCitizenContext } from "../utils/blockedCitizen";
 
 const AuthContext = createContext(null);
 
@@ -63,10 +64,20 @@ export const AuthProvider = ({ children }) => {
     }
   }, [user]);
 
+  useEffect(() => {
+    const handleBlockedSession = () => {
+      setUser(null);
+      setSelectedLocationState("");
+    };
+    window.addEventListener(AUTH_BLOCKED_EVENT, handleBlockedSession);
+    return () => window.removeEventListener(AUTH_BLOCKED_EVENT, handleBlockedSession);
+  }, []);
+
   const login = async (credentials) => {
     setLoading(true);
     try {
       const data = await authService.login(credentials);
+      clearBlockedCitizenContext();
       setUser(data);
       if (data?.address && data.address.trim()) {
         setSelectedLocation(data.address.trim());
@@ -86,6 +97,7 @@ export const AuthProvider = ({ children }) => {
     setLoading(true);
     try {
       const data = await authService.register(payload);
+      clearBlockedCitizenContext();
       setUser(data);
       if (data?.address && data.address.trim()) {
         setSelectedLocation(data.address.trim());

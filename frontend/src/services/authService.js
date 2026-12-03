@@ -56,6 +56,23 @@ export const authService = {
     return response.data;
   },
 
+  getBlockedStatus: async (appealToken) => {
+    const response = await api.get("/auth/blocked-status", {
+      params: { appealToken },
+      headers: { Authorization: `Bearer ${appealToken}` },
+    });
+    return response.data;
+  },
+
+  submitBlockedAppeal: async ({ appealToken, subject, message, contactPhone }) => {
+    const response = await api.post(
+      "/auth/blocked-appeal",
+      { appealToken, subject, message, contactPhone },
+      { headers: { Authorization: `Bearer ${appealToken}` } }
+    );
+    return response.data;
+  },
+
   logout: () => {
     localStorage.removeItem("currentUser");
   },

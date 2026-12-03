@@ -94,12 +94,27 @@ async function validateCivicComplaint(complaintData = {}, existingComplaints = [
   try {
     let activeList = [];
     if (Array.isArray(existingComplaints)) {
-      activeList = existingComplaints;
+      activeList =
+        options.suppressCrossUserDuplicateWarning && options.citizenId
+          ? existingComplaints.filter((c) => {
+              const cid = String(options.citizenId);
+              const ownerId = String(c?.citizen?._id || c?.citizen || "");
+              const isCo =
+                Array.isArray(c?.coCitizens) &&
+                c.coCitizens.some((co) => String(co?._id || co || "") === cid);
+              return !ownerId || ownerId === cid || isCo;
+            })
+          : existingComplaints;
     } else if (existingComplaints && typeof existingComplaints.find === "function") {
-      activeList = await existingComplaints.find({
+      const query = {
         isClosed: { $ne: true },
-        status: { $ne: "Closed" },
-      }).limit(50).lean();
+        isMerged: { $ne: true },
+        status: { $nin: ["Resolved", "RESOLVED_AWAITING_FEEDBACK", "Closed", "Rejected"] },
+      };
+      if (options.suppressCrossUserDuplicateWarning && options.citizenId) {
+        query.$or = [{ citizen: options.citizenId }, { coCitizens: options.citizenId }];
+      }
+      activeList = await existingComplaints.find(query).limit(50).lean();
     }
 
     const title = (complaintData.title || "").trim();

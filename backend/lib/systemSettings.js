@@ -18,6 +18,7 @@ const SystemSetting =
 
 let inMemorySettings = {
   autoMergeEnabled: false,
+  autoBlockFakeUsersEnabled: false,
 };
 
 function isTestProcess() {
@@ -30,7 +31,10 @@ function readDiskSettings() {
     if (fs.existsSync(SETTINGS_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"));
       if (parsed && typeof parsed === "object") {
-        return { autoMergeEnabled: Boolean(parsed.autoMergeEnabled) };
+        return {
+          autoMergeEnabled: Boolean(parsed.autoMergeEnabled),
+          autoBlockFakeUsersEnabled: Boolean(parsed.autoBlockFakeUsersEnabled),
+        };
       }
     }
   } catch {
@@ -42,20 +46,31 @@ function readDiskSettings() {
 function writeDiskSettings(next) {
   if (isTestProcess()) return;
   try {
+    const current = readDiskSettings() || { ...inMemorySettings };
+    const merged = {
+      autoMergeEnabled:
+        typeof next.autoMergeEnabled === "boolean"
+          ? next.autoMergeEnabled
+          : Boolean(current.autoMergeEnabled),
+      autoBlockFakeUsersEnabled:
+        typeof next.autoBlockFakeUsersEnabled === "boolean"
+          ? next.autoBlockFakeUsersEnabled
+          : Boolean(current.autoBlockFakeUsersEnabled),
+    };
     const dir = path.dirname(SETTINGS_FILE);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(next, null, 2), "utf8");
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2), "utf8");
   } catch {
     // ignore read-only filesystem errors
   }
 }
 
-async function getAutoMergeEnabled() {
+async function getBooleanSetting(key) {
   if (getIsConnected()) {
     try {
-      const doc = await SystemSetting.findOne({ key: "autoMergeEnabled" }).lean();
+      const doc = await SystemSetting.findOne({ key }).lean();
       if (doc && typeof doc.value === "boolean") {
-        inMemorySettings.autoMergeEnabled = doc.value;
+        inMemorySettings[key] = doc.value;
         return doc.value;
       }
     } catch {
@@ -64,29 +79,56 @@ async function getAutoMergeEnabled() {
   }
 
   const disk = readDiskSettings();
-  if (disk) {
-    inMemorySettings.autoMergeEnabled = Boolean(disk.autoMergeEnabled);
+  if (disk && typeof disk[key] === "boolean") {
+    inMemorySettings[key] = Boolean(disk[key]);
   }
-  return Boolean(inMemorySettings.autoMergeEnabled);
+  return Boolean(inMemorySettings[key]);
 }
 
-async function setAutoMergeEnabled(enabled) {
+async function setBooleanSetting(key, enabled) {
   const value = Boolean(enabled);
-  inMemorySettings.autoMergeEnabled = value;
+  inMemorySettings[key] = value;
 
   if (getIsConnected()) {
     await SystemSetting.findOneAndUpdate(
-      { key: "autoMergeEnabled" },
-      { key: "autoMergeEnabled", value },
+      { key },
+      { key, value },
       { upsert: true, new: true }
     );
   }
 
-  writeDiskSettings({ autoMergeEnabled: value });
+  writeDiskSettings({ [key]: value });
   return value;
+}
+
+async function getAutoMergeEnabled() {
+  return getBooleanSetting("autoMergeEnabled");
+}
+
+async function setAutoMergeEnabled(enabled) {
+  return setBooleanSetting("autoMergeEnabled", enabled);
+}
+
+async function getAutoBlockFakeUsersEnabled() {
+  return getBooleanSetting("autoBlockFakeUsersEnabled");
+}
+
+async function setAutoBlockFakeUsersEnabled(enabled) {
+  return setBooleanSetting("autoBlockFakeUsersEnabled", enabled);
+}
+
+async function getSystemSettings() {
+  const [autoMergeEnabled, autoBlockFakeUsersEnabled] = await Promise.all([
+    getAutoMergeEnabled(),
+    getAutoBlockFakeUsersEnabled(),
+  ]);
+  return { autoMergeEnabled, autoBlockFakeUsersEnabled };
 }
 
 module.exports = {
   getAutoMergeEnabled,
   setAutoMergeEnabled,
+  getAutoBlockFakeUsersEnabled,
+  setAutoBlockFakeUsersEnabled,
+  getSystemSettings,
 };

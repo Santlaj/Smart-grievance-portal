@@ -183,7 +183,7 @@ export function ComplaintDetails() {
     (complaint.status === "Resolved" || complaint.status === "RESOLVED_AWAITING_FEEDBACK") &&
     !complaint.isClosed;
 
-  const isClosed = complaint.isClosed || complaint.status === "Closed";
+  const isClosed = (complaint.isClosed || complaint.status === "Closed") && complaint.status !== "Rejected";
   const isReopened = complaint.status === "Reopened";
   const isNeedsInfo = complaint.status === "Needs More Information";
   const isRejected = complaint.status === "Rejected";

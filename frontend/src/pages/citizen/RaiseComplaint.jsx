@@ -115,6 +115,11 @@ export function RaiseComplaint() {
 
   const [submitting, setSubmitting] = useState(false);
   const [createdComplaint, setCreatedComplaint] = useState(null);
+  const [duplicateBlockError, setDuplicateBlockError] = useState(null);
+
+  useEffect(() => {
+    setDuplicateBlockError(null);
+  }, [formData.title, formData.description, formData.category, formData.location, formData.landmark]);
 
   useEffect(() => {
     departmentService
@@ -380,6 +385,7 @@ export function RaiseComplaint() {
       : formData.location.trim();
 
     setSubmitting(true);
+    setDuplicateBlockError(null);
     try {
       const payload = {
         title: formData.title.trim(),
@@ -405,7 +411,11 @@ export function RaiseComplaint() {
       toast.success("Grievance submitted and auto-routed successfully!");
       setCreatedComplaint(result);
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Failed to submit grievance";
+      const data = err.response?.data;
+      if (err.response?.status === 409 && data?.code === "DUPLICATE_ACTIVE_COMPLAINT") {
+        setDuplicateBlockError(data);
+      }
+      const msg = data?.message || err.message || "Failed to submit grievance";
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -971,7 +981,52 @@ export function RaiseComplaint() {
             />
           </div>
 
-          {/* ================= ROW 3: DISCLAIMER & SUBMISSION BAR ================= */}
+          {/* ================= ROW 3: DISCLAIMER, DUPLICATE LIMIT ALERT & SUBMISSION BAR ================= */}
+          {duplicateBlockError?.existingComplaint && (
+            <div className="rounded-2xl border-2 border-rose-300 bg-rose-50 px-5 py-4 text-xs text-rose-950 shadow-xs space-y-2.5 animate-in fade-in">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
+                  <div className="space-y-1">
+                    <p className="font-extrabold text-sm text-rose-900">
+                      Duplicate Unresolved Complaint Blocked ({duplicateBlockError.existingComplaint.complaintNumber})
+                    </p>
+                    <p className="leading-relaxed text-rose-800">
+                      {duplicateBlockError.message}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDuplicateBlockError(null)}
+                  aria-label="Dismiss duplicate complaint alert"
+                  className="rounded-full p-1 text-rose-500 hover:bg-rose-100 cursor-pointer shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-200 bg-white px-3.5 py-2.5">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="font-bold text-slate-900 truncate max-w-[240px]">
+                    {duplicateBlockError.existingComplaint.title}
+                  </span>
+                  <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                    {duplicateBlockError.existingComplaint.status}
+                  </span>
+                </div>
+                {duplicateBlockError.existingComplaint._id && (
+                  <Link
+                    to={`/citizen/complaints/${duplicateBlockError.existingComplaint._id}`}
+                    className="inline-flex items-center gap-1 font-extrabold text-rose-700 hover:text-rose-900 underline"
+                  >
+                    <span>Track Existing Complaint</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
             <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
             <p className="leading-relaxed">

@@ -4,9 +4,11 @@ const bcrypt = require("bcryptjs");
 const User = require("../models/User");
 const Department = require("../models/Department");
 const generateToken = require("../utils/generateToken");
+const { generateAppealToken, verifyAppealToken } = generateToken;
 const { getIsConnected } = require("../config/db");
 const { invalidateUserAndDeptCaches } = require("../lib/redisCache");
 const { sendPasswordResetEmail } = require("../utils/emailService");
+const { createNotification } = require("./notificationController");
 
 // Canonical Municipal Departments
 const DEFAULT_DEPARTMENTS_DATA = [
@@ -199,7 +201,73 @@ function syncUsersFromDisk() {
   inMemoryUsers.splice(0, inMemoryUsers.length, ...merged);
 }
 
-// Helper to normalize roles
+// Helper to normalize & merge appeals across DB and disk store without duplicates
+function mergeAppealLists(primary = [], secondary = []) {
+  const byId = new Map();
+  for (const item of [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]) {
+    if (!item || typeof item !== "object") continue;
+    const plain = typeof item.toObject === "function" ? item.toObject() : { ...item };
+    const key = String(plain._id || `${plain.createdAt || ""}_${plain.message || ""}`);
+    const existing = byId.get(key);
+    if (!existing) {
+      byId.set(key, plain);
+    } else {
+      // Prefer reviewed/resolved or adminReply-enriched version
+      byId.set(key, {
+        ...existing,
+        ...plain,
+        adminReply: plain.adminReply || existing.adminReply || "",
+        status:
+          plain.status === "Resolved" || existing.status === "Resolved"
+            ? "Resolved"
+            : plain.status === "Reviewed" || existing.status === "Reviewed"
+            ? "Reviewed"
+            : "Pending",
+      });
+    }
+  }
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()
+  );
+}
+
+function buildBlockedLoginResponse(account) {
+  const isOfficerRole = normalizeRole(account?.role) === "officer";
+  if (isOfficerRole) {
+    return {
+      code: "ACCOUNT_SUSPENDED",
+      message: "This officer account has been suspended by the Central Administrator. Contact HQ for clearance.",
+    };
+  }
+  syncUsersFromDisk();
+  const memFallback = inMemoryUsers.find(
+    (u) =>
+      String(u._id) === String(account?._id) ||
+      (account?.email && u.email?.toLowerCase() === account.email.toLowerCase())
+  );
+  const mergedAppeals = mergeAppealLists(account?.blockedAppeals, memFallback?.blockedAppeals);
+  const effectiveReason = account?.blockedReason || memFallback?.blockedReason || "";
+  const effectiveBlockedAt = account?.blockedAt || memFallback?.blockedAt || null;
+  const effectiveBlockedBy = account?.blockedBy || memFallback?.blockedBy || "";
+
+  return {
+    code: "ACCOUNT_BLOCKED",
+    message: effectiveReason
+      ? `Your citizen account has been blocked: ${effectiveReason}`
+      : "Your citizen account has been blocked by administration due to excessive fake or invalid complaints.",
+    appealToken: generateAppealToken(account._id),
+    blockedCitizen: {
+      _id: account._id,
+      name: account.name || "Citizen",
+      email: account.email || "",
+      phone: account.phone || "",
+      blockedReason: effectiveReason,
+      blockedAt: effectiveBlockedAt,
+      blockedBy: effectiveBlockedBy,
+      blockedAppeals: mergedAppeals,
+    },
+  };
+}
 const normalizeRole = (r) => {
   if (!r) return "";
   const lower = String(r).toLowerCase().trim();
@@ -381,9 +449,7 @@ const loginUser = async (req, res) => {
 
       if (user && (await bcrypt.compare(password, user.password))) {
         if (user.isSuspended) {
-          return res.status(403).json({
-            message: "This officer account has been suspended by the Central Administrator. Contact HQ for clearance.",
-          });
+          return res.status(403).json(buildBlockedLoginResponse(user));
         }
         // Check requested role matching if specified
         if (role) {
@@ -416,13 +482,11 @@ const loginUser = async (req, res) => {
     );
 
     if (memUser) {
-      if (memUser.isSuspended) {
-        return res.status(403).json({
-          message: "This officer account has been suspended by the Central Administrator. Contact HQ for clearance.",
-        });
-      }
       const match = await bcrypt.compare(password, memUser.passwordHash);
       if (match) {
+        if (memUser.isSuspended) {
+          return res.status(403).json(buildBlockedLoginResponse(memUser));
+        }
         if (role) {
           const reqRole = normalizeRole(role);
           const userRole = normalizeRole(memUser.role);
@@ -447,6 +511,9 @@ const loginUser = async (req, res) => {
                 role: memUser.role || "client",
                 department: memUser.departmentId || null,
               });
+            }
+            if (dbUser.isSuspended) {
+              return res.status(403).json(buildBlockedLoginResponse(dbUser));
             }
             return res.json({
               _id: dbUser._id,
@@ -845,6 +912,224 @@ const resetPassword = async (req, res) => {
   }
 };
 
+// Extract & verify appeal token from Authorization / x-appeal-token / query or body
+function extractAppealDecoded(req) {
+  const authHeader = req.headers?.authorization || req.headers?.Authorization || "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  const rawToken =
+    req.headers?.["x-appeal-token"] ||
+    bearer ||
+    req.body?.appealToken ||
+    req.query?.appealToken ||
+    "";
+  return verifyAppealToken(rawToken);
+}
+
+// Get live blocked status & appeals for the currently verified blocked citizen
+const getBlockedStatus = async (req, res) => {
+  try {
+    const decoded = extractAppealDecoded(req);
+    if (!decoded) {
+      return res.status(200).json({ isBlocked: false });
+    }
+
+    const uid = String(decoded.id);
+    syncUsersFromDisk();
+    let account = null;
+
+    if (getIsConnected()) {
+      try {
+        account = await User.findById(uid).select("-password").lean();
+      } catch {
+        account = null;
+      }
+    }
+
+    const memFallback = inMemoryUsers.find(
+      (u) =>
+        String(u._id) === uid ||
+        (account?.email && u.email?.toLowerCase() === account.email.toLowerCase())
+    ) || null;
+
+    if (!account) {
+      account = memFallback;
+    }
+
+    if (!account || normalizeRole(account.role) !== "client" || !account.isSuspended) {
+      return res.status(200).json({ isBlocked: false });
+    }
+
+    const mergedAppeals = mergeAppealLists(account.blockedAppeals, memFallback?.blockedAppeals);
+    const effectiveReason = account.blockedReason || memFallback?.blockedReason || "";
+    const effectiveBlockedAt = account.blockedAt || memFallback?.blockedAt || null;
+    const effectiveBlockedBy = account.blockedBy || memFallback?.blockedBy || "";
+
+    return res.status(200).json({
+      isBlocked: true,
+      blockedCitizen: {
+        _id: account._id,
+        name: account.name || "Citizen",
+        email: account.email || "",
+        phone: account.phone || "",
+        blockedReason: effectiveReason,
+        blockedAt: effectiveBlockedAt,
+        blockedBy: effectiveBlockedBy,
+        blockedAppeals: mergedAppeals,
+      },
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to check blocked status." });
+  }
+};
+
+// Blocked citizen submits an appeal / contact message to Admin from the Home page
+const submitBlockedAppeal = async (req, res) => {
+  try {
+    const decoded = extractAppealDecoded(req);
+    if (!decoded) {
+      return res.status(401).json({
+        message: "Verification expired. Please attempt Citizen Login again to verify your blocked account.",
+      });
+    }
+
+    const { subject, message, contactPhone } = req.body || {};
+    const cleanMessage = typeof message === "string" ? message.trim() : "";
+    const cleanSubject =
+      typeof subject === "string" && subject.trim()
+        ? subject.trim().slice(0, 120)
+        : "Account Unblock Request";
+    const cleanPhone = typeof contactPhone === "string" ? contactPhone.trim().slice(0, 30) : "";
+
+    if (cleanMessage.length < 2) {
+      return res.status(400).json({ message: "Please type a message (at least 2 characters)." });
+    }
+    if (cleanMessage.length > 1000) {
+      return res.status(400).json({ message: "Message must be 1000 characters or fewer." });
+    }
+
+    const uid = String(decoded.id);
+    const appealEntry = {
+      _id: `appeal_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+      sender: "citizen",
+      subject: cleanSubject,
+      message: cleanMessage,
+      contactPhone: cleanPhone,
+      status: "Pending",
+      adminReply: "",
+      createdAt: new Date().toISOString(),
+      reviewedAt: null,
+    };
+
+    let updatedAppeals = [];
+    let citizenName = "Citizen";
+    let citizenId = uid;
+
+    if (getIsConnected()) {
+      const userDoc = await User.findById(uid).lean();
+      if (!userDoc) {
+        return res.status(404).json({ message: "Account not found." });
+      }
+      if (normalizeRole(userDoc.role) !== "client") {
+        return res.status(403).json({ message: "Only blocked citizen accounts can submit an unblock appeal here." });
+      }
+      if (!userDoc.isSuspended) {
+        return res.status(400).json({ message: "Your account is active and not blocked. You can log in normally." });
+      }
+
+      syncUsersFromDisk();
+      const memMatch = inMemoryUsers.find(
+        (u) =>
+          String(u._id) === String(userDoc._id) ||
+          (userDoc.email && u.email?.toLowerCase() === userDoc.email.toLowerCase())
+      );
+      const existingAppeals = mergeAppealLists(userDoc.blockedAppeals, memMatch?.blockedAppeals);
+      const pendingCount = existingAppeals.filter((a) => a.status === "Pending").length;
+      if (pendingCount >= 15) {
+        return res.status(429).json({
+          message: "You have reached 15 unread appeal messages. Please wait for an administrator reply.",
+        });
+      }
+
+      const nextAppeals = [appealEntry, ...existingAppeals];
+      await User.findByIdAndUpdate(
+        userDoc._id,
+        { $set: { blockedAppeals: nextAppeals } },
+        { new: true, strict: false }
+      );
+      updatedAppeals = nextAppeals;
+      citizenName = userDoc.name || "Citizen";
+      citizenId = userDoc._id;
+
+      // Keep inMemoryUsers synced if present
+      if (memMatch) {
+        memMatch.blockedAppeals = [...updatedAppeals];
+        persistUsers();
+      }
+    } else {
+      syncUsersFromDisk();
+      const memUser = inMemoryUsers.find((u) => String(u._id) === uid);
+      if (!memUser) {
+        return res.status(404).json({ message: "Account not found." });
+      }
+      if (normalizeRole(memUser.role) !== "client") {
+        return res.status(403).json({ message: "Only blocked citizen accounts can submit an unblock appeal here." });
+      }
+      if (!memUser.isSuspended) {
+        return res.status(400).json({ message: "Your account is active and not blocked. You can log in normally." });
+      }
+
+      const existingAppeals = Array.isArray(memUser.blockedAppeals) ? memUser.blockedAppeals : [];
+      const pendingCount = existingAppeals.filter((a) => a.status === "Pending").length;
+      if (pendingCount >= 15) {
+        return res.status(429).json({
+          message: "You have reached 15 unread appeal messages. Please wait for an administrator reply.",
+        });
+      }
+
+      memUser.blockedAppeals = [appealEntry, ...existingAppeals];
+      persistUsers();
+      updatedAppeals = memUser.blockedAppeals;
+      citizenName = memUser.name || "Citizen";
+      citizenId = memUser._id;
+    }
+
+    await invalidateUserAndDeptCaches();
+
+    // Notify admins immediately
+    try {
+      if (getIsConnected()) {
+        const admins = await User.find({ role: "admin" }).select("_id").lean();
+        for (const adm of admins) {
+          await createNotification({
+            userId: adm._id,
+            message: `Blocked citizen ${citizenName} sent an appeal message: "${cleanSubject}". View in Admin Users section.`,
+            type: "System",
+          });
+        }
+      } else {
+        for (const adm of inMemoryUsers.filter((u) => u.role === "admin")) {
+          await createNotification({
+            userId: adm._id,
+            message: `Blocked citizen ${citizenName} sent an appeal message: "${cleanSubject}". View in Admin Users section.`,
+            type: "System",
+          });
+        }
+      }
+    } catch {
+      // non-fatal notification failure
+    }
+
+    return res.status(201).json({
+      message: "Your appeal message has been sent to the administrator.",
+      appeal: appealEntry,
+      blockedAppeals: updatedAppeals,
+      citizenId,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to submit appeal message." });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
@@ -853,5 +1138,10 @@ module.exports = {
   changePassword,
   forgotPassword,
   resetPassword,
+  getBlockedStatus,
+  submitBlockedAppeal,
   inMemoryUsers,
+  persistUsers,
+  syncUsersFromDisk,
+  mergeAppealLists,
 };

@@ -332,6 +332,7 @@ async function invalidateComplaintCaches(complaintId) {
     invalidateCachePrefix("officer:"),
     invalidateCachePrefix("admin:stats"),
     invalidateCachePrefix("admin:complaints:"),
+    invalidateCachePrefix("admin:users:citizens"),
     invalidateCachePrefix("dashboard:"),
   ];
   if (complaintId) {

@@ -16,8 +16,11 @@ import { toast } from "sonner";
 import { useAuth } from "../context/AuthContext";
 import { useLanguage } from "../context/LanguageContext";
 import AuthShell from "../components/AuthShell";
+import BlockedCitizenContactModal from "../components/BlockedCitizenContactSection";
 import { Button } from "../components/ui/Button";
 import { Input } from "../components/ui/Input";
+import { getBlockedCitizenContext, setBlockedCitizenContext, clearBlockedCitizenContext } from "../utils/blockedCitizen";
+import authService from "../services/authService";
 
 const GOV_DEMO_ACCOUNTS = [
   { role: "Water Supply", name: "Priya Verma", email: "officer.water@example.com" },
@@ -56,6 +59,44 @@ export function Login() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [blockedAccountInfo, setBlockedAccountInfo] = useState(null);
+  const [showAppealModal, setShowAppealModal] = useState(false);
+
+  // Hydrate blocked-citizen context across page reloads, redirects (/login?blocked=1), and window switches
+  useEffect(() => {
+    if (govMode) return undefined;
+
+    const syncBlockedState = () => {
+      const ctx = getBlockedCitizenContext();
+      if (!ctx?.appealToken || !ctx?.blockedCitizen) return;
+
+      setBlockedAccountInfo(ctx.blockedCitizen);
+      authService
+        .getBlockedStatus(ctx.appealToken)
+        .then((res) => {
+          if (res?.isBlocked && res?.blockedCitizen) {
+            setBlockedCitizenContext({
+              appealToken: ctx.appealToken,
+              blockedCitizen: res.blockedCitizen,
+            });
+            setBlockedAccountInfo(res.blockedCitizen);
+          } else if (res && res.isBlocked === false) {
+            clearBlockedCitizenContext();
+            setBlockedAccountInfo(null);
+            setShowAppealModal(false);
+          }
+        })
+        .catch(() => {});
+    };
+
+    syncBlockedState();
+    window.addEventListener("focus", syncBlockedState);
+    window.addEventListener("storage", syncBlockedState);
+    return () => {
+      window.removeEventListener("focus", syncBlockedState);
+      window.removeEventListener("storage", syncBlockedState);
+    };
+  }, [govMode, searchParams]);
 
   const getSafeRedirect = (role) => {
     if (!redirectParam || !redirectParam.startsWith("/")) return null;
@@ -93,6 +134,7 @@ export function Login() {
     }
 
     setBusy(true);
+    setBlockedAccountInfo(null);
     try {
       const loggedUser = await login({
         email: email.trim(),
@@ -121,7 +163,16 @@ export function Login() {
         navigate("/citizen/dashboard");
       }
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Invalid email or password";
+      const data = err.response?.data;
+      const msg = data?.message || err.message || "Invalid email or password";
+      if (err.response?.status === 403 && data?.code === "ACCOUNT_BLOCKED" && data?.appealToken && data?.blockedCitizen) {
+        setBlockedCitizenContext({
+          appealToken: data.appealToken,
+          blockedCitizen: data.blockedCitizen,
+        });
+        setBlockedAccountInfo(data.blockedCitizen);
+        return;
+      }
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -239,6 +290,18 @@ export function Login() {
           </div>
         </div>
 
+        {blockedAccountInfo && (
+          <div className="rounded-2xl border border-rose-200 bg-rose-50/70 p-2">
+            <Button
+              type="button"
+              onClick={() => setShowAppealModal(true)}
+              className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-10 rounded-xl cursor-pointer"
+            >
+              Request Unblock
+            </Button>
+          </div>
+        )}
+
         <Button
           type="submit"
           variant={govMode ? "navy" : "hero"}
@@ -295,6 +358,12 @@ export function Login() {
           Authorised officers only.
         </p>
       )}
+
+      <BlockedCitizenContactModal
+        isOpen={showAppealModal}
+        onClose={() => setShowAppealModal(false)}
+        onUnblocked={() => setBlockedAccountInfo(null)}
+      />
     </AuthShell>
   );
 }

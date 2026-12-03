@@ -12,6 +12,7 @@ import {
   Menu,
   X,
   User,
+  Users,
   Megaphone,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
@@ -34,6 +35,7 @@ export function GovernmentSidebar() {
     ? [
         { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
         { to: "/admin/complaints", label: "Complaints", icon: ClipboardList },
+        { to: "/admin/users", label: "Users", icon: Users },
         { to: "/admin/officers", label: "Officers", icon: ShieldCheck },
         { to: "/admin/directives", label: "Directives & Notices", icon: Megaphone },
         { to: "/government/settings", label: t("nav_settings"), icon: Settings },

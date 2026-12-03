@@ -6,11 +6,24 @@ const Department = require("../models/Department");
 const Announcement = require("../models/Announcement");
 const { getIsConnected } = require("../config/db");
 const { inMemoryComplaints, persistComplaints } = require("../lib/inMemoryStore");
-const { inMemoryUsers } = require("./authController");
+const { inMemoryUsers, persistUsers, syncUsersFromDisk, mergeAppealLists } = require("./authController");
 const { inMemoryDepartments } = require("./departmentController");
 const { createNotification } = require("./notificationController");
 const { findDuplicateGroups, getDepartmentDivision } = require("../utils/complaintMerge");
-const { getAutoMergeEnabled, setAutoMergeEnabled } = require("../lib/systemSettings");
+const {
+  FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD,
+  isCitizenRole,
+  computeCitizenMetrics,
+  buildCitizenDirectoryPayload,
+  sweepAutoBlockCitizens,
+} = require("../utils/citizenActivity");
+const {
+  getAutoMergeEnabled,
+  setAutoMergeEnabled,
+  getAutoBlockFakeUsersEnabled,
+  setAutoBlockFakeUsersEnabled,
+  getSystemSettings,
+} = require("../lib/systemSettings");
 const {
   getCache,
   setCache,
@@ -64,8 +77,10 @@ const getAdminStats = async (req, res) => {
     ).length;
     const rejectedCount = complaints.filter((c) => c.status === "Rejected").length;
 
-    // Filter officers
+    // Filter registered users by role ("client" in MongoDB User schema represents citizen)
     const officers = users.filter((u) => u.role === "officer");
+    const citizens = users.filter((u) => u.role === "citizen" || u.role === "client");
+    const admins = users.filter((u) => u.role === "admin");
 
     // Deduplicate departments by canonical division (Roads, Water, Sanitation, Electricity, Safety)
     const seenDivisions = new Set();
@@ -191,6 +206,9 @@ const getAdminStats = async (req, res) => {
         overallResolutionRate: totalComplaints > 0 ? Math.round((resolvedCount / totalComplaints) * 100) : 0,
         totalDepartments: departments.length,
         totalOfficers: officers.length,
+        totalCitizens: citizens.length,
+        totalAdmins: admins.length,
+        totalUsers: users.length,
       },
       departmentBreakdown: deptStats,
       officerPerformance: officerStats,
@@ -366,6 +384,72 @@ const getAllComplaints = async (req, res) => {
 // ====================== Get All Users ======================
 const getAllUsers = async (req, res) => {
   try {
+    const requestedRole = String(req.query?.role || "").toLowerCase().trim();
+
+    if (requestedRole === "citizen" || requestedRole === "client") {
+      const autoBlockEnabled = await getAutoBlockFakeUsersEnabled();
+      syncUsersFromDisk();
+
+      if (getIsConnected()) {
+        const [citizens, complaints] = await Promise.all([
+          User.find({ role: { $in: ["client", "citizen"] } })
+            .select("-password")
+            .lean(),
+          Complaint.find({ isMerged: { $ne: true } })
+            .select(
+              "citizen status isClosed isMerged aiFlag aiValidation imageClassification evidenceAnalysis authenticityScore rejectionReason image createdAt"
+            )
+            .lean(),
+        ]);
+
+        // Reconcile any moderation/appeal metadata written to inMemoryUsers.json so nothing is ever lost
+        for (const c of citizens) {
+          const memMatch = inMemoryUsers.find(
+            (u) =>
+              String(u._id) === String(c._id) ||
+              (c.email && u.email?.toLowerCase() === c.email.toLowerCase())
+          );
+          if (memMatch) {
+            const mergedAppeals = mergeAppealLists(c.blockedAppeals, memMatch.blockedAppeals);
+            const mergedReason = c.blockedReason || memMatch.blockedReason || "";
+            const mergedBy = c.blockedBy || memMatch.blockedBy || "";
+            const mergedAt = c.blockedAt || memMatch.blockedAt || null;
+            const needsBackfill =
+              mergedAppeals.length > (Array.isArray(c.blockedAppeals) ? c.blockedAppeals.length : 0) ||
+              (!c.blockedReason && mergedReason) ||
+              (!c.blockedBy && mergedBy);
+
+            c.blockedAppeals = mergedAppeals;
+            c.blockedReason = mergedReason;
+            c.blockedBy = mergedBy;
+            c.blockedAt = mergedAt;
+
+            if (needsBackfill) {
+              User.findByIdAndUpdate(
+                c._id,
+                {
+                  $set: {
+                    blockedAppeals: mergedAppeals,
+                    blockedReason: mergedReason,
+                    blockedBy: mergedBy,
+                    blockedAt: mergedAt,
+                  },
+                },
+                { strict: false }
+              ).catch(() => {});
+            }
+          }
+        }
+
+        const payload = buildCitizenDirectoryPayload(citizens, complaints, autoBlockEnabled);
+        return res.status(200).json(payload);
+      }
+
+      const sanitized = inMemoryUsers.map(({ passwordHash, ...rest }) => rest);
+      const payload = buildCitizenDirectoryPayload(sanitized, inMemoryComplaints, autoBlockEnabled);
+      return res.status(200).json(payload);
+    }
+
     if (getIsConnected()) {
       const { data } = await getOrSetCache("admin:users", 60, async () => {
         return User.find().select("-password").populate("department", "departmentName").lean();
@@ -377,6 +461,335 @@ const getAllUsers = async (req, res) => {
     res.status(200).json(sanitized);
   } catch (error) {
     res.status(500).json({ message: error.message });
+  }
+};
+
+// ====================== Block / Unblock Citizen Account ======================
+const toggleCitizenBlockStatus = async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const { block, reason } = req.body || {};
+
+    if (typeof block !== "boolean") {
+      return res.status(400).json({ message: "block boolean is required." });
+    }
+
+    const blockReasonText =
+      typeof reason === "string" && reason.trim()
+        ? reason.trim()
+        : "Blocked by Central Administrator due to excessive fake or invalid complaints.";
+
+    if (getIsConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ message: "Invalid user ID." });
+      }
+      const userDoc = await User.findById(targetId).lean();
+      if (!userDoc) {
+        return res.status(404).json({ message: "User account not found." });
+      }
+      if (!isCitizenRole(userDoc.role)) {
+        return res.status(400).json({
+          message: "Officers and administrators cannot be blocked from the Citizens Users section.",
+        });
+      }
+
+      syncUsersFromDisk();
+      const memMatch = inMemoryUsers.find(
+        (u) =>
+          String(u._id) === String(userDoc._id) ||
+          (userDoc.email && u.email?.toLowerCase() === userDoc.email.toLowerCase())
+      );
+      const existingAppeals = mergeAppealLists(userDoc.blockedAppeals, memMatch?.blockedAppeals);
+
+      let updates = {};
+      if (block) {
+        updates = {
+          isSuspended: true,
+          blockedReason: blockReasonText,
+          blockedBy: "admin",
+          blockedAt: new Date(),
+        };
+      } else {
+        const userComplaints = await Complaint.find({
+          citizen: userDoc._id,
+          isMerged: { $ne: true },
+        }).lean();
+        const { fakeComplaints } = computeCitizenMetrics(userDoc, userComplaints);
+        const now = new Date();
+        const resolvedAppeals = existingAppeals.map((a) =>
+          a.status === "Resolved" ? a : { ...a, status: "Resolved", reviewedAt: a.reviewedAt || now }
+        );
+        updates = {
+          isSuspended: false,
+          blockedReason: "",
+          blockedBy: "",
+          blockedAt: null,
+          fakeComplaintsBaseline:
+            fakeComplaints >= FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD ? fakeComplaints : 0,
+          blockedAppeals: resolvedAppeals,
+        };
+      }
+
+      const updatedDoc = await User.findByIdAndUpdate(
+        userDoc._id,
+        { $set: updates },
+        { new: true, strict: false }
+      )
+        .select("-password")
+        .lean();
+
+      // Keep inMemoryUsers synchronized if entry exists
+      if (memMatch) {
+        Object.assign(memMatch, updates);
+        persistUsers();
+      }
+
+      await invalidateUserAndDeptCaches();
+
+      try {
+        await createNotification({
+          userId: userDoc._id,
+          message: block
+            ? `Your account has been blocked by administration. Reason: ${updates.blockedReason}`
+            : "Your citizen account has been unblocked by administration and access is restored.",
+          type: "System",
+        });
+      } catch {
+        // non-fatal
+      }
+
+      const safeUser = updatedDoc || { ...userDoc, ...updates };
+      delete safeUser.password;
+      return res.status(200).json({
+        message: block
+          ? `Blocked ${safeUser.name || "citizen"} successfully.`
+          : `Unblocked ${safeUser.name || "citizen"} successfully.`,
+        user: safeUser,
+      });
+    }
+
+    // In-memory fallback
+    const memUser = inMemoryUsers.find((u) => String(u._id) === String(targetId));
+    if (!memUser) {
+      return res.status(404).json({ message: "User account not found." });
+    }
+    if (!isCitizenRole(memUser.role)) {
+      return res.status(400).json({
+        message: "Officers and administrators cannot be blocked from the Citizens Users section.",
+      });
+    }
+
+    if (block) {
+      memUser.isSuspended = true;
+      memUser.blockedReason = blockReasonText;
+      memUser.blockedBy = "admin";
+      memUser.blockedAt = new Date().toISOString();
+    } else {
+      const userComplaints = inMemoryComplaints.filter(
+        (c) => !c.isMerged && String(c.citizen?._id || c.citizen || "") === String(memUser._id)
+      );
+      const { fakeComplaints } = computeCitizenMetrics(memUser, userComplaints);
+      memUser.isSuspended = false;
+      memUser.blockedReason = "";
+      memUser.blockedBy = "";
+      memUser.blockedAt = null;
+      memUser.fakeComplaintsBaseline =
+        fakeComplaints >= FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD ? fakeComplaints : 0;
+      if (Array.isArray(memUser.blockedAppeals) && memUser.blockedAppeals.length > 0) {
+        const nowIso = new Date().toISOString();
+        memUser.blockedAppeals = memUser.blockedAppeals.map((a) =>
+          a.status === "Resolved" ? a : { ...a, status: "Resolved", reviewedAt: a.reviewedAt || nowIso }
+        );
+      }
+    }
+
+    persistUsers();
+    await invalidateUserAndDeptCaches();
+
+    try {
+      await createNotification({
+        userId: memUser._id,
+        message: block
+          ? `Your account has been blocked by administration. Reason: ${memUser.blockedReason}`
+          : "Your citizen account has been unblocked by administration and access is restored.",
+        type: "System",
+      });
+    } catch {
+      // non-fatal
+    }
+
+    const { passwordHash, ...safeMemUser } = memUser;
+    return res.status(200).json({
+      message: block
+        ? `Blocked ${safeMemUser.name || "citizen"} successfully.`
+        : `Unblocked ${safeMemUser.name || "citizen"} successfully.`,
+      user: safeMemUser,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to update block status." });
+  }
+};
+
+// ====================== Reply / Mark Reviewed on Blocked Citizen Appeal ======================
+const applyAdminReplyToAppealList = (
+  existingList,
+  { appealId, cleanReply, nextStatus, asNewMessage }
+) => {
+  const list = Array.isArray(existingList) ? existingList.map((item) => ({ ...item })) : [];
+  const nowIso = new Date().toISOString();
+
+  if (appealId) {
+    const targetIndex = list.findIndex((a) => String(a._id) === String(appealId));
+    if (targetIndex < 0 || !list[targetIndex]) {
+      return { errorStatus: 404, errorMessage: "Citizen appeal message not found." };
+    }
+    list[targetIndex] = {
+      ...list[targetIndex],
+      status: nextStatus,
+      ...(cleanReply ? { adminReply: cleanReply } : {}),
+      reviewedAt: nowIso,
+    };
+    return { list };
+  }
+
+  // WhatsApp-style chat mode: if attaching a direct message (or starting fresh when none exist / top already replied)
+  const top = list[0];
+  const canAttachToPendingTop =
+    !asNewMessage &&
+    top &&
+    top.sender !== "admin" &&
+    !top.adminReply &&
+    top.status === "Pending";
+
+  if (canAttachToPendingTop && !cleanReply) {
+    list[0] = { ...top, status: nextStatus, reviewedAt: nowIso };
+    return { list };
+  }
+
+  if (canAttachToPendingTop && cleanReply) {
+    list[0] = {
+      ...top,
+      status: nextStatus,
+      adminReply: cleanReply,
+      reviewedAt: nowIso,
+    };
+    return { list };
+  }
+
+  if (!cleanReply) {
+    if (list.length === 0) {
+      return { errorStatus: 400, errorMessage: "Please write a message to send to the citizen." };
+    }
+    const updated = list.map((a) =>
+      a.status === "Pending" ? { ...a, status: nextStatus, reviewedAt: nowIso } : a
+    );
+    return { list: updated };
+  }
+
+  // Mark pending citizen messages as reviewed when admin responds in chat
+  const normalizedList = list.map((a) =>
+    a.status === "Pending" && nextStatus !== "Pending"
+      ? { ...a, status: nextStatus, reviewedAt: a.reviewedAt || nowIso }
+      : a
+  );
+
+  const adminMsg = {
+    _id: `msg_${Date.now()}_${Math.floor(Math.random() * 1000)}`,
+    sender: "admin",
+    subject: "Admin Message",
+    message: cleanReply,
+    adminReply: "",
+    status: nextStatus,
+    createdAt: nowIso,
+    reviewedAt: nowIso,
+  };
+
+  return { list: [adminMsg, ...normalizedList] };
+};
+
+const replyToBlockedAppeal = async (req, res) => {
+  try {
+    const targetId = req.params.id;
+    const { appealId, adminReply, status, asNewMessage } = req.body || {};
+    const cleanReply = typeof adminReply === "string" ? adminReply.trim().slice(0, 800) : "";
+    const nextStatus = ["Pending", "Reviewed", "Resolved"].includes(status) ? status : "Reviewed";
+
+    if (getIsConnected()) {
+      if (!mongoose.Types.ObjectId.isValid(targetId)) {
+        return res.status(400).json({ message: "Invalid user ID." });
+      }
+      const userDoc = await User.findById(targetId).lean();
+      if (!userDoc) {
+        return res.status(404).json({ message: "User account not found." });
+      }
+      if (!isCitizenRole(userDoc.role)) {
+        return res.status(400).json({ message: "Only citizen appeal threads are managed here." });
+      }
+
+      syncUsersFromDisk();
+      const memMatch = inMemoryUsers.find(
+        (u) =>
+          String(u._id) === String(userDoc._id) ||
+          (userDoc.email && u.email?.toLowerCase() === userDoc.email.toLowerCase())
+      );
+      const merged = mergeAppealLists(userDoc.blockedAppeals, memMatch?.blockedAppeals);
+      const { list, errorStatus, errorMessage } = applyAdminReplyToAppealList(merged, {
+        appealId,
+        cleanReply,
+        nextStatus,
+        asNewMessage: Boolean(asNewMessage),
+      });
+      if (errorStatus) {
+        return res.status(errorStatus).json({ message: errorMessage });
+      }
+
+      await User.findByIdAndUpdate(
+        userDoc._id,
+        { $set: { blockedAppeals: list } },
+        { new: true, strict: false }
+      );
+
+      if (memMatch) {
+        memMatch.blockedAppeals = [...list];
+        persistUsers();
+      }
+
+      await invalidateUserAndDeptCaches();
+      return res.status(200).json({
+        message: "Message sent to citizen.",
+        blockedAppeals: list,
+      });
+    }
+
+    syncUsersFromDisk();
+    const memUser = inMemoryUsers.find((u) => String(u._id) === String(targetId));
+    if (!memUser) {
+      return res.status(404).json({ message: "User account not found." });
+    }
+    if (!isCitizenRole(memUser.role)) {
+      return res.status(400).json({ message: "Only citizen appeal threads are managed here." });
+    }
+
+    const { list, errorStatus, errorMessage } = applyAdminReplyToAppealList(memUser.blockedAppeals, {
+      appealId,
+      cleanReply,
+      nextStatus,
+      asNewMessage: Boolean(asNewMessage),
+    });
+    if (errorStatus) {
+      return res.status(errorStatus).json({ message: errorMessage });
+    }
+
+    memUser.blockedAppeals = list;
+    persistUsers();
+    await invalidateUserAndDeptCaches();
+
+    return res.status(200).json({
+      message: "Message sent to citizen.",
+      blockedAppeals: memUser.blockedAppeals,
+    });
+  } catch (error) {
+    return res.status(500).json({ message: error.message || "Failed to save response." });
   }
 };
 
@@ -1193,11 +1606,14 @@ const mergeComplaints = async (req, res) => {
   }
 };
 
-// ====================== System Settings (Auto-Merge Toggle) ======================
+// ====================== System Settings (Auto-Merge & Auto-Block Toggles) ======================
 const getAdminSettings = async (req, res) => {
   try {
-    const autoMergeEnabled = await getAutoMergeEnabled();
-    return res.status(200).json({ autoMergeEnabled });
+    const settings = await getSystemSettings();
+    return res.status(200).json({
+      ...settings,
+      fakeComplaintThreshold: FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD,
+    });
   } catch (error) {
     return res.status(500).json({ message: error.message });
   }
@@ -1205,52 +1621,85 @@ const getAdminSettings = async (req, res) => {
 
 const updateAdminSettings = async (req, res) => {
   try {
-    const { autoMergeEnabled } = req.body || {};
-    if (typeof autoMergeEnabled !== "boolean") {
-      return res.status(400).json({ message: "autoMergeEnabled boolean is required." });
+    const { autoMergeEnabled, autoBlockFakeUsersEnabled } = req.body || {};
+    const hasAutoMerge = typeof autoMergeEnabled === "boolean";
+    const hasAutoBlock = typeof autoBlockFakeUsersEnabled === "boolean";
+
+    if (!hasAutoMerge && !hasAutoBlock) {
+      return res.status(400).json({
+        message: "At least one boolean setting (autoMergeEnabled or autoBlockFakeUsersEnabled) is required.",
+      });
     }
 
-    const updatedValue = await setAutoMergeEnabled(autoMergeEnabled);
+    const currentSettings = await getSystemSettings();
+    let updatedAutoMerge = currentSettings.autoMergeEnabled;
+    let updatedAutoBlock = currentSettings.autoBlockFakeUsersEnabled;
     let mergedCount = 0;
+    let autoBlockedCount = 0;
+    const messages = [];
 
-    if (updatedValue) {
-      if (getIsConnected()) {
-        const activeList = await Complaint.find({
-          isMerged: { $ne: true },
-          isClosed: { $ne: true },
-          status: { $nin: ["Closed", "Rejected"] },
-        })
-          .populate("citizen", "name email")
-          .populate("department", "departmentName")
-          .sort({ createdAt: 1 });
+    if (hasAutoMerge) {
+      updatedAutoMerge = await setAutoMergeEnabled(autoMergeEnabled);
+      if (updatedAutoMerge) {
+        if (getIsConnected()) {
+          const activeList = await Complaint.find({
+            isMerged: { $ne: true },
+            isClosed: { $ne: true },
+            status: { $nin: ["Closed", "Rejected"] },
+          })
+            .populate("citizen", "name email")
+            .populate("department", "departmentName")
+            .sort({ createdAt: 1 });
 
-        const groups = findDuplicateGroups(activeList);
-        for (const group of groups) {
-          for (const dup of group.duplicates) {
-            const result = await mergePairInMongo(group.primary, dup);
-            if (result) mergedCount++;
+          const groups = findDuplicateGroups(activeList);
+          for (const group of groups) {
+            for (const dup of group.duplicates) {
+              const result = await mergePairInMongo(group.primary, dup);
+              if (result) mergedCount++;
+            }
           }
-        }
-      } else {
-        const groups = findDuplicateGroups(inMemoryComplaints);
-        for (const group of groups) {
-          for (const dup of group.duplicates) {
-            const result = mergePairInMemory(group.primary, dup);
-            if (result) mergedCount++;
+        } else {
+          const groups = findDuplicateGroups(inMemoryComplaints);
+          for (const group of groups) {
+            for (const dup of group.duplicates) {
+              const result = mergePairInMemory(group.primary, dup);
+              if (result) mergedCount++;
+            }
           }
+          if (mergedCount > 0) persistComplaints();
         }
-        if (mergedCount > 0) persistComplaints();
       }
+      messages.push(
+        updatedAutoMerge
+          ? mergedCount > 0
+            ? `Auto-Merge enabled. Merged ${mergedCount} existing duplicate complaint${mergedCount === 1 ? "" : "s"}.`
+            : "Auto-Merge enabled for incoming duplicate complaints."
+          : "Auto-Merge disabled. Officers will review and merge duplicates manually."
+      );
+    }
+
+    if (hasAutoBlock) {
+      updatedAutoBlock = await setAutoBlockFakeUsersEnabled(autoBlockFakeUsersEnabled);
+      if (updatedAutoBlock) {
+        const blockedList = await sweepAutoBlockCitizens();
+        autoBlockedCount = blockedList.length;
+      }
+      messages.push(
+        updatedAutoBlock
+          ? autoBlockedCount > 0
+            ? `Auto-Block enabled. Automatically blocked ${autoBlockedCount} citizen${autoBlockedCount === 1 ? "" : "s"} with >=${FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD} fake complaints.`
+            : `Auto-Block enabled for citizens with ${FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD} or more fake complaints.`
+          : "Auto-Block disabled. Admins will block users manually."
+      );
     }
 
     return res.status(200).json({
-      autoMergeEnabled: updatedValue,
+      autoMergeEnabled: updatedAutoMerge,
+      autoBlockFakeUsersEnabled: updatedAutoBlock,
+      fakeComplaintThreshold: FAKE_COMPLAINT_AUTO_BLOCK_THRESHOLD,
       mergedCount,
-      message: updatedValue
-        ? mergedCount > 0
-          ? `Auto-Merge enabled. Merged ${mergedCount} existing duplicate complaint${mergedCount === 1 ? "" : "s"}.`
-          : "Auto-Merge enabled for incoming duplicate complaints."
-        : "Auto-Merge disabled. Officers will review and merge duplicates manually.",
+      autoBlockedCount,
+      message: messages.join(" "),
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });
@@ -1266,6 +1715,8 @@ module.exports = {
   getAdminSettings,
   updateAdminSettings,
   getAllUsers,
+  toggleCitizenBlockStatus,
+  replyToBlockedAppeal,
   createOfficer,
   updateOfficer,
   deleteOfficer,

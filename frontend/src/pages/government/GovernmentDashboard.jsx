@@ -86,8 +86,8 @@ const CANONICAL_DIVISIONS = [
 function getComplaintDivisionId(c) {
   if (!c) return "other";
   const deptName = (
-    typeof c.department === "object"
-      ? c.department?.departmentName
+    c.department && typeof c.department === "object"
+      ? c.department.departmentName || ""
       : c.department || c.category || ""
   ).toLowerCase();
 

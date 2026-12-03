@@ -312,10 +312,179 @@ function findDuplicateGroups(complaints = []) {
   return groups;
 }
 
+const RESOLVED_OR_TERMINAL_STATUSES = new Set([
+  "Resolved",
+  "RESOLVED_AWAITING_FEEDBACK",
+  "Closed",
+  "Rejected",
+]);
+
+function isUnresolvedComplaint(complaint) {
+  if (!complaint || complaint.isMerged || complaint.isClosed) return false;
+  return !RESOLVED_OR_TERMINAL_STATUSES.has(complaint.status);
+}
+
+function complaintBelongsToUser(complaint, userId) {
+  if (!complaint || !userId) return false;
+  const uid = String(userId);
+  const ownerId = String(complaint.citizen?._id || complaint.citizen || "");
+  if (ownerId && ownerId === uid) return true;
+
+  if (
+    Array.isArray(complaint.coCitizens) &&
+    complaint.coCitizens.some((co) => String(co?._id || co || "") === uid)
+  ) {
+    return true;
+  }
+
+  if (
+    Array.isArray(complaint.mergedReports) &&
+    complaint.mergedReports.some((rep) => String(rep?.citizen?._id || rep?.citizen || "") === uid)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function hasConflictingLocations(a = {}, b = {}) {
+  const rawLocA = String(a.location || "").trim().toLowerCase();
+  const rawLocB = String(b.location || "").trim().toLowerCase();
+  const textA = `${a.title || ""} ${a.description || ""}`;
+  const textB = `${b.title || ""} ${b.description || ""}`;
+
+  if (haveConflictingUnitIds(rawLocA, rawLocB) || haveConflictingUnitIds(textA, textB)) {
+    return true;
+  }
+
+  const coordsA = a.coordinates;
+  const coordsB = b.coordinates;
+  if (hasValidCoords(coordsA) && hasValidCoords(coordsB)) {
+    if (haversineMeters(coordsA, coordsB) > 500) {
+      return true;
+    }
+  }
+
+  const { base: baseA } = splitLocationAndLandmark(rawLocA);
+  const { base: baseB } = splitLocationAndLandmark(rawLocB);
+  if (
+    baseA &&
+    baseB &&
+    baseA !== "not specified" &&
+    baseB !== "not specified" &&
+    baseA !== baseB
+  ) {
+    const tokensA = new Set(baseA.replace(/[^\w\s]/g, " ").split(/\s+/).filter((t) => t.length >= 3));
+    const tokensB = new Set(baseB.replace(/[^\w\s]/g, " ").split(/\s+/).filter((t) => t.length >= 3));
+    if (tokensA.size > 0 && tokensB.size > 0) {
+      let sharedLocTokens = 0;
+      for (const t of tokensA) {
+        if (tokensB.has(t)) sharedLocTokens++;
+      }
+      if (sharedLocTokens === 0) {
+        return true;
+      }
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Checks whether an incoming complaint by the SAME user duplicates one of their
+ * existing unresolved complaints.
+ */
+function isSameUserUnresolvedDuplicate(existing, incoming) {
+  if (!isUnresolvedComplaint(existing) || !incoming) return false;
+  if (String(existing._id) === String(incoming._id)) return false;
+
+  // Standard cross-field match (division + location + issue type / text / dHash)
+  if (areSameComplaints(existing, incoming)) {
+    return true;
+  }
+
+  if (hasConflictingLocations(existing, incoming)) {
+    return false;
+  }
+
+  const normTitleA = String(existing.title || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  const normTitleB = String(incoming.title || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+  const divA = getDepartmentDivision(existing);
+  const divB = getDepartmentDivision(incoming);
+  const sameDivision = divA === divB || divA === "general" || divB === "general";
+
+  // Same exact normalized title (even if address formatting differs slightly)
+  if (normTitleA && normTitleB && normTitleA === normTitleB && sameDivision) {
+    return true;
+  }
+
+  const textA = `${existing.title || ""} ${existing.description || ""}`;
+  const textB = `${incoming.title || ""} ${incoming.description || ""}`;
+
+  // If both identify distinct civic issue types (e.g. pothole vs footpath), allow both
+  const typesA = detectIssueTypes(textA);
+  const typesB = detectIssueTypes(textB);
+  if (typesA.size > 0 && typesB.size > 0) {
+    let sharedType = false;
+    for (const t of typesA) {
+      if (typesB.has(t)) {
+        sharedType = true;
+        break;
+      }
+    }
+    if (!sharedType) return false;
+  }
+
+  const wordsA = normalizeWords(textA);
+  const wordsB = normalizeWords(textB);
+  const setA = new Set(wordsA);
+  const setB = new Set(wordsB);
+
+  let overlap = 0;
+  for (const w of setA) {
+    if (setB.has(w)) overlap++;
+  }
+  const unionSize = setA.size + setB.size - overlap;
+  const jaccard = unionSize > 0 ? overlap / unionSize : 0;
+
+  if (sameDivision && overlap >= 3 && jaccard >= 0.6) {
+    return true;
+  }
+
+  // Same uploaded photo evidence (perceptual hash) for the same issue/division
+  const hashA = existing.evidenceAnalysis?.dHash;
+  const hashB = incoming.evidenceAnalysis?.dHash;
+  if (hashA && hashB && computeHammingDistance(hashA, hashB) <= 6 && sameDivision) {
+    return true;
+  }
+
+  return false;
+}
+
+function findSameUserActiveDuplicate(complaints = [], userId, incomingCandidate) {
+  if (!userId || !incomingCandidate) return null;
+  const sorted = (Array.isArray(complaints) ? complaints : [])
+    .filter((c) => isUnresolvedComplaint(c) && complaintBelongsToUser(c, userId))
+    .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+  return sorted.find((c) => isSameUserUnresolvedDuplicate(c, incomingCandidate)) || null;
+}
+
 module.exports = {
   getDepartmentDivision,
   detectIssueTypes,
   isSameLocation,
   areSameComplaints,
   findDuplicateGroups,
+  isUnresolvedComplaint,
+  complaintBelongsToUser,
+  isSameUserUnresolvedDuplicate,
+  findSameUserActiveDuplicate,
 };

@@ -11,6 +11,26 @@ export const adminService = {
     return response.data;
   },
 
+  getCitizenUsers: async () => {
+    const response = await api.get("/admin/users", { params: { role: "citizen" } });
+    return response.data;
+  },
+
+  toggleCitizenBlock: async (userId, { block, reason } = {}) => {
+    const response = await api.put(`/admin/users/${userId}/block`, { block, reason });
+    return response.data;
+  },
+
+  replyToCitizenAppeal: async (userId, { appealId, adminReply, status, asNewMessage } = {}) => {
+    const response = await api.put(`/admin/users/${userId}/appeal`, {
+      appealId,
+      adminReply,
+      status,
+      asNewMessage,
+    });
+    return response.data;
+  },
+
   createOfficer: async (payload) => {
     const response = await api.post("/admin/officers", payload);
     return response.data;

@@ -5,6 +5,52 @@ const User = require("../models/User");
 const { getIsConnected } = require("../config/db");
 const { getCorsHeaders } = require("./cors");
 const { signImageKeys } = require("./cloudinaryStorage");
+const { generateAppealToken } = require("../utils/generateToken");
+
+function buildBlockedAuthExtra(account) {
+  if (!account) return {};
+  const role = String(account.role || "").toLowerCase();
+  if (role !== "client" && role !== "citizen") {
+    return { code: "ACCOUNT_SUSPENDED" };
+  }
+  let mergedAppeals = Array.isArray(account.blockedAppeals) ? account.blockedAppeals : [];
+  let effectiveReason = account.blockedReason || "";
+  let effectiveAt = account.blockedAt || null;
+  let effectiveBy = account.blockedBy || "";
+
+  try {
+    const { inMemoryUsers, syncUsersFromDisk, mergeAppealLists } = require("../controllers/authController");
+    syncUsersFromDisk();
+    const memMatch = inMemoryUsers.find(
+      (u) =>
+        String(u._id) === String(account._id) ||
+        (account.email && u.email?.toLowerCase() === account.email.toLowerCase())
+    );
+    if (memMatch) {
+      mergedAppeals = mergeAppealLists(mergedAppeals, memMatch.blockedAppeals);
+      effectiveReason = effectiveReason || memMatch.blockedReason || "";
+      effectiveAt = effectiveAt || memMatch.blockedAt || null;
+      effectiveBy = effectiveBy || memMatch.blockedBy || "";
+    }
+  } catch {
+    // non-fatal
+  }
+
+  return {
+    code: "ACCOUNT_BLOCKED",
+    appealToken: generateAppealToken(account._id),
+    blockedCitizen: {
+      _id: account._id,
+      name: account.name || "Citizen",
+      email: account.email || "",
+      phone: account.phone || "",
+      blockedReason: effectiveReason,
+      blockedAt: effectiveAt,
+      blockedBy: effectiveBy,
+      blockedAppeals: mergedAppeals,
+    },
+  };
+}
 
 const DEFAULT_MAX_BODY_BYTES = process.env.NODE_ENV === "production" ? 1024 * 1024 : 24 * 1024 * 1024;
 const MAX_REQUEST_BODY_BYTES = Number(process.env.MAX_REQUEST_BODY_BYTES) || DEFAULT_MAX_BODY_BYTES;
@@ -49,7 +95,14 @@ async function authenticateRequest(request) {
         user = null;
       }
       if (user?.isSuspended) {
-        return { error: "This account has been suspended by an administrator.", status: 403 };
+        return {
+          error:
+            user.blockedReason
+              ? `Your account has been blocked: ${user.blockedReason}`
+              : "This account has been blocked or suspended by an administrator.",
+          status: 403,
+          extra: buildBlockedAuthExtra(user),
+        };
       }
     }
 
@@ -59,8 +112,12 @@ async function authenticateRequest(request) {
       if (mem) {
         if (mem.isSuspended) {
           return {
-            error: "This account has been suspended by an administrator.",
+            error:
+              mem.blockedReason
+                ? `Your account has been blocked: ${mem.blockedReason}`
+                : "This account has been blocked or suspended by an administrator.",
             status: 403,
+            extra: buildBlockedAuthExtra(mem),
           };
         }
         if (getIsConnected() && mem.email) {
@@ -84,7 +141,14 @@ async function authenticateRequest(request) {
             }
             if (dbUser) {
               if (dbUser.isSuspended) {
-                return { error: "This account has been suspended by an administrator.", status: 403 };
+                return {
+                  error:
+                    dbUser.blockedReason
+                      ? `Your account has been blocked: ${dbUser.blockedReason}`
+                      : "This account has been blocked or suspended by an administrator.",
+                  status: 403,
+                  extra: buildBlockedAuthExtra(dbUser),
+                };
               }
               user = dbUser;
             }
@@ -136,7 +200,10 @@ async function runHandler(handler, request, context = {}, options = {}) {
   if (options.protect) {
     const authResult = await authenticateRequest(request);
     if (authResult.error) {
-      return NextResponse.json({ message: authResult.error }, { status: authResult.status, headers: corsHeaders });
+      return NextResponse.json(
+        { message: authResult.error, ...(authResult.extra || {}) },
+        { status: authResult.status, headers: corsHeaders }
+      );
     }
     user = authResult.user;
 

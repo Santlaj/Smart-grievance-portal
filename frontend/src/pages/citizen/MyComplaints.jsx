@@ -47,6 +47,7 @@ const ACTIVE_STATUS_TABS = [
 const HISTORY_STATUS_TABS = [
   { id: "All", label: "All", statuses: null },
   { id: "Closed", label: "Closed", statuses: ["Closed"] },
+  { id: "Rejected", label: "Rejected", statuses: ["Rejected"] },
 ];
 
 const formatStatusLabel = (status = "") => {
@@ -348,20 +349,34 @@ export function MyComplaints() {
                       </span>
                     </div>
 
-                    {/* Closed satisfaction indicator */}
-                    {isItemClosed && (
-                      <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-100/60 text-emerald-900 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold">
-                          <FileCheck className="h-4 w-4 text-emerald-700" />
-                          <span>Satisfied &amp; Closed</span>
+                    {/* Closed / Rejected status indicator */}
+                    {c.status === "Rejected" ? (
+                      <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-0.5">
+                        <div className="flex items-center gap-1.5 font-bold text-rose-800">
+                          <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                          <span>Closed (Rejected)</span>
                         </div>
-                        {c.citizenSatisfaction?.feedbackRating && (
-                          <div className="flex items-center gap-1 text-amber-500 font-bold text-[11px]">
-                            <Star className="h-3.5 w-3.5 fill-amber-500" />
-                            <span>{c.citizenSatisfaction.feedbackRating}/5 Stars</span>
-                          </div>
+                        {(c.rejectionReason || c.remarks) && (
+                          <p className="text-[11px] text-rose-700 line-clamp-2">
+                            <strong>Reason:</strong> {c.rejectionReason || c.remarks}
+                          </p>
                         )}
                       </div>
+                    ) : (
+                      isItemClosed && (
+                        <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-100/60 text-emerald-900 text-xs">
+                          <div className="flex items-center gap-1.5 font-bold">
+                            <FileCheck className="h-4 w-4 text-emerald-700" />
+                            <span>Satisfied &amp; Closed</span>
+                          </div>
+                          {c.citizenSatisfaction?.feedbackRating && (
+                            <div className="flex items-center gap-1 text-amber-500 font-bold text-[11px]">
+                              <Star className="h-3.5 w-3.5 fill-amber-500" />
+                              <span>{c.citizenSatisfaction.feedbackRating}/5 Stars</span>
+                            </div>
+                          )}
+                        </div>
+                      )
                     )}
                   </div>
 
