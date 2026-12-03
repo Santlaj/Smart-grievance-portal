@@ -97,7 +97,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
               placeholder={
                 user?.role === "admin"
                   ? "Search complaints, officers, or depts..."
-                  : "Search complaints by ID, title, or location..."
+                  : "Search by complaint ID, title, or location..."
               }
               className="h-9 w-full pl-9 pr-4 text-xs rounded-full border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition font-normal"
             />
