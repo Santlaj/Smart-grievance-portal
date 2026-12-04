@@ -62,10 +62,8 @@ function getCompactStatusPillCls(status = "") {
 }
 
 export function TrackStatus() {
-  const { t } = useLanguage();
-  const [searchParams] = useSearchParams();
   const { t, formatDate } = useLanguage();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -377,10 +375,6 @@ export function TrackStatus() {
                       <span>{selectedComplaint.location}</span>
                     </span>
                     <span>&bull;</span>
-                    <span className="inline-flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span>{new Date(selectedComplaint.createdAt).toLocaleDateString("en-IN")}</span>
-                    <span>•</span>
                     <span className="flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5 text-slate-400" />
                       <span>{formatDate(selectedComplaint.createdAt)}</span>
@@ -414,13 +408,6 @@ export function TrackStatus() {
                 <div className="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-rose-900 flex items-start gap-2.5 text-xs">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-extrabold text-rose-950 block">Grievance Rejected</span>
-                    <span className="text-rose-800">
-                      Reason: &ldquo;
-                      {selectedComplaint.rejectionReason ||
-                        selectedComplaint.remarks ||
-                        "Complaint did not pass verification requirements."}
-                      &rdquo;
                     <span className="font-extrabold text-rose-950 block">
                       {t("Grievance Rejected")}
                     </span>
@@ -440,8 +427,6 @@ export function TrackStatus() {
                       {t("Grievance Re-Opened for Investigation")}
                     </span>
                     <span className="text-amber-800">
-                      Reason: &ldquo;{selectedComplaint.reopenReason}&rdquo; (Re-opened on{" "}
-                      {new Date(selectedComplaint.reopenedAt).toLocaleDateString("en-IN")})
                       {t("Reason")}: &ldquo;{selectedComplaint.reopenReason}&rdquo; ({t("Re-opened on {{date}}", { date: formatDate(selectedComplaint.reopenedAt) })})
                     </span>
                   </div>
@@ -466,8 +451,6 @@ export function TrackStatus() {
                           {t("Stage 1: Grievance Submitted")}
                         </span>
                         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
-                          Completed
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
                           {t("Completed")}
                         </span>
                       </div>
@@ -519,7 +502,6 @@ export function TrackStatus() {
                     <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 2: AI Verification &amp; Department Routing
                           {t("Stage 2: AI Verification & Department Routing")}
                         </span>
                         <span
@@ -598,7 +580,6 @@ export function TrackStatus() {
                     <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 3: Field Inspection &amp; Officer Assignment
                           {t("Stage 3: Field Inspection & Officer Assignment")}
                         </span>
                         <span
@@ -667,7 +648,6 @@ export function TrackStatus() {
                     <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 4: Resolution &amp; Closure
                           {t("Stage 4: Resolution & Closure")}
                         </span>
                         <span
@@ -733,8 +713,6 @@ export function TrackStatus() {
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">
                       {t("Responsible Department")}
                     </span>
-                    <p className="font-extrabold text-slate-900 mt-0.5">
-                      {selectedComplaint.department?.departmentName || "Municipal Redressal"}
                     <p className="font-black text-slate-900 mt-0.5">
                       {t(selectedComplaint.department?.departmentName || "Municipal Redressal")}
                     </p>
@@ -797,7 +775,6 @@ export function TrackStatus() {
                               String(selectedComplaint.department?._id || selectedComplaint.department) ||
                             d.departmentName === selectedComplaint.department?.departmentName
                         )?.slaLabel ||
-                        "Within 48 hours"}
                         t("Standard Municipal SLA")}
                     </p>
                   </div>
@@ -838,11 +815,6 @@ export function TrackStatus() {
               </h3>
               <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
                 {trackingInput
-                  ? `Could not find any complaint matching "${trackingInput}". Please check the Tracking ID or select from your reported grievances.`
-                  : t(
-                      "track_empty_desc",
-                      "Enter a valid Tracking ID above to view the live milestone resolution stepper."
-                    )}
                   ? t('Could not find any complaint matching "{{id}}". Please check the Tracking ID or select from your reported grievances.', { id: trackingInput })
                   : t("track_empty_desc", "Enter a valid Tracking ID above to view the live milestone resolution stepper.")}
               </p>
