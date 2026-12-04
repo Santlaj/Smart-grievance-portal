@@ -1,26 +1,19 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Search,
   Compass,
-  CheckCircle2,
   Clock,
   Building2,
   MapPin,
   Calendar,
   AlertCircle,
-  ShieldCheck,
   Sparkles,
   ArrowRight,
-  ExternalLink,
   PhoneCall,
-  UserCheck,
   Check,
-  ChevronRight,
   X,
-  Eye,
   Printer,
-  RotateCcw,
   AlertTriangle,
   GitMerge,
 } from "lucide-react";
@@ -32,10 +25,45 @@ import complaintService from "../../services/complaintService";
 import departmentService from "../../services/departmentService";
 import { ComplaintReceiptModal } from "../../components/citizen/ComplaintReceiptModal";
 import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
+import { resolveDepartmentTheme } from "../../utils/departmentTheme";
+
+function getCardStatusShort(status = "") {
+  if (status === "Submitted — Awaiting Validation") return "Awaiting Validation";
+  if (status === "Accepted and Assigned") return "Assigned";
+  if (status === "RESOLVED_AWAITING_FEEDBACK") return "Resolved";
+  return status || "Pending";
+}
+
+function getCardStageLabel(c) {
+  if (!c) return "Submitted";
+  if (c.status === "Rejected") return "Final Decision";
+  if (["Resolved", "RESOLVED_AWAITING_FEEDBACK", "Closed"].includes(c.status) || c.isClosed) {
+    return "Resolved";
+  }
+  if (c.status === "In Progress" || c.status === "Reopened") return "Field Action";
+  if (c.status === "Assigned" || c.status === "Accepted and Assigned" || c.assignedOfficer) {
+    return "Officer Assigned";
+  }
+  return "Under Review";
+}
+
+function getCompactStatusPillCls(status = "") {
+  if (status === "Rejected") return "bg-rose-50 text-rose-600 border-rose-200";
+  if (status === "Resolved" || status === "RESOLVED_AWAITING_FEEDBACK" || status === "Closed") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+  if (status === "Assigned" || status === "Accepted and Assigned") {
+    return "bg-emerald-50 text-emerald-700 border-emerald-200";
+  }
+  if (status === "In Progress" || status === "Reopened") {
+    return "bg-sky-50 text-sky-700 border-sky-200";
+  }
+  return "bg-amber-50 text-amber-700 border-amber-200";
+}
 
 export function TrackStatus() {
   const { t } = useLanguage();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +86,6 @@ export function TrackStatus() {
         if (Array.isArray(data)) {
           setComplaints(data);
 
-          // Check if an ID or search query was passed in query string or default to first complaint
           const qId = searchParams.get("id") || searchParams.get("search");
           if (qId) {
             const normalizedQ = qId.replace(/^#/, "").toLowerCase();
@@ -102,17 +129,23 @@ export function TrackStatus() {
       );
     });
 
-    if (found) {
-      setSelectedComplaint(found);
-    } else {
-      setSelectedComplaint(null);
-    }
+    setSelectedComplaint(found || null);
   };
 
   const selectGrievance = (c) => {
     setSelectedComplaint(c);
     setTrackingInput(c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`);
   };
+
+  // Build up to 3 recent grievance cards, always keeping an explicitly searched selection visible
+  const recentCards = useMemo(() => {
+    if (complaints.length <= 3) return complaints;
+    const top3 = complaints.slice(0, 3);
+    if (selectedComplaint && !top3.some((c) => String(c._id) === String(selectedComplaint._id))) {
+      return [selectedComplaint, ...complaints.slice(0, 2)];
+    }
+    return top3;
+  }, [complaints, selectedComplaint]);
 
   // Milestone timeline calculation
   const status = selectedComplaint?.status;
@@ -140,113 +173,180 @@ export function TrackStatus() {
 
   return (
     <CitizenLayout>
-      <div className="space-y-6 w-full min-w-0">
-        {/* Header */}
-        <div className="border-b border-slate-200 pb-5">
-          <div className="flex items-center gap-2">
-            <span className="grid h-8 w-8 place-items-center rounded-xl bg-purple-100 text-purple-700">
+      <div className="space-y-5 w-full min-w-0">
+        {/* 1. CLEAN PAGE HEADER */}
+        <div>
+          <div className="flex items-center gap-2.5">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-purple-100 text-purple-600 border border-purple-200/70 shadow-2xs">
               <Compass className="h-4 w-4" />
             </span>
-            <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
               {t("track_hero_title", "Live Grievance Tracker")}
             </h1>
           </div>
-          <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            {t("track_hero_subtitle", "Track real-time milestone progress, department routing, field officer inspections, and resolution evidence for your complaints.")}
+          <p className="text-xs sm:text-[13px] text-slate-500 mt-1">
+            {t(
+              "track_hero_subtitle",
+              "Track real-time milestone progress, department routing, field officer inspections, and resolution evidence for your complaints."
+            )}
           </p>
         </div>
 
-        {/* 1. TRACKING SEARCH BAR */}
-        <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-xs space-y-4">
-          <form onSubmit={handleTrackSubmit} className="flex flex-col sm:flex-row gap-3 items-stretch">
+        {/* 2. SEARCH BAR CARD */}
+        <div className="bg-white rounded-2xl border border-slate-200/90 p-3 shadow-xs">
+          <form onSubmit={handleTrackSubmit} className="flex flex-col sm:flex-row gap-2.5 items-stretch">
             <div className="relative flex-1">
-              <Search className="absolute left-3.5 top-3.5 h-4 w-4 text-slate-400" />
+              <Search className="absolute left-3.5 top-3 h-4 w-4 text-slate-400" />
               <input
                 type="text"
                 value={trackingInput}
                 onChange={(e) => setTrackingInput(e.target.value)}
                 placeholder={t("track_search_placeholder")}
-                className="h-11 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
+                className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/70 pl-10 pr-4 text-xs font-semibold text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-600 transition"
               />
             </div>
             <Button
               type="submit"
-              className="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs px-6 h-11 rounded-xl shadow-xs cursor-pointer gap-2 shrink-0"
+              className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 h-10 rounded-xl shadow-xs cursor-pointer gap-2 shrink-0"
             >
               <Compass className="h-4 w-4" />
               <span>{t("btn_track_now")}</span>
             </Button>
           </form>
-
-          {/* Quick Select Chips from Citizen's Reported Complaints */}
-          {complaints.length > 0 && (
-            <div className="pt-2 border-t border-slate-100 space-y-2">
-              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-                {t("track_quick_select", "Quick Select from your complaints:")}
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                {complaints.map((c) => {
-                  const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
-                  const isSelected = selectedComplaint?._id === c._id;
-
-                  return (
-                    <button
-                      key={c._id}
-                      type="button"
-                      onClick={() => selectGrievance(c)}
-                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
-                        isSelected
-                          ? "bg-blue-50 text-blue-800 border-blue-300 shadow-2xs font-extrabold"
-                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
-                      }`}
-                    >
-                      <span>{code}</span>
-                      <span className="text-slate-400 font-normal truncate max-w-[120px]">
-                        {c.title}
-                      </span>
-                      <Badge variant={c.status} className="text-[10px] px-1.5 py-0.2">
-                        {c.status}
-                      </Badge>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* 2. ACTIVE TRACKING RESULT & VISUAL STEPPER */}
-        {selectedComplaint ? (
-          <div className="grid gap-6 grid-cols-1 lg:grid-cols-12 items-start">
-            {/* Left: 4-Stage Live Milestone Stepper (lg:col-span-8) */}
-            <div className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
-              {/* Grievance Summary Header */}
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-5">
+        {/* 3. RECENTLY TRACKED GRIEVANCES CARDS */}
+        {recentCards.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-xs space-y-3.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-blue-50 text-blue-600 border border-blue-100 mt-0.5">
+                  <Clock className="h-4 w-4" />
+                </span>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-lg font-black text-blue-700">{trackingCode}</span>
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    Recently Tracked Grievances
+                  </h2>
+                  <p className="text-[11px] text-slate-400">
+                    Quickly access your complaint tracking updates.
+                  </p>
+                </div>
+              </div>
+
+              <Link
+                to="/citizen/complaints"
+                className="text-xs font-bold text-slate-700 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 pt-1"
+              >
+                <span>View All</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {recentCards.map((c) => {
+                const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
+                const isSelected = selectedComplaint?._id === c._id;
+                const deptName = c.department?.departmentName || c.category || "Municipal Dept";
+                const deptTheme = resolveDepartmentTheme(deptName);
+                const DeptIcon = deptTheme.icon;
+                const shortStatus = getCardStatusShort(c.status);
+                const stageLabel = getCardStageLabel(c);
+
+                return (
+                  <button
+                    key={c._id}
+                    type="button"
+                    onClick={() => selectGrievance(c)}
+                    className={`w-full text-left rounded-2xl p-3.5 transition-all cursor-pointer flex flex-col justify-between gap-3 ${
+                      isSelected
+                        ? "border-2 border-blue-500 bg-blue-50/25 shadow-xs"
+                        : "border border-slate-200/90 bg-white hover:border-blue-300 hover:bg-slate-50/50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`grid h-8 w-8 shrink-0 place-items-center rounded-full border ${deptTheme.iconWrapClass}`}
+                        >
+                          <DeptIcon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <span className="font-sans text-xs font-extrabold text-slate-900 block leading-tight">
+                            {code}
+                          </span>
+                          <span className="text-[11px] text-slate-500 truncate block mt-0.5 max-w-[140px]">
+                            {c.title}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${getCompactStatusPillCls(
+                          c.status
+                        )}`}
+                      >
+                        {shortStatus}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+                      <span className="truncate flex items-center gap-1 min-w-0">
+                        <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                        <span className="truncate font-medium text-slate-600">{deptName}</span>
+                        <span className="text-slate-300">|</span>
+                        <span className="shrink-0 text-slate-500">{stageLabel}</span>
+                      </span>
+                      <ArrowRight
+                        className={`h-3.5 w-3.5 shrink-0 ${
+                          isSelected ? "text-blue-600" : "text-slate-400"
+                        }`}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* 4. ACTIVE TRACKING RESULT & VISUAL STEPPER */}
+        {loading ? (
+          <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-400">
+            Loading live grievance milestones…
+          </div>
+        ) : selectedComplaint ? (
+          <div className="grid gap-5 grid-cols-1 lg:grid-cols-12 items-start">
+            {/* Left: 4-Stage Live Milestone Stepper */}
+            <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200/90 p-5 sm:p-6 shadow-xs space-y-5">
+              {/* Grievance Summary Header */}
+              <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 border-b border-slate-100 pb-4">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-base sm:text-lg font-extrabold text-blue-700">
+                      {trackingCode}
+                    </span>
                     <Badge variant={selectedComplaint.status}>{t(selectedComplaint.status)}</Badge>
                     <Badge variant={selectedComplaint.priority}>
                       {t(selectedComplaint.priority)}
                     </Badge>
                   </div>
-                  <h2 className="text-lg font-black text-slate-900 mt-1">
+                  <h2 className="text-base sm:text-lg font-extrabold text-slate-900">
                     {selectedComplaint.title}
                   </h2>
-                  <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
-                    <span className="flex items-center gap-1 font-medium">
-                      <MapPin className="h-3.5 w-3.5 text-blue-600" />
+                  <div className="flex flex-wrap items-center gap-2.5 text-[11px] text-slate-500">
+                    <span className="inline-flex items-center gap-1 font-medium">
+                      <MapPin className="h-3.5 w-3.5 text-blue-600 shrink-0" />
                       <span>{selectedComplaint.location}</span>
                     </span>
-                    <span>•</span>
-                    <span className="flex items-center gap-1">
-                      <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                    <span>&bull;</span>
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       <span>{new Date(selectedComplaint.createdAt).toLocaleDateString("en-IN")}</span>
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <Button
                     type="button"
                     variant="outline"
@@ -269,14 +369,16 @@ export function TrackStatus() {
 
               {/* Rejected Grievance Notice */}
               {isRejected && (
-                <div className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex items-start gap-2.5 text-xs">
+                <div className="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-rose-900 flex items-start gap-2.5 text-xs">
                   <AlertCircle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-extrabold text-rose-950 block">
-                      Grievance Rejected
-                    </span>
+                    <span className="font-extrabold text-rose-950 block">Grievance Rejected</span>
                     <span className="text-rose-800">
-                      Reason: &ldquo;{selectedComplaint.rejectionReason || selectedComplaint.remarks || "Complaint did not pass verification requirements."}&rdquo;
+                      Reason: &ldquo;
+                      {selectedComplaint.rejectionReason ||
+                        selectedComplaint.remarks ||
+                        "Complaint did not pass verification requirements."}
+                      &rdquo;
                     </span>
                   </div>
                 </div>
@@ -291,30 +393,31 @@ export function TrackStatus() {
                       Grievance Re-Opened for Investigation
                     </span>
                     <span className="text-amber-800">
-                      Reason: &ldquo;{selectedComplaint.reopenReason}&rdquo; (Re-opened on {new Date(selectedComplaint.reopenedAt).toLocaleDateString("en-IN")})
+                      Reason: &ldquo;{selectedComplaint.reopenReason}&rdquo; (Re-opened on{" "}
+                      {new Date(selectedComplaint.reopenedAt).toLocaleDateString("en-IN")})
                     </span>
                   </div>
                 </div>
               )}
 
               {/* 4-Stage Milestone Stepper */}
-              <div className="space-y-6 pt-2">
-                <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">
+              <div className="space-y-4 pt-1">
+                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   {t("track_milestone_timeline", "Resolution Milestone Timeline")}
                 </h3>
 
-                <div className="relative pl-6 space-y-8 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
-                  {/* Step 1: Grievance Submitted */}
+                <div className="relative pl-6 space-y-5 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-slate-200">
+                  {/* Stage 1: Grievance Submitted */}
                   <div className="relative flex items-start gap-4">
                     <div className="absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full bg-emerald-600 text-white shadow-xs">
                       <Check className="h-3 w-3 stroke-[3]" />
                     </div>
-                    <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
                           Stage 1: Grievance Submitted
                         </span>
-                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
                           Completed
                         </span>
                       </div>
@@ -322,7 +425,7 @@ export function TrackStatus() {
                         Citizen complaint registered in Central Municipal Database with GPS coordinates and photographic evidence.
                       </p>
                       {selectedComplaint.image && (
-                        <div className="pt-2">
+                        <div className="pt-1">
                           <button
                             type="button"
                             onClick={() => setPhotoModal(selectedComplaint.image)}
@@ -340,7 +443,7 @@ export function TrackStatus() {
                     </div>
                   </div>
 
-                  {/* Step 2: AI Categorization & Dept Routing */}
+                  {/* Stage 2: AI Verification & Dept Routing */}
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
@@ -363,13 +466,13 @@ export function TrackStatus() {
                         <Sparkles className="h-3 w-3" />
                       )}
                     </div>
-                    <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 2: AI Verification & Department Routing
+                          Stage 2: AI Verification &amp; Department Routing
                         </span>
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
                             isRejected
                               ? "text-rose-700 bg-rose-50 border-rose-200"
                               : isAssigned
@@ -422,7 +525,7 @@ export function TrackStatus() {
                     </div>
                   </div>
 
-                  {/* Step 3: Officer Assigned & Field Investigation */}
+                  {/* Stage 3: Officer Assigned & Field Investigation */}
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
@@ -441,13 +544,13 @@ export function TrackStatus() {
                         <Building2 className="h-3 w-3" />
                       )}
                     </div>
-                    <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 3: Field Inspection & Officer Assignment
+                          Stage 3: Field Inspection &amp; Officer Assignment
                         </span>
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
                             isRejected
                               ? "text-slate-500 bg-slate-100 border-slate-200"
                               : isResolved
@@ -490,7 +593,7 @@ export function TrackStatus() {
                     </div>
                   </div>
 
-                  {/* Step 4: Resolution & Verification */}
+                  {/* Stage 4: Resolution & Verification */}
                   <div className="relative flex items-start gap-4">
                     <div
                       className={`absolute -left-6 mt-0.5 grid h-5 w-5 place-items-center rounded-full text-white shadow-xs ${
@@ -509,13 +612,13 @@ export function TrackStatus() {
                         <Clock className="h-3 w-3" />
                       )}
                     </div>
-                    <div className="flex-1 bg-slate-50 rounded-2xl border border-slate-200/80 p-4 space-y-2">
-                      <div className="flex items-center justify-between">
+                    <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 4: Resolution & Closure
+                          Stage 4: Resolution &amp; Closure
                         </span>
                         <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                          className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
                             isRejected
                               ? "text-rose-700 bg-rose-50 border-rose-200"
                               : isResolved
@@ -540,7 +643,7 @@ export function TrackStatus() {
                           : "Resolution pending on-site repair and photographic closure documentation."}
                       </p>
                       {selectedComplaint.resolutionImage && (
-                        <div className="pt-2">
+                        <div className="pt-1">
                           <button
                             type="button"
                             onClick={() => setPhotoModal(selectedComplaint.resolutionImage)}
@@ -561,11 +664,11 @@ export function TrackStatus() {
               </div>
             </div>
 
-            {/* Right: Department Details & SLA (lg:col-span-4) */}
-            <div className="lg:col-span-4 space-y-6">
+            {/* Right: Department Details & Escalation */}
+            <div className="lg:col-span-4 space-y-5">
               {/* Department Jurisdiction Card */}
-              <div className="bg-white rounded-3xl border border-slate-200 p-6 shadow-xs space-y-4">
-                <div className="flex items-center gap-2 border-b pb-3">
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs space-y-4">
+                <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                   <Building2 className="h-4 w-4 text-blue-700" />
                   <h3 className="font-extrabold text-slate-900 text-sm">
                     Department Jurisdiction
@@ -577,7 +680,7 @@ export function TrackStatus() {
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">
                       Responsible Department
                     </span>
-                    <p className="font-black text-slate-900 mt-0.5">
+                    <p className="font-extrabold text-slate-900 mt-0.5">
                       {selectedComplaint.department?.departmentName || "Municipal Redressal"}
                     </p>
                   </div>
@@ -611,9 +714,7 @@ export function TrackStatus() {
                           <GitMerge className="h-3 w-3" />
                           <span>Merged Citizen Complaints</span>
                         </span>
-                        <p className="font-bold text-purple-900 mt-0.5">
-                          {trackMerge.badgeLabel}
-                        </p>
+                        <p className="font-bold text-purple-900 mt-0.5">{trackMerge.badgeLabel}</p>
                         <div className="space-y-1 pt-1">
                           {trackMerge.contributors.map((entry, idx) => (
                             <p key={idx} className="text-[11px] text-slate-700">
@@ -637,17 +738,18 @@ export function TrackStatus() {
                       {selectedComplaint.department?.slaLabel ||
                         departments.find(
                           (d) =>
-                            String(d._id) === String(selectedComplaint.department?._id || selectedComplaint.department) ||
+                            String(d._id) ===
+                              String(selectedComplaint.department?._id || selectedComplaint.department) ||
                             d.departmentName === selectedComplaint.department?.departmentName
                         )?.slaLabel ||
-                        "Standard Municipal SLA"}
+                        "Within 48 hours"}
                     </p>
                   </div>
                 </div>
               </div>
 
               {/* Citizen Hotline Card */}
-              <div className="bg-blue-50/70 rounded-3xl border border-blue-100 p-6 shadow-xs space-y-3 text-xs">
+              <div className="bg-blue-50/70 rounded-2xl border border-blue-100 p-5 shadow-xs space-y-3 text-xs">
                 <div className="flex items-center gap-2">
                   <PhoneCall className="h-4 w-4 text-blue-700" />
                   <h4 className="font-extrabold text-blue-950">Need Urgent Escalation?</h4>
@@ -658,7 +760,7 @@ export function TrackStatus() {
                 <div className="pt-1">
                   <a
                     href="tel:1800112233"
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white font-black text-xs hover:bg-blue-800 transition"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white font-bold text-xs hover:bg-blue-800 transition"
                   >
                     <span>Call 1800-11-2233</span>
                   </a>
@@ -668,18 +770,23 @@ export function TrackStatus() {
           </div>
         ) : (
           /* Empty Search Result / No Complaints State */
-          <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-4 max-w-lg mx-auto">
+          <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4 max-w-lg mx-auto">
             <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-slate-100 text-slate-400">
               <Compass className="h-7 w-7" />
             </div>
             <div>
               <h3 className="font-black text-slate-900 text-base">
-                {trackingInput ? t("track_not_found_title", "No Grievance Found") : t("track_empty_title", "No Grievance Selected")}
+                {trackingInput
+                  ? t("track_not_found_title", "No Grievance Found")
+                  : t("track_empty_title", "No Grievance Selected")}
               </h3>
               <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
                 {trackingInput
                   ? `Could not find any complaint matching "${trackingInput}". Please check the Tracking ID or select from your reported grievances.`
-                  : t("track_empty_desc", "Enter a valid Tracking ID above to view the live milestone resolution stepper.")}
+                  : t(
+                      "track_empty_desc",
+                      "Enter a valid Tracking ID above to view the live milestone resolution stepper."
+                    )}
               </p>
             </div>
             <div className="pt-2">
