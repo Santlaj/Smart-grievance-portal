@@ -97,7 +97,7 @@ function renderBoldText(text = "") {
 export function CivicSaathi() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { language, t } = useLanguage();
+  const { language, t, formatTime } = useLanguage();
   const { user } = useAuth();
 
   const normalizedRole =
@@ -132,8 +132,8 @@ export function CivicSaathi() {
   const lastSessionKeyRef = useRef("");
 
   const getRoleQuickPrompts = () => {
-    if (normalizedRole === "officer") return OFFICER_QUICK_PROMPTS;
-    if (normalizedRole === "admin") return ADMIN_QUICK_PROMPTS;
+    if (normalizedRole === "officer") return OFFICER_QUICK_PROMPTS.map((p) => t(p));
+    if (normalizedRole === "admin") return ADMIN_QUICK_PROMPTS.map((p) => t(p));
     return QUICK_PROMPTS_BY_LANG[language] || QUICK_PROMPTS_BY_LANG.en;
   };
 
@@ -165,9 +165,9 @@ export function CivicSaathi() {
         setMessages([
           {
             sender: "ai",
-            text: welcomeData.reply || activeMeta.fallbackWelcome,
+            text: welcomeData.reply || t(activeMeta.fallbackWelcome),
             quickPrompts: quicks,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            timestamp: formatTime(new Date()),
           },
         ]);
       } catch {
@@ -175,9 +175,9 @@ export function CivicSaathi() {
         setMessages([
           {
             sender: "ai",
-            text: activeMeta.fallbackWelcome,
+            text: t(activeMeta.fallbackWelcome),
             quickPrompts: quicks,
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            timestamp: formatTime(new Date()),
           },
         ]);
       }
@@ -233,7 +233,7 @@ export function CivicSaathi() {
 
   const toggleListening = () => {
     if (!recognitionRef.current) {
-      toast.error("Speech recognition is not supported in this browser.");
+      toast.error(t("Speech recognition is not supported in this browser."));
       return;
     }
     if (isListening) {
@@ -243,7 +243,7 @@ export function CivicSaathi() {
       try {
         recognitionRef.current.start();
         setIsListening(true);
-        toast.info("Listening... Speak your civic query.");
+        toast.info(t("Listening... Speak your civic query."));
       } catch {
         setIsListening(false);
       }
@@ -253,7 +253,7 @@ export function CivicSaathi() {
   // Text to Speech
   const handleSpeak = (text, index) => {
     if (!("speechSynthesis" in window)) {
-      toast.error("Speech synthesis is not supported on this device.");
+      toast.error(t("Speech synthesis is not supported on this device."));
       return;
     }
 
@@ -301,8 +301,8 @@ export function CivicSaathi() {
 
     const newMsg = {
       sender: "user",
-      text: textToSend || (mode === "draft" ? "Draft complaint" : mode === "track" ? "Track status" : "Emergency Helplines"),
-      timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      text: textToSend || (mode === "draft" ? t("Draft complaint") : mode === "track" ? t("Track status") : t("Emergency Helplines")),
+      timestamp: formatTime(new Date()),
     };
 
     setMessages((prev) => [...prev, newMsg]);
@@ -327,7 +327,7 @@ export function CivicSaathi() {
         intent: response.intent,
         requiresAuth: response.requiresAuth,
         quickPrompts: response.quickPrompts,
-        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        timestamp: formatTime(new Date()),
       };
 
       setMessages((prev) => {
@@ -350,14 +350,14 @@ export function CivicSaathi() {
           ...prev,
           {
             sender: "ai",
-            text: data?.reply || "To protect your privacy, please log in to your citizen account to view and track your private grievances.",
+            text: data?.reply || t("To protect your privacy, please log in to your citizen account to view and track your private grievances."),
             requiresAuth: true,
             action: data?.action || {
               type: "redirect_login",
-              label: "Log In to Track Grievance",
+              label: t("Log In to Track Grievance"),
               url: "/login?redirect=/citizen/track",
             },
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            timestamp: formatTime(new Date()),
           },
         ]);
       } else {
@@ -365,8 +365,8 @@ export function CivicSaathi() {
           ...prev,
           {
             sender: "ai",
-            text: "CivicSaathi is currently processing other inquiries. Please try asking again shortly.",
-            timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            text: t("CivicSaathi is currently processing other inquiries. Please try asking again shortly."),
+            timestamp: formatTime(new Date()),
           },
         ]);
       }
@@ -428,12 +428,12 @@ export function CivicSaathi() {
             <div className="flex flex-col text-left leading-none">
               <div className="flex items-center gap-1.5">
                 <span className="text-xs font-bold tracking-tight text-white">
-                  CivicSaathi
+                  {t("CivicSaathi")}
                 </span>
                 <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#38BDF8] shadow-[0_0_6px_#38BDF8]"></span>
               </div>
               <span className="text-[10px] text-slate-300 font-medium mt-0.5">
-                {activeMeta.launcherLabel}
+                {t(activeMeta.launcherLabel)}
               </span>
             </div>
           </button>
@@ -443,7 +443,7 @@ export function CivicSaathi() {
       {/* Main CivicSaathi Dialog Window */}
       {isOpen && (
         <section
-          aria-label="CivicSaathi AI Assistant"
+          aria-label={t("CivicSaathi AI Assistant")}
           className="fixed bottom-4 right-4 z-[9999] flex h-[630px] w-[95vw] max-w-[440px] flex-col rounded-3xl border border-slate-200 bg-white shadow-2xl backdrop-blur-xl transition-all duration-300 sm:bottom-6 sm:right-6"
         >
           {/* Brand Header: Deep Midnight Navy (#0E1B38) */}
@@ -456,10 +456,10 @@ export function CivicSaathi() {
               />
               <div>
                 <h3 className="text-sm font-bold tracking-tight text-white">
-                  CivicSaathi
+                  {t("CivicSaathi")}
                 </h3>
                 <p className="text-[11px] text-slate-300">
-                  {activeMeta.headerSubtitle}
+                  {t(activeMeta.headerSubtitle)}
                 </p>
               </div>
             </div>
@@ -469,7 +469,7 @@ export function CivicSaathi() {
                 type="button"
                 onClick={() => setIsOpen(false)}
                 className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
-                title="Close"
+                title={t("Close")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -477,7 +477,7 @@ export function CivicSaathi() {
           </header>
 
           {/* Role-Tailored Mode Navigation Pills (Strictly isolated per role) */}
-          <nav aria-label="Assistant Modes" className="flex border-b border-slate-200 bg-slate-50/90 p-2 gap-1.5 overflow-x-auto">
+          <nav aria-label={t("Assistant Modes")} className="flex border-b border-slate-200 bg-slate-50/90 p-2 gap-1.5 overflow-x-auto">
             {normalizedRole === "citizen" && (
               <>
                 <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
@@ -492,9 +492,9 @@ export function CivicSaathi() {
                       ...prev,
                       {
                         sender: "ai",
-                        text: "Please describe the civic issue you want to report (for example: location and problem details), and I will prepare a complaint draft for you.",
+                        text: t("Please describe the civic issue you want to report (for example: location and problem details), and I will prepare a complaint draft for you."),
                         quickPrompts: getRoleQuickPrompts().slice(0, 3),
-                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                        timestamp: formatTime(new Date()),
                       },
                     ]);
                   }}
@@ -532,7 +532,7 @@ export function CivicSaathi() {
               <>
                 <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
                   <MessageSquare className="h-3.5 w-3.5" />
-                  Officer Guide
+                  {t("Officer Guide")}
                 </button>
                 <button
                   type="button"
@@ -543,7 +543,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("officer_queue")}
                 >
                   <ClipboardList className="h-3.5 w-3.5" />
-                  My Queue
+                  {t("My Queue")}
                 </button>
                 <button
                   type="button"
@@ -554,7 +554,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("officer_review")}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                  Needs Review
+                  {t("Needs Review")}
                 </button>
                 <button
                   type="button"
@@ -564,16 +564,16 @@ export function CivicSaathi() {
                       ...prev,
                       {
                         sender: "ai",
-                        text: "Describe the public maintenance or utility notice you want to broadcast to citizens (e.g., affected block and duration in hours), and I will prepare a notice draft.",
-                        quickPrompts: ["Draft 6-hour maintenance notice"],
-                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                        text: t("Describe the public maintenance or utility notice you want to broadcast to citizens (e.g., affected block and duration in hours), and I will prepare a notice draft."),
+                        quickPrompts: [t("Draft 6-hour maintenance notice")],
+                        timestamp: formatTime(new Date()),
                       },
                     ]);
                   }}
                   className={getTabButtonClass("officer_notice")}
                 >
                   <Megaphone className="h-3.5 w-3.5" />
-                  Draft Notice
+                  {t("Draft Notice")}
                 </button>
                 <button
                   type="button"
@@ -584,7 +584,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("officer_directives")}
                 >
                   <FileText className="h-3.5 w-3.5" />
-                  Directives
+                  {t("Directives")}
                 </button>
               </>
             )}
@@ -593,7 +593,7 @@ export function CivicSaathi() {
               <>
                 <button type="button" onClick={() => setActiveTab("chat")} className={getTabButtonClass("chat")}>
                   <MessageSquare className="h-3.5 w-3.5" />
-                  Command Guide
+                  {t("Command Guide")}
                 </button>
                 <button
                   type="button"
@@ -604,7 +604,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("admin_overview")}
                 >
                   <BarChart3 className="h-3.5 w-3.5" />
-                  Overview
+                  {t("Overview")}
                 </button>
                 <button
                   type="button"
@@ -615,7 +615,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("admin_escalations", "rose")}
                 >
                   <AlertTriangle className="h-3.5 w-3.5 text-rose-500" />
-                  Escalations
+                  {t("Escalations")}
                 </button>
                 <button
                   type="button"
@@ -626,7 +626,7 @@ export function CivicSaathi() {
                   className={getTabButtonClass("admin_officers")}
                 >
                   <Users className="h-3.5 w-3.5" />
-                  Workloads
+                  {t("Workloads")}
                 </button>
                 <button
                   type="button"
@@ -636,16 +636,16 @@ export function CivicSaathi() {
                       ...prev,
                       {
                         sender: "ai",
-                        text: "Specify the executive directive you want to issue (e.g., target department and compliance instruction), and I will prepare a formal HQ directive draft.",
-                        quickPrompts: ["Draft SLA compliance directive"],
-                        timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                        text: t("Specify the executive directive you want to issue (e.g., target department and compliance instruction), and I will prepare a formal HQ directive draft."),
+                        quickPrompts: [t("Draft SLA compliance directive")],
+                        timestamp: formatTime(new Date()),
                       },
                     ]);
                   }}
                   className={getTabButtonClass("admin_directive")}
                 >
                   <Megaphone className="h-3.5 w-3.5" />
-                  Draft Directive
+                  {t("Draft Directive")}
                 </button>
               </>
             )}
@@ -684,21 +684,21 @@ export function CivicSaathi() {
                           <div className="flex items-center justify-between border-b border-blue-200/60 pb-2 mb-2.5">
                             <span className="text-[11px] font-bold text-[#2563EB] flex items-center gap-1.5">
                               <FileText className="h-3.5 w-3.5" />
-                              Structured Municipal Draft
+                              {t("Structured Municipal Draft")}
                             </span>
                           </div>
 
                           <div className="space-y-1.5 text-[11px]">
-                            <p><strong>Title:</strong> {msg.draft.title}</p>
-                            <p><strong>Department:</strong> {msg.draft.department}</p>
-                            <p><strong>Target SLA:</strong> {msg.draft.sla}</p>
+                            <p><strong>{t("Title")}:</strong> {msg.draft.title}</p>
+                            <p><strong>{t("Department")}:</strong> {t(msg.draft.department)}</p>
+                            <p><strong>{t("Target SLA")}:</strong> {msg.draft.sla}</p>
                           </div>
 
                           {/* 3 Checklist Items */}
                           {msg.checklist && msg.checklist.length > 0 && (
                             <div className="mt-3 rounded-lg bg-white/80 p-2.5 border border-blue-100">
                               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600 mb-1">
-                                Recommended Verification Checklist:
+                                {t("Recommended Verification Checklist")}:
                               </p>
                               <ul className="space-y-1">
                                 {msg.checklist.map((item, cIdx) => (
@@ -719,7 +719,7 @@ export function CivicSaathi() {
                               className="flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3.5 py-2 text-[11px] font-bold text-white shadow-xs hover:bg-[#162544] transition-colors"
                             >
                               <ArrowRight className="h-3 w-3 text-blue-300" />
-                              Open in Grievance Form
+                              {t("Open in Grievance Form")}
                             </button>
                             <button
                               type="button"
@@ -727,7 +727,7 @@ export function CivicSaathi() {
                               className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors"
                             >
                               {copiedIndex === index ? <Check className="h-3 w-3 text-[#2563EB]" /> : <Copy className="h-3 w-3" />}
-                              Copy
+                              {t("Copy")}
                             </button>
                           </div>
                         </div>
@@ -739,16 +739,16 @@ export function CivicSaathi() {
                           <div className="flex items-center justify-between border-b border-blue-200/60 pb-2 mb-2.5">
                             <span className="text-[11px] font-bold text-[#2563EB] flex items-center gap-1.5">
                               <Megaphone className="h-3.5 w-3.5" />
-                              Civic Broadcast Notice Draft
+                              {t("Civic Broadcast Notice Draft")}
                             </span>
                             <span className="rounded-full bg-[#2563EB] px-2.5 py-0.5 text-[10px] font-bold text-white">
-                              {msg.noticeDraft.priority} Priority
+                              {t(msg.noticeDraft.priority)} {t("Priority")}
                             </span>
                           </div>
                           <div className="space-y-1.5 text-[11px]">
-                            <p><strong>Title:</strong> {msg.noticeDraft.title}</p>
-                            <p><strong>Department:</strong> {msg.noticeDraft.category}</p>
-                            <p><strong>Message:</strong> {msg.noticeDraft.message}</p>
+                            <p><strong>{t("Title")}:</strong> {msg.noticeDraft.title}</p>
+                            <p><strong>{t("Department")}:</strong> {t(msg.noticeDraft.category)}</p>
+                            <p><strong>{t("Message")}:</strong> {msg.noticeDraft.message}</p>
                           </div>
                           {msg.action?.url && (
                             <button
@@ -760,7 +760,7 @@ export function CivicSaathi() {
                               className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3.5 py-2 text-[11px] font-bold text-white shadow-xs hover:bg-[#162544] transition-colors cursor-pointer"
                             >
                               <ArrowRight className="h-3 w-3 text-blue-300" />
-                              {msg.action.label || "Open in Directives & Notices"}
+                              {msg.action.label || t("Open in Directives & Notices")}
                             </button>
                           )}
                         </div>
@@ -772,21 +772,21 @@ export function CivicSaathi() {
                           <div className="flex items-center justify-between border-b border-purple-200/60 pb-2 mb-2.5">
                             <span className="text-[11px] font-bold text-purple-700 flex items-center gap-1.5">
                               <FileText className="h-3.5 w-3.5" />
-                              HQ Executive Directive Draft
+                              {t("HQ Executive Directive Draft")}
                             </span>
                             <span className="rounded-full bg-purple-700 px-2.5 py-0.5 text-[10px] font-bold text-white">
-                              {msg.directiveDraft.priority} Priority
+                              {t(msg.directiveDraft.priority)} {t("Priority")}
                             </span>
                           </div>
                           <div className="space-y-1.5 text-[11px]">
-                            <p><strong>Title:</strong> {msg.directiveDraft.title}</p>
+                            <p><strong>{t("Title")}:</strong> {msg.directiveDraft.title}</p>
                             <p>
-                              <strong>Audience:</strong>{" "}
+                              <strong>{t("Audience")}:</strong>{" "}
                               {msg.directiveDraft.targetDepartmentName
-                                ? `${msg.directiveDraft.targetDepartmentName} Officers`
-                                : "All Municipal Officers"}
+                                ? `${t(msg.directiveDraft.targetDepartmentName)} ${t("Officers")}`
+                                : t("All Municipal Officers")}
                             </p>
-                            <p><strong>Instruction:</strong> {msg.directiveDraft.message}</p>
+                            <p><strong>{t("Instruction")}:</strong> {msg.directiveDraft.message}</p>
                           </div>
                           {msg.action?.url && (
                             <button
@@ -798,7 +798,7 @@ export function CivicSaathi() {
                               className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3.5 py-2 text-[11px] font-bold text-white shadow-xs hover:bg-[#162544] transition-colors cursor-pointer"
                             >
                               <ArrowRight className="h-3 w-3 text-purple-300" />
-                              {msg.action.label || "Open in Directives Console"}
+                              {msg.action.label || t("Open in Directives Console")}
                             </button>
                           )}
                         </div>
@@ -809,10 +809,10 @@ export function CivicSaathi() {
                         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-amber-900">
                           <p className="text-[11px] font-semibold flex items-center gap-1.5">
                             <ShieldCheck className="h-4 w-4 text-amber-600 shrink-0" />
-                            Privacy Verification Required
+                            {t("Privacy Verification Required")}
                           </p>
                           <p className="text-[10px] text-amber-800 mt-1">
-                            Your grievance history is protected. Please log in to view active tracking.
+                            {t("Your grievance history is protected. Please log in to view active tracking.")}
                           </p>
                           <button
                             type="button"
@@ -823,7 +823,7 @@ export function CivicSaathi() {
                             className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#162544] transition-colors"
                           >
                             <LogIn className="h-3.5 w-3.5 text-blue-300" />
-                            {msg.action?.label || "Log In to Track Grievance"}
+                            {msg.action?.label || t("Log In to Track Grievance")}
                           </button>
                         </div>
                       )}
@@ -846,21 +846,21 @@ export function CivicSaathi() {
                                     {c.code}
                                   </span>
                                   <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-bold text-blue-800">
-                                    {c.status}
+                                    {t(c.status)}
                                   </span>
                                 </div>
                                 <p className="font-semibold text-slate-900">{c.title}</p>
                                 {c.flagReason && (
                                   <p className="mt-1 text-[10px] font-medium text-amber-700">
-                                    ⚠ {c.flagReason}
+                                    ⚠ {t(c.flagReason)}
                                   </p>
                                 )}
                                 <div className="mt-1 flex items-center justify-between text-[10px] text-slate-600">
-                                  <span>🏢 {c.department}</span>
+                                  <span>🏢 {t(c.department)}</span>
                                   {c.priority && normalizedRole !== "citizen" ? (
-                                    <span className="font-semibold">{c.priority} Priority</span>
+                                    <span className="font-semibold">{t(c.priority)} {t("Priority")}</span>
                                   ) : (
-                                    <span>{c.assignedOfficer ? `Officer: ${c.assignedOfficer}` : "Unassigned"}</span>
+                                    <span>{c.assignedOfficer ? `${t("Officer")}: ${c.assignedOfficer}` : t("Unassigned")}</span>
                                   )}
                                 </div>
                                 <button
@@ -871,7 +871,7 @@ export function CivicSaathi() {
                                   }}
                                   className="mt-2 inline-flex items-center gap-1 text-[11px] font-bold text-[#2563EB] hover:text-blue-800 transition-colors cursor-pointer"
                                 >
-                                  {normalizedRole === "citizen" ? "View Tracking Details" : "Inspect Grievance"}{" "}
+                                  {normalizedRole === "citizen" ? t("View Tracking Details") : t("Inspect Grievance")}{" "}
                                   <ChevronRight className="h-3 w-3" />
                                 </button>
                               </div>
@@ -892,7 +892,7 @@ export function CivicSaathi() {
                             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0E1B38] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#162544] transition-colors cursor-pointer"
                           >
                             <ArrowRight className="h-3 w-3 text-blue-300" />
-                            {msg.action.label || "Open Console"}
+                            {msg.action.label || t("Open Console")}
                           </button>
                         </div>
                       )}
@@ -923,27 +923,27 @@ export function CivicSaathi() {
                         type="button"
                         onClick={() => handleSpeak(msg.text, index)}
                         className="hover:text-slate-800 transition-colors inline-flex items-center gap-1"
-                        title={speakingIndex === index ? "Stop voice" : "Listen in your language"}
+                        title={speakingIndex === index ? t("Stop voice") : t("Listen in your language")}
                       >
                         {speakingIndex === index ? (
                           <VolumeX className="h-3 w-3 text-rose-500 animate-pulse" />
                         ) : (
                           <Volume2 className="h-3 w-3" />
                         )}
-                        <span>{speakingIndex === index ? "Stop" : "Listen"}</span>
+                        <span>{speakingIndex === index ? t("Stop") : t("Listen")}</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => handleCopy(msg.text, index)}
                         className="hover:text-slate-800 transition-colors inline-flex items-center gap-1"
-                        title="Copy text"
+                        title={t("Copy text")}
                       >
                         {copiedIndex === index ? (
                           <Check className="h-3 w-3 text-[#2563EB]" />
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
-                        <span>{copiedIndex === index ? "Copied" : "Copy"}</span>
+                        <span>{copiedIndex === index ? t("Copied") : t("Copy")}</span>
                       </button>
                     </div>
                   )}
@@ -959,7 +959,7 @@ export function CivicSaathi() {
                   <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] animate-bounce [animation-delay:0.2s]"></span>
                   <span className="h-1.5 w-1.5 rounded-full bg-[#2563EB] animate-bounce [animation-delay:0.4s]"></span>
                   <span className="text-[11px] font-medium text-slate-700 ml-1">
-                    {activeMeta.loadingText}
+                    {t(activeMeta.loadingText)}
                   </span>
                 </div>
               </div>
@@ -978,7 +978,7 @@ export function CivicSaathi() {
                     ? "bg-rose-100 text-rose-600 animate-pulse"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-800"
                 }`}
-                title={isListening ? "Stop listening" : "Speak your query"}
+                title={isListening ? t("Stop listening") : t("Speak your query")}
               >
                 {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
               </button>
@@ -988,11 +988,7 @@ export function CivicSaathi() {
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
                 onKeyDown={handleKeyDown}
-                placeholder={
-                  normalizedRole === "citizen" && language === "hi"
-                    ? "नागरिक समस्या यहाँ लिखें या बोलें..."
-                    : activeMeta.inputPlaceholder
-                }
+                placeholder={t(activeMeta.inputPlaceholder)}
                 className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-900 placeholder:text-slate-600 focus:border-[#2563EB] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#2563EB]/20 transition-all"
               />
 
@@ -1001,7 +997,7 @@ export function CivicSaathi() {
                 onClick={() => handleSend()}
                 disabled={isLoading || !inputValue.trim()}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0E1B38] text-white shadow-md shadow-slate-900/25 hover:bg-[#162544] disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-                title="Send"
+                title={t("Send")}
               >
                 <Send className="h-4 w-4 text-blue-300" />
               </button>

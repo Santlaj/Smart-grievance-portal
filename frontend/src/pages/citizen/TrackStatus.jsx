@@ -64,6 +64,8 @@ function getCompactStatusPillCls(status = "") {
 export function TrackStatus() {
   const { t } = useLanguage();
   const [searchParams] = useSearchParams();
+  const { t, formatDate } = useLanguage();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -213,6 +215,42 @@ export function TrackStatus() {
               <span>{t("btn_track_now")}</span>
             </Button>
           </form>
+
+          {/* Quick Select Chips from Citizen's Reported Complaints */}
+          {complaints.length > 0 && (
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                {t("track_quick_select", "Quick Select from your complaints:")}
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {complaints.map((c) => {
+                  const code = c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`;
+                  const isSelected = selectedComplaint?._id === c._id;
+
+                  return (
+                    <button
+                      key={c._id}
+                      type="button"
+                      onClick={() => selectGrievance(c)}
+                      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer border ${
+                        isSelected
+                          ? "bg-blue-50 text-blue-800 border-blue-300 shadow-2xs font-extrabold"
+                          : "bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900"
+                      }`}
+                    >
+                      <span>{code}</span>
+                      <span className="text-slate-400 font-normal truncate max-w-[120px]">
+                        {c.title}
+                      </span>
+                      <Badge variant={c.status} className="text-[10px] px-1.5 py-0.2">
+                        {t(c.status)}
+                      </Badge>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 3. RECENTLY TRACKED GRIEVANCES CARDS */}
@@ -342,6 +380,10 @@ export function TrackStatus() {
                     <span className="inline-flex items-center gap-1">
                       <Calendar className="h-3.5 w-3.5 text-slate-400 shrink-0" />
                       <span>{new Date(selectedComplaint.createdAt).toLocaleDateString("en-IN")}</span>
+                    <span>•</span>
+                    <span className="flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-slate-400" />
+                      <span>{formatDate(selectedComplaint.createdAt)}</span>
                     </span>
                   </div>
                 </div>
@@ -379,6 +421,11 @@ export function TrackStatus() {
                         selectedComplaint.remarks ||
                         "Complaint did not pass verification requirements."}
                       &rdquo;
+                    <span className="font-extrabold text-rose-950 block">
+                      {t("Grievance Rejected")}
+                    </span>
+                    <span className="text-rose-800">
+                      {t("Reason")}: &ldquo;{selectedComplaint.rejectionReason || selectedComplaint.remarks || t("Complaint did not pass verification requirements.")}&rdquo;
                     </span>
                   </div>
                 </div>
@@ -390,11 +437,12 @@ export function TrackStatus() {
                   <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-extrabold text-amber-950 block">
-                      Grievance Re-Opened for Investigation
+                      {t("Grievance Re-Opened for Investigation")}
                     </span>
                     <span className="text-amber-800">
                       Reason: &ldquo;{selectedComplaint.reopenReason}&rdquo; (Re-opened on{" "}
                       {new Date(selectedComplaint.reopenedAt).toLocaleDateString("en-IN")})
+                      {t("Reason")}: &ldquo;{selectedComplaint.reopenReason}&rdquo; ({t("Re-opened on {{date}}", { date: formatDate(selectedComplaint.reopenedAt) })})
                     </span>
                   </div>
                 </div>
@@ -415,14 +463,16 @@ export function TrackStatus() {
                     <div className="flex-1 bg-slate-50/70 rounded-2xl border border-slate-200/80 p-4 space-y-2">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
-                          Stage 1: Grievance Submitted
+                          {t("Stage 1: Grievance Submitted")}
                         </span>
                         <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-md border border-emerald-200">
                           Completed
+                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">
+                          {t("Completed")}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
-                        Citizen complaint registered in Central Municipal Database with GPS coordinates and photographic evidence.
+                        {t("Citizen complaint registered in Central Municipal Database with GPS coordinates and photographic evidence.")}
                       </p>
                       {selectedComplaint.image && (
                         <div className="pt-1">
@@ -433,10 +483,10 @@ export function TrackStatus() {
                           >
                             <img
                               src={selectedComplaint.image}
-                              alt="Complaint Evidence"
+                              alt={t("Complaint Evidence")}
                               className="h-10 w-10 rounded-lg object-cover"
                             />
-                            <span>View Submitted Evidence ↗</span>
+                            <span>{t("View Submitted Evidence ↗")}</span>
                           </button>
                         </div>
                       )}
@@ -470,6 +520,7 @@ export function TrackStatus() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
                           Stage 2: AI Verification &amp; Department Routing
+                          {t("Stage 2: AI Verification & Department Routing")}
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
@@ -483,42 +534,42 @@ export function TrackStatus() {
                           }`}
                         >
                           {isRejected
-                            ? "Rejected"
+                            ? t("Rejected")
                             : isAssigned
-                            ? "Routed"
+                            ? t("Routed")
                             : isNeedsInfo
-                            ? "Action Required"
+                            ? t("Action Required")
                             : isUnderReview
-                            ? "Under Review"
-                            : "In Progress"}
+                            ? t("Under Review")
+                            : t("In Progress")}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {isRejected ? (
                           <>
-                            Rejected during verification/review. Reason:{" "}
+                            {t("Rejected during verification/review. Reason:")}{" "}
                             <strong className="text-rose-700">
                               {selectedComplaint.rejectionReason ||
                                 selectedComplaint.remarks ||
-                                "Did not meet verification requirements."}
+                                t("Did not meet verification requirements.")}
                             </strong>
                           </>
                         ) : (
                           <>
-                            Categorized under{" "}
+                            {t("Categorized under")}{" "}
                             <strong className="text-slate-900">
-                              {selectedComplaint.category || "Municipal Redressal"}
+                              {t(selectedComplaint.category || "Municipal Redressal")}
                             </strong>
-                            . Auto-assigned to{" "}
+                            . {t("Auto-assigned to")}{" "}
                             <strong className="text-blue-700">
-                              {selectedComplaint.department?.departmentName || "Civic Services Department"}
+                              {t(selectedComplaint.department?.departmentName || "Civic Services Department")}
                             </strong>
                             .{" "}
                             {isUnderReview
-                              ? "Flagged for manual officer review before dispatch."
+                              ? t("Flagged for manual officer review before dispatch.")
                               : isNeedsInfo
-                              ? "Awaiting clarification details from citizen."
-                              : "Duplicate & spam prevention verification passed."}
+                              ? t("Awaiting clarification details from citizen.")
+                              : t("Duplicate & spam prevention verification passed.")}
                           </>
                         )}
                       </p>
@@ -548,6 +599,7 @@ export function TrackStatus() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
                           Stage 3: Field Inspection &amp; Officer Assignment
+                          {t("Stage 3: Field Inspection & Officer Assignment")}
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
@@ -563,29 +615,29 @@ export function TrackStatus() {
                           }`}
                         >
                           {isRejected
-                            ? "Cancelled"
+                            ? t("Cancelled")
                             : isResolved
-                            ? "Inspected"
+                            ? t("Inspected")
                             : isInProgress
-                            ? "Active Inspection"
+                            ? t("Active Inspection")
                             : isAssigned
-                            ? "Assigned"
-                            : "Queued"}
+                            ? t("Assigned")
+                            : t("Queued")}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {isRejected
-                          ? "Field inspection was not scheduled because this grievance was rejected."
+                          ? t("Field inspection was not scheduled because this grievance was rejected.")
                           : isInProgress
-                          ? "Municipal field team is conducting on-site inspection and remedial civic action."
+                          ? t("Municipal field team is conducting on-site inspection and remedial civic action.")
                           : isAssigned
-                          ? "Assigned to department officer; field inspection scheduled."
-                          : "Awaiting field officer dispatch schedule."}
+                          ? t("Assigned to department officer; field inspection scheduled.")
+                          : t("Awaiting field officer dispatch schedule.")}
                       </p>
                       {selectedComplaint.remarks && (
                         <div className="p-3 bg-white rounded-xl border border-slate-200 text-xs">
                           <span className="text-[10px] font-bold uppercase text-slate-400 block mb-0.5">
-                            Official Officer Remarks:
+                            {t("Official Officer Remarks:")}
                           </span>
                           <p className="text-slate-800 font-medium">{selectedComplaint.remarks}</p>
                         </div>
@@ -616,6 +668,7 @@ export function TrackStatus() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-extrabold text-xs text-slate-900">
                           Stage 4: Resolution &amp; Closure
+                          {t("Stage 4: Resolution & Closure")}
                         </span>
                         <span
                           className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${
@@ -627,20 +680,20 @@ export function TrackStatus() {
                           }`}
                         >
                           {isRejected
-                            ? "Closed (Rejected)"
+                            ? t("Closed (Rejected)")
                             : status === "Closed" || selectedComplaint?.isClosed
-                            ? "Closed"
+                            ? t("Closed")
                             : isResolved
-                            ? "Resolved"
-                            : "Pending"}
+                            ? t("Resolved")
+                            : t("Pending")}
                         </span>
                       </div>
                       <p className="text-xs text-slate-600 leading-relaxed">
                         {isRejected
-                          ? "This grievance has been closed as rejected and will not proceed to field resolution."
+                          ? t("This grievance has been closed as rejected and will not proceed to field resolution.")
                           : isResolved
-                          ? "Grievance has been fully resolved on-site and closed with official photo verification."
-                          : "Resolution pending on-site repair and photographic closure documentation."}
+                          ? t("Grievance has been fully resolved on-site and closed with official photo verification.")
+                          : t("Resolution pending on-site repair and photographic closure documentation.")}
                       </p>
                       {selectedComplaint.resolutionImage && (
                         <div className="pt-1">
@@ -651,10 +704,10 @@ export function TrackStatus() {
                           >
                             <img
                               src={selectedComplaint.resolutionImage}
-                              alt="Official Resolution Evidence"
+                              alt={t("Official Resolution Evidence")}
                               className="h-10 w-10 rounded-lg object-cover"
                             />
-                            <span>View Resolution Photo ↗</span>
+                            <span>{t("View Resolution Photo ↗")}</span>
                           </button>
                         </div>
                       )}
@@ -671,33 +724,35 @@ export function TrackStatus() {
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
                   <Building2 className="h-4 w-4 text-blue-700" />
                   <h3 className="font-extrabold text-slate-900 text-sm">
-                    Department Jurisdiction
+                    {t("Department Jurisdiction")}
                   </h3>
                 </div>
 
                 <div className="space-y-3 text-xs">
                   <div>
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">
-                      Responsible Department
+                      {t("Responsible Department")}
                     </span>
                     <p className="font-extrabold text-slate-900 mt-0.5">
                       {selectedComplaint.department?.departmentName || "Municipal Redressal"}
+                    <p className="font-black text-slate-900 mt-0.5">
+                      {t(selectedComplaint.department?.departmentName || "Municipal Redressal")}
                     </p>
                   </div>
 
                   <div>
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">
-                      Civic Problem Category
+                      {t("Civic Problem Category")}
                     </span>
                     <p className="font-bold text-blue-700 mt-0.5">
-                      {selectedComplaint.category || "General"}
+                      {t(selectedComplaint.category || "General")}
                     </p>
                   </div>
 
                   {selectedComplaint.assignedOfficer?.name && (
                     <div>
                       <span className="text-slate-400 font-bold uppercase text-[10px] block">
-                        Assigned Officer
+                        {t("Assigned Officer")}
                       </span>
                       <p className="font-bold text-slate-800 mt-0.5">
                         {selectedComplaint.assignedOfficer.name}
@@ -712,7 +767,7 @@ export function TrackStatus() {
                       <div className="rounded-xl border border-purple-200 bg-purple-50/70 p-3 space-y-1.5">
                         <span className="text-purple-700 font-bold uppercase text-[10px] inline-flex items-center gap-1">
                           <GitMerge className="h-3 w-3" />
-                          <span>Merged Citizen Complaints</span>
+                          <span>{t("Merged Citizen Complaints")}</span>
                         </span>
                         <p className="font-bold text-purple-900 mt-0.5">{trackMerge.badgeLabel}</p>
                         <div className="space-y-1 pt-1">
@@ -732,7 +787,7 @@ export function TrackStatus() {
 
                   <div>
                     <span className="text-slate-400 font-bold uppercase text-[10px] block">
-                      Resolution SLA Benchmark
+                      {t("Resolution SLA Benchmark")}
                     </span>
                     <p className="font-bold text-emerald-700 mt-0.5">
                       {selectedComplaint.department?.slaLabel ||
@@ -743,6 +798,7 @@ export function TrackStatus() {
                             d.departmentName === selectedComplaint.department?.departmentName
                         )?.slaLabel ||
                         "Within 48 hours"}
+                        t("Standard Municipal SLA")}
                     </p>
                   </div>
                 </div>
@@ -752,17 +808,17 @@ export function TrackStatus() {
               <div className="bg-blue-50/70 rounded-2xl border border-blue-100 p-5 shadow-xs space-y-3 text-xs">
                 <div className="flex items-center gap-2">
                   <PhoneCall className="h-4 w-4 text-blue-700" />
-                  <h4 className="font-extrabold text-blue-950">Need Urgent Escalation?</h4>
+                  <h4 className="font-extrabold text-blue-950">{t("Need Urgent Escalation?")}</h4>
                 </div>
                 <p className="text-blue-700 leading-relaxed text-[11px]">
-                  If this issue poses an immediate life-safety hazard, call the Central Municipal Helpline directly.
+                  {t("If this issue poses an immediate life-safety hazard, call the Central Municipal Helpline directly.")}
                 </p>
                 <div className="pt-1">
                   <a
                     href="tel:1800112233"
                     className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-700 text-white font-bold text-xs hover:bg-blue-800 transition"
                   >
-                    <span>Call 1800-11-2233</span>
+                    <span>{t("Call 1800-11-2233")}</span>
                   </a>
                 </div>
               </div>
@@ -787,6 +843,8 @@ export function TrackStatus() {
                       "track_empty_desc",
                       "Enter a valid Tracking ID above to view the live milestone resolution stepper."
                     )}
+                  ? t('Could not find any complaint matching "{{id}}". Please check the Tracking ID or select from your reported grievances.', { id: trackingInput })
+                  : t("track_empty_desc", "Enter a valid Tracking ID above to view the live milestone resolution stepper.")}
               </p>
             </div>
             <div className="pt-2">

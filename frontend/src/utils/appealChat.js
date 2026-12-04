@@ -61,9 +61,33 @@ export function buildAppealChatMessages(blockedAppeals) {
   });
 }
 
-export function formatChatTime(isoString) {
+const LOCALE_MAP = {
+  en: "en-IN",
+  hi: "hi-IN",
+  pa: "pa-IN",
+  bn: "bn-IN",
+  ta: "ta-IN",
+  te: "te-IN",
+  mr: "mr-IN",
+  gu: "gu-IN",
+};
+
+export function getActiveLocale(lang) {
+  try {
+    const active =
+      lang ||
+      localStorage.getItem("app_language") ||
+      localStorage.getItem("smart_grievance_portal_lang") ||
+      "en";
+    return LOCALE_MAP[active] || "en-IN";
+  } catch {
+    return "en-IN";
+  }
+}
+
+export function formatChatTime(isoString, lang) {
   if (!isoString) return "";
   const dt = new Date(isoString);
   if (Number.isNaN(dt.getTime())) return "";
-  return dt.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+  return dt.toLocaleTimeString(getActiveLocale(lang), { hour: "numeric", minute: "2-digit" });
 }

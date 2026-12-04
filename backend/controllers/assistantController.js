@@ -5,7 +5,7 @@ const Announcement = require("../models/Announcement");
 const { getIsConnected } = require("../config/db");
 const { inMemoryComplaints } = require("./complaintController");
 const { inMemoryUsers } = require("./authController");
-const { detectLanguage, translateText } = require("../utils/translationService");
+const { detectLanguage, translateText, translateBatchTexts } = require("../utils/translationService");
 
 // Municipal Emergency Helplines
 const EMERGENCY_HELPLINES = {
@@ -381,8 +381,9 @@ async function handleTrackingTelemetry(query, user, lang) {
   }
 
   if (userComplaints.length === 0) {
+    const emptyReply = "You currently have no active grievances registered on the portal. Would you like me to help you draft one?";
     return {
-      reply: "You currently have no active grievances registered on the portal. Would you like me to help you draft one?",
+      reply: lang !== "en" ? await translateText(emptyReply, lang, "en") : emptyReply,
       intent: "track_empty",
       authenticated: true,
       complaints: [],
@@ -398,8 +399,12 @@ async function handleTrackingTelemetry(query, user, lang) {
     replyText += `${idx + 1}. **${code}** — "${c.title}"\n   • Status: **${c.status}** (${c.priority} Priority)\n   • Dept: ${dept} | ${officer}\n\n`;
   });
 
+  const finalReply = replyText.trim();
+  const translatedReply = lang !== "en" ? await translateText(finalReply, lang, "en") : finalReply;
+  const actionLabel = lang !== "en" ? await translateText("Open Live Tracker", lang, "en") : "Open Live Tracker";
+
   return {
-    reply: replyText.trim(),
+    reply: translatedReply,
     intent: "track",
     authenticated: true,
     complaints: userComplaints.map((c) => ({
@@ -413,7 +418,7 @@ async function handleTrackingTelemetry(query, user, lang) {
     })),
     action: {
       type: "view_tracking_page",
-      label: "Open Live Tracker",
+      label: actionLabel,
       url: "/citizen/track",
     },
   };
@@ -578,8 +583,13 @@ async function handleOfficerCopilot(message, user, lang, explicitMode) {
     };
   }
 
+  const enQueryForIntent =
+    trimmed && lang !== "en" && detectLanguage(trimmed) !== "en"
+      ? await translateText(trimmed, "en", detectLanguage(trimmed))
+      : trimmed;
+
   const resolvedIntent =
-    explicitMode && explicitMode !== "chat" ? explicitMode : detectOfficerIntent(trimmed);
+    explicitMode && explicitMode !== "chat" ? explicitMode : detectOfficerIntent(enQueryForIntent);
 
   if (resolvedIntent === "cross_role_citizen" || resolvedIntent === "cross_role_admin") {
     const boundaryReply =
@@ -798,8 +808,13 @@ async function handleAdminCopilot(message, user, lang, explicitMode) {
     };
   }
 
+  const enQueryForIntent =
+    trimmed && lang !== "en" && detectLanguage(trimmed) !== "en"
+      ? await translateText(trimmed, "en", detectLanguage(trimmed))
+      : trimmed;
+
   const resolvedIntent =
-    explicitMode && explicitMode !== "chat" ? explicitMode : detectAdminIntent(trimmed);
+    explicitMode && explicitMode !== "chat" ? explicitMode : detectAdminIntent(enQueryForIntent);
 
   if (resolvedIntent === "cross_role_citizen") {
     const reply =
@@ -983,6 +998,12 @@ const chatWithCivicSaathi = async (req, res) => {
 
     if (normalizedRole === "officer") {
       const officerPayload = await handleOfficerCopilot(message, user, cleanLang, explicitMode);
+      if (cleanLang !== "en" && officerPayload?.action?.label) {
+        officerPayload.action = {
+          ...officerPayload.action,
+          label: await translateText(officerPayload.action.label, cleanLang, "en"),
+        };
+      }
       return res.status(200).json({
         success: true,
         role: "officer",
@@ -993,6 +1014,12 @@ const chatWithCivicSaathi = async (req, res) => {
 
     if (normalizedRole === "admin") {
       const adminPayload = await handleAdminCopilot(message, user, cleanLang, explicitMode);
+      if (cleanLang !== "en" && adminPayload?.action?.label) {
+        adminPayload.action = {
+          ...adminPayload.action,
+          label: await translateText(adminPayload.action.label, cleanLang, "en"),
+        };
+      }
       return res.status(200).json({
         success: true,
         role: "admin",
@@ -1005,6 +1032,17 @@ const chatWithCivicSaathi = async (req, res) => {
 
     // Greeting if empty query
     if (!message.trim() && !explicitMode) {
+      const defaultInquiries = [
+        "Draft a pothole complaint",
+        "What is the status of my complaints?",
+        "Municipal emergency helplines",
+        "Which department handles road damage?",
+      ];
+      let suggestedInquiries = defaultInquiries;
+      if (cleanLang !== "en") {
+        const map = await translateBatchTexts(defaultInquiries, cleanLang, "en");
+        suggestedInquiries = defaultInquiries.map((q) => map[q] || q);
+      }
       return res.status(200).json({
         success: true,
         role: "citizen",
@@ -1013,12 +1051,7 @@ const chatWithCivicSaathi = async (req, res) => {
         reply: localizedSaathi.greeting,
         language: cleanLang,
         intent: "greeting",
-        suggestedInquiries: [
-          cleanLang === "hi" ? "सड़क के गड्ढे की शिकायत लिखें" : "Draft a pothole complaint",
-          cleanLang === "hi" ? "मेरी शिकायत की स्थिति क्या है?" : "What is the status of my complaints?",
-          cleanLang === "hi" ? "आपातकालीन हेल्पलाइन नंबर" : "Municipal emergency helplines",
-          cleanLang === "hi" ? "सड़क मरम्मत में कितना समय लगता है?" : "Which department handles road damage?",
-        ],
+        suggestedInquiries,
       });
     }
 
@@ -1101,6 +1134,12 @@ const chatWithCivicSaathi = async (req, res) => {
       `Would you like me to help you draft and submit a formal complaint?`;
 
     const translatedQa = cleanLang !== "en" ? await translateText(qaResponse, cleanLang, "en") : qaResponse;
+    const defaultPrompts = ["Draft this complaint", "Track status"];
+    let quickPrompts = defaultPrompts;
+    if (cleanLang !== "en") {
+      const promptMap = await translateBatchTexts(defaultPrompts, cleanLang, "en");
+      quickPrompts = defaultPrompts.map((p) => promptMap[p] || p);
+    }
 
     return res.status(200).json({
       success: true,
@@ -1110,10 +1149,7 @@ const chatWithCivicSaathi = async (req, res) => {
       department: classification.department,
       sla: classification.sla,
       language: cleanLang,
-      quickPrompts: [
-        cleanLang === "hi" ? "शिकायत फॉर्म में भरें" : "Draft this complaint",
-        cleanLang === "hi" ? "शिकायत ट्रैक करें" : "Track status",
-      ],
+      quickPrompts,
     });
   } catch (error) {
     console.error("CivicSaathi Assistant error:", error);

@@ -48,7 +48,7 @@ const CANONICAL_CATEGORIES = [
 
 export function AIReviewCenter() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatNumber } = useLanguage();
   const isAdmin = user?.role === "admin";
   const officerDept =
     (typeof user?.department === "object" ? user?.department?.departmentName : user?.department) || "";
@@ -116,7 +116,7 @@ export function AIReviewCenter() {
         setAnalysis(res);
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to load AI review queue.");
+      toast.error(err.response?.data?.message || t("Failed to load AI review queue."));
     } finally {
       setLoading(false);
     }
@@ -134,10 +134,10 @@ export function AIReviewCenter() {
         aiAction: "confirm",
         remarks: "Officer verified AI classification and accepted grievance into active department queue.",
       });
-      toast.success(`Complaint #${c.complaintNumber} confirmed and assigned.`);
+      toast.success(t("Complaint #{{id}} confirmed and assigned.", { id: c.complaintNumber }));
       await fetchComplaints();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to confirm complaint");
+      toast.error(err.response?.data?.message || t("Failed to confirm complaint"));
     } finally {
       setProcessingId(null);
     }
@@ -155,11 +155,11 @@ export function AIReviewCenter() {
         correctedDepartment: selectedDepartment,
         remarks: modalRemarks.trim() || `Officer reclassified category to ${selectedCategory}.`,
       });
-      toast.success(`Category updated and re-routed to ${selectedDepartment}.`);
+      toast.success(t("Category updated and re-routed to {{dept}}.", { dept: t(selectedDepartment) }));
       closeActionModal();
       await fetchComplaints();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to update category");
+      toast.error(err.response?.data?.message || t("Failed to update category"));
     } finally {
       setProcessingId(null);
     }
@@ -170,7 +170,7 @@ export function AIReviewCenter() {
     e.preventDefault();
     if (!activeModalComplaint) return;
     if (!modalReason.trim()) {
-      toast.error("Please specify what additional information is required from the citizen.");
+      toast.error(t("Please specify what additional information is required from the citizen."));
       return;
     }
     setProcessingId(activeModalComplaint._id);
@@ -179,11 +179,11 @@ export function AIReviewCenter() {
         aiAction: "request_info",
         infoRequestReason: modalReason.trim(),
       });
-      toast.success("Information request dispatched to citizen. Status updated to 'Needs More Information'.");
+      toast.success(t("Information request dispatched to citizen. Status updated to 'Needs More Information'."));
       closeActionModal();
       await fetchComplaints();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to request information");
+      toast.error(err.response?.data?.message || t("Failed to request information"));
     } finally {
       setProcessingId(null);
     }
@@ -199,11 +199,11 @@ export function AIReviewCenter() {
         aiAction: "mark_duplicate",
         duplicateNote: modalRemarks.trim() || "Marked as possible duplicate by officer for unified inspection.",
       });
-      toast.success("Flagged as potential duplicate. Status moved to 'Under Manual Review'.");
+      toast.success(t("Flagged as potential duplicate. Status moved to 'Under Manual Review'."));
       closeActionModal();
       await fetchComplaints();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to mark duplicate");
+      toast.error(err.response?.data?.message || t("Failed to mark duplicate"));
     } finally {
       setProcessingId(null);
     }
@@ -214,7 +214,7 @@ export function AIReviewCenter() {
     e.preventDefault();
     if (!activeModalComplaint) return;
     if (!modalReason.trim()) {
-      toast.error("A clear rejection reason is mandatory.");
+      toast.error(t("A clear rejection reason is mandatory."));
       return;
     }
     setProcessingId(activeModalComplaint._id);
@@ -223,11 +223,11 @@ export function AIReviewCenter() {
         aiAction: "reject",
         rejectionReason: modalReason.trim(),
       });
-      toast.success("Complaint rejected and citizen notified with official reason.");
+      toast.success(t("Complaint rejected and citizen notified with official reason."));
       closeActionModal();
       await fetchComplaints();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to reject complaint");
+      toast.error(err.response?.data?.message || t("Failed to reject complaint"));
     } finally {
       setProcessingId(null);
     }
@@ -296,7 +296,7 @@ export function AIReviewCenter() {
           className="bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] h-8 px-3 rounded-lg shadow-2xs gap-1"
         >
           <CheckCircle2 className="h-3.5 w-3.5" />
-          <span>Confirm</span>
+          <span>{t("Confirm")}</span>
         </Button>
 
         {/* 2. Correct Category */}
@@ -309,7 +309,7 @@ export function AIReviewCenter() {
           className="bg-white hover:bg-purple-50 text-purple-700 border-purple-200 font-extrabold text-[11px] h-8 px-3 rounded-lg shadow-2xs gap-1"
         >
           <Tag className="h-3.5 w-3.5" />
-          <span>Correct Category</span>
+          <span>{t("Correct Category")}</span>
         </Button>
 
         {/* 3. Request More Information */}
@@ -322,7 +322,7 @@ export function AIReviewCenter() {
           className="bg-white hover:bg-amber-50 text-amber-800 border-amber-300 font-extrabold text-[11px] h-8 px-3 rounded-lg shadow-2xs gap-1"
         >
           <HelpCircle className="h-3.5 w-3.5" />
-          <span>Request Info</span>
+          <span>{t("Request Info")}</span>
         </Button>
 
         {/* 4. Mark Possible Duplicate */}
@@ -335,7 +335,7 @@ export function AIReviewCenter() {
           className="bg-white hover:bg-blue-50 text-blue-700 border-blue-200 font-extrabold text-[11px] h-8 px-3 rounded-lg shadow-2xs gap-1"
         >
           <Copy className="h-3.5 w-3.5" />
-          <span>Mark Duplicate</span>
+          <span>{t("Mark Duplicate")}</span>
         </Button>
 
         {/* 5. Reject with Reason */}
@@ -347,7 +347,7 @@ export function AIReviewCenter() {
           className="bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-[11px] h-8 px-3 rounded-lg shadow-2xs gap-1"
         >
           <Ban className="h-3.5 w-3.5" />
-          <span>{c.status === "Rejected" ? "Rejected" : "Reject"}</span>
+          <span>{c.status === "Rejected" ? t("Rejected") : t("Reject")}</span>
         </Button>
 
         {/* Direct Link to details */}
@@ -380,43 +380,43 @@ export function AIReviewCenter() {
         <div className="flex items-center justify-between border-b pb-2">
           <span className="font-black text-slate-900 flex items-center gap-1.5 text-xs">
             <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-            <span>AI Automated Diagnostics</span>
+            <span>{t("AI Automated Diagnostics")}</span>
           </span>
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-blue-100 text-blue-900">
-            {recAction}
+            {t(recAction)}
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-slate-400 block uppercase">Detected Category</span>
-            <span className="font-extrabold text-slate-800 truncate block mt-0.5">{detectedCat}</span>
+            <span className="text-[10px] font-semibold text-slate-400 block uppercase">{t("Detected Category")}</span>
+            <span className="font-extrabold text-slate-800 truncate block mt-0.5">{t(detectedCat)}</span>
           </div>
 
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-slate-400 block uppercase">Recommended Dept</span>
-            <span className="font-extrabold text-primary truncate block mt-0.5">{recommendedDept}</span>
+            <span className="text-[10px] font-semibold text-slate-400 block uppercase">{t("Recommended Dept")}</span>
+            <span className="font-extrabold text-primary truncate block mt-0.5">{t(recommendedDept)}</span>
           </div>
 
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-slate-400 block uppercase">Text Confidence</span>
+            <span className="text-[10px] font-semibold text-slate-400 block uppercase">{t("Text Confidence")}</span>
             <span className="font-black text-emerald-700 block mt-0.5">
-              {classificationConf !== null ? `${classificationConf}% Confident` : "Pending"}
+              {classificationConf !== null ? t("{{pct}}% Confident", { pct: formatNumber(classificationConf) }) : t("Pending")}
             </span>
           </div>
 
           <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-[10px] font-semibold text-slate-400 block uppercase">Duplicate Risk</span>
+            <span className="text-[10px] font-semibold text-slate-400 block uppercase">{t("Duplicate Risk")}</span>
             <span className={`font-black block mt-0.5 ${dupProb > 40 ? "text-rose-700" : "text-slate-700"}`}>
-              {dupProb}% Match Risk
+              {t("{{pct}}% Match Risk", { pct: formatNumber(dupProb) })}
             </span>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-[11px]">
           <div>
-            <span className="font-semibold text-slate-500">Image Relevance: </span>
-            <span className="font-bold text-slate-800">{imgRelevance}</span>
+            <span className="font-semibold text-slate-500">{t("Image Relevance:")} </span>
+            <span className="font-bold text-slate-800">{t(imgRelevance)}</span>
           </div>
 
           {aiVal.warnings && aiVal.warnings.length > 0 && (
@@ -437,8 +437,8 @@ export function AIReviewCenter() {
 
   return (
     <GovernmentLayout
-      title="AI Review Center"
-      subtitle="Detect potential duplicates, verify evidence, inspect classification confidence, and execute officer decisions."
+      title={t("AI Review Center")}
+      subtitle={t("Detect potential duplicates, verify evidence, inspect classification confidence, and execute officer decisions.")}
     >
       <div className="space-y-6 w-full min-w-0">
         {/* 4 Review Tabs */}
@@ -446,26 +446,26 @@ export function AIReviewCenter() {
           {[
             {
               id: "suspicious",
-              label: "Suspicious & Flagged Evidence",
+              label: t("Suspicious & Flagged Evidence"),
               count: analysis.suspiciousCount,
               icon: ShieldAlert,
               alert: analysis.suspiciousCount > 0,
             },
             {
               id: "duplicates",
-              label: "Potential Duplicates",
+              label: t("Potential Duplicates"),
               count: analysis.duplicateCount,
               icon: Copy,
             },
             {
               id: "unclear",
-              label: "Unclear / Verification Queue",
+              label: t("Unclear / Verification Queue"),
               count: analysis.unclearCount,
               icon: Tag,
             },
             {
               id: "reverification",
-              label: "Citizen Re-verification",
+              label: t("Citizen Re-verification"),
               count: analysis.reverificationCount,
               icon: CheckCircle2,
             },
@@ -494,7 +494,7 @@ export function AIReviewCenter() {
                       : "bg-slate-200 text-slate-700"
                   }`}
                 >
-                  {tab.count}
+                  {formatNumber(tab.count)}
                 </span>
               </button>
             );
@@ -509,7 +509,7 @@ export function AIReviewCenter() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by ID, keyword, or location..."
+              placeholder={t("Search by ID, keyword, or location...")}
               className="h-9 w-full pl-8.5 pr-3 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 font-medium"
             />
           </div>
@@ -519,12 +519,12 @@ export function AIReviewCenter() {
             onChange={(e) => setCategoryFilter(e.target.value)}
             className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700"
           >
-            <option value="All">All Categories</option>
+            <option value="All">{t("All Categories")}</option>
             {categories
               .filter((c) => c !== "All")
               .map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {t(cat)}
                 </option>
               ))}
           </select>
@@ -534,16 +534,16 @@ export function AIReviewCenter() {
             onChange={(e) => setStatusFilter(e.target.value)}
             className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700"
           >
-            <option value="All">All Statuses</option>
-            <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
-            <option value="Accepted and Assigned">Accepted and Assigned</option>
-            <option value="Needs More Information">Needs More Information</option>
-            <option value="Under Manual Review">Under Manual Review</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Reopened">Reopened</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Closed">Closed</option>
-            <option value="Rejected">Rejected</option>
+            <option value="All">{t("All Statuses")}</option>
+            <option value="Submitted — Awaiting Validation">{t("Awaiting Validation")}</option>
+            <option value="Accepted and Assigned">{t("Accepted and Assigned")}</option>
+            <option value="Needs More Information">{t("Needs More Information")}</option>
+            <option value="Under Manual Review">{t("Under Manual Review")}</option>
+            <option value="In Progress">{t("In Progress")}</option>
+            <option value="Reopened">{t("Reopened")}</option>
+            <option value="Resolved">{t("Resolved")}</option>
+            <option value="Closed">{t("Closed")}</option>
+            <option value="Rejected">{t("Rejected")}</option>
           </select>
         </div>
 
@@ -555,9 +555,9 @@ export function AIReviewCenter() {
             {filteredFlagged.length === 0 ? (
               <div className="rounded-2xl border bg-white p-14 text-center">
                 <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-500 mb-2" />
-                <p className="font-extrabold text-slate-800 text-sm">No Flagged or Suspicious Evidence</p>
+                <p className="font-extrabold text-slate-800 text-sm">{t("No Flagged or Suspicious Evidence")}</p>
                 <p className="text-xs text-slate-400 mt-1">
-                  All active grievance submissions have passed visual integrity checks.
+                  {t("All active grievance submissions have passed visual integrity checks.")}
                 </p>
               </div>
             ) : (
@@ -575,13 +575,13 @@ export function AIReviewCenter() {
                       <div className="flex items-center gap-3">
                         <span className="font-mono font-black text-rose-700 text-xs">{trackingId}</span>
                         <h3 className="font-black text-slate-900 text-base">{c.title}</h3>
-                        <Badge variant={c.status}>{c.status}</Badge>
+                        <Badge variant={c.status}>{t(c.status)}</Badge>
                       </div>
 
                       <div className="flex items-center gap-2">
                         <span className="text-xs font-bold text-slate-500 flex items-center gap-1">
                           <MapPin className="h-3.5 w-3.5 text-slate-400" />
-                          <span>{c.location || "Recorded Location"}</span>
+                          <span>{c.location || t("Recorded Location")}</span>
                         </span>
                       </div>
                     </div>
@@ -600,17 +600,17 @@ export function AIReviewCenter() {
                           >
                             <img
                               src={c.image}
-                              alt="Submitted Evidence"
+                              alt={t("Submitted Evidence")}
                               className="h-full w-full object-contain group-hover:scale-105 transition"
                             />
                             <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white text-xs font-bold transition">
-                              <Eye className="h-4 w-4 mr-1" /> Inspect Photo
+                              <Eye className="h-4 w-4 mr-1" /> {t("Inspect Photo")}
                             </div>
                           </div>
                         ) : (
                           <div className="h-44 rounded-2xl border border-dashed flex flex-col items-center justify-center text-xs text-rose-600 bg-rose-50/50 p-4 text-center">
                             <AlertTriangle className="h-6 w-6 text-rose-500 mb-1" />
-                            <span>No Photographic Asset Attached</span>
+                            <span>{t("No Photographic Asset Attached")}</span>
                           </div>
                         )}
                       </div>
@@ -637,8 +637,8 @@ export function AIReviewCenter() {
             {filteredDuplicates.length === 0 ? (
               <div className="rounded-2xl border bg-white p-12 text-center text-xs text-slate-400">
                 <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500 mb-2" />
-                <p className="font-bold text-slate-800 text-sm">No Duplicate Grievances Flagged</p>
-                <p className="text-slate-400 mt-1">All complaints have distinct civic signatures.</p>
+                <p className="font-bold text-slate-800 text-sm">{t("No Duplicate Grievances Flagged")}</p>
+                <p className="text-slate-400 mt-1">{t("All complaints have distinct civic signatures.")}</p>
               </div>
             ) : (
               filteredDuplicates.map(({ complaint: c, matchComp, score }) => (
@@ -650,10 +650,10 @@ export function AIReviewCenter() {
                       </span>
                       <h4 className="font-extrabold text-sm text-slate-900">{c.title}</h4>
                       <span className="rounded-full bg-blue-100 text-blue-800 text-[10px] font-black px-2 py-0.5">
-                        {score}% Duplicate Risk
+                        {t("{{pct}}% Duplicate Risk", { pct: formatNumber(score) })}
                       </span>
                     </div>
-                    <Badge variant={c.status}>{c.status}</Badge>
+                    <Badge variant={c.status}>{t(c.status)}</Badge>
                   </div>
 
                   <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl">{c.description}</p>
@@ -674,8 +674,8 @@ export function AIReviewCenter() {
             {filteredUnclear.length === 0 ? (
               <div className="rounded-2xl border bg-white p-12 text-center text-xs text-slate-400">
                 <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500 mb-2" />
-                <p className="font-bold text-slate-800 text-sm">Verification Queue Clean</p>
-                <p className="text-slate-400 mt-1">No unverified or ambiguous complaints pending officer review.</p>
+                <p className="font-bold text-slate-800 text-sm">{t("Verification Queue Clean")}</p>
+                <p className="text-slate-400 mt-1">{t("No unverified or ambiguous complaints pending officer review.")}</p>
               </div>
             ) : (
               filteredUnclear.map((c) => (
@@ -687,7 +687,7 @@ export function AIReviewCenter() {
                       </span>
                       <h4 className="font-extrabold text-sm text-slate-900">{c.title}</h4>
                     </div>
-                    <Badge variant={c.status}>{c.status}</Badge>
+                    <Badge variant={c.status}>{t(c.status)}</Badge>
                   </div>
 
                   <p className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl">{c.description}</p>
@@ -708,8 +708,8 @@ export function AIReviewCenter() {
             {filteredReverification.length === 0 ? (
               <div className="rounded-2xl border bg-white p-12 text-center text-xs text-slate-400">
                 <CheckCircle2 className="mx-auto h-9 w-9 text-emerald-500 mb-2" />
-                <p className="font-bold text-slate-800 text-sm">No Re-examinations Pending</p>
-                <p className="text-slate-400 mt-1">No grievances currently flagged for citizen re-examination.</p>
+                <p className="font-bold text-slate-800 text-sm">{t("No Re-examinations Pending")}</p>
+                <p className="text-slate-400 mt-1">{t("No grievances currently flagged for citizen re-examination.")}</p>
               </div>
             ) : (
               filteredReverification.map((c) => (
@@ -720,14 +720,14 @@ export function AIReviewCenter() {
                         {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
                       </span>
                       <h4 className="font-extrabold text-sm text-slate-900">{c.title}</h4>
-                      <Badge variant="High">Reopened by Citizen</Badge>
+                      <Badge variant="High">{t("Reopened by Citizen")}</Badge>
                     </div>
-                    <Badge variant={c.status}>{c.status}</Badge>
+                    <Badge variant={c.status}>{t(c.status)}</Badge>
                   </div>
 
                   {c.reopenReason && (
                     <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950">
-                      <strong>Citizen Reopen Reason:</strong> &ldquo;{c.reopenReason}&rdquo;
+                      <strong>{t("Citizen Reopen Reason:")}</strong> &ldquo;{c.reopenReason}&rdquo;
                     </div>
                   )}
 
@@ -751,9 +751,9 @@ export function AIReviewCenter() {
                     <Tag className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="font-black text-navy text-base">Correct Category &amp; Re-Route</h3>
+                    <h3 className="font-black text-navy text-base">{t("Correct Category & Re-Route")}</h3>
                     <p className="text-[11px] text-slate-400">
-                      Complaint #{activeModalComplaint.complaintNumber}
+                      {t("Complaint #{{id}}", { id: activeModalComplaint.complaintNumber })}
                     </p>
                   </div>
                 </div>
@@ -768,7 +768,7 @@ export function AIReviewCenter() {
 
               <form onSubmit={handleCorrectCategorySubmit} className="space-y-4 text-xs">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Target Category *</label>
+                  <label className="font-bold text-slate-700 block">{t("Target Category *")}</label>
                   <select
                     value={selectedCategory}
                     onChange={(e) => {
@@ -787,13 +787,13 @@ export function AIReviewCenter() {
                       ? departments.map((d) => d.departmentName)
                       : CANONICAL_CATEGORIES
                     ).map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
+                      <option key={cat} value={cat}>{t(cat)}</option>
                     ))}
                   </select>
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Target Department Queue *</label>
+                  <label className="font-bold text-slate-700 block">{t("Target Department Queue *")}</label>
                   <select
                     value={selectedDepartment}
                     onChange={(e) => setSelectedDepartment(e.target.value)}
@@ -803,9 +803,9 @@ export function AIReviewCenter() {
                     {(departments.length > 0
                       ? departments.map((d) => ({
                           name: d.departmentName,
-                          label: d.description ? `${d.departmentName} (${d.description})` : d.departmentName,
+                          label: d.description ? `${t(d.departmentName)} (${d.description})` : t(d.departmentName),
                         }))
-                      : CANONICAL_CATEGORIES.map((name) => ({ name, label: name }))
+                      : CANONICAL_CATEGORIES.map((name) => ({ name, label: t(name) }))
                     ).map((d) => (
                       <option key={d.name} value={d.name}>{d.label}</option>
                     ))}
@@ -813,22 +813,22 @@ export function AIReviewCenter() {
                 </div>
 
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Officer Remarks / Audit Note (Optional)</label>
+                  <label className="font-bold text-slate-700 block">{t("Officer Remarks / Audit Note (Optional)")}</label>
                   <textarea
                     rows={2}
                     value={modalRemarks}
                     onChange={(e) => setModalRemarks(e.target.value)}
-                    placeholder="e.g. Content relates to drainage overflow rather than road repair. Re-routing to Sanitation division..."
+                    placeholder={t("e.g. Content relates to drainage overflow rather than road repair. Re-routing to Sanitation division...")}
                     className="w-full rounded-xl border border-slate-200 p-2.5 bg-slate-50 placeholder:text-slate-400"
                   />
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t">
                   <Button type="button" variant="ghost" size="sm" onClick={closeActionModal}>
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button type="submit" disabled={processingId !== null} className="bg-purple-600 hover:bg-purple-700 text-white font-bold">
-                    {processingId ? "Re-routing…" : "Confirm Reclassification"}
+                    {processingId ? t("Re-routing…") : t("Confirm Reclassification")}
                   </Button>
                 </div>
               </form>
@@ -848,9 +848,9 @@ export function AIReviewCenter() {
                     <HelpCircle className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="font-black text-navy text-base">Request More Information</h3>
+                    <h3 className="font-black text-navy text-base">{t("Request More Information")}</h3>
                     <p className="text-[11px] text-slate-400">
-                      Citizen will receive an alert to supply details for #{activeModalComplaint.complaintNumber}
+                      {t("Citizen will receive an alert to supply details for #{{id}}", { id: activeModalComplaint.complaintNumber })}
                     </p>
                   </div>
                 </div>
@@ -861,12 +861,12 @@ export function AIReviewCenter() {
 
               <form onSubmit={handleRequestInfoSubmit} className="space-y-4 text-xs">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Specific Information Required *</label>
+                  <label className="font-bold text-slate-700 block">{t("Specific Information Required *")}</label>
                   <textarea
                     rows={4}
                     value={modalReason}
                     onChange={(e) => setModalReason(e.target.value)}
-                    placeholder="e.g. Photographic evidence is too blurry to identify location. Please upload a clear photo showing the nearest house number or street landmark..."
+                    placeholder={t("e.g. Photographic evidence is too blurry to identify location. Please upload a clear photo showing the nearest house number or street landmark...")}
                     className="w-full rounded-xl border border-slate-200 p-3 bg-slate-50 placeholder:text-slate-400"
                     required
                   />
@@ -874,10 +874,10 @@ export function AIReviewCenter() {
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t">
                   <Button type="button" variant="ghost" size="sm" onClick={closeActionModal}>
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button type="submit" disabled={processingId !== null || !modalReason.trim()} className="bg-amber-600 hover:bg-amber-700 text-white font-bold">
-                    {processingId ? "Sending…" : "Send Request to Citizen"}
+                    {processingId ? t("Sending…") : t("Send Request to Citizen")}
                   </Button>
                 </div>
               </form>
@@ -897,9 +897,9 @@ export function AIReviewCenter() {
                     <Copy className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="font-black text-navy text-base">Mark as Possible Duplicate</h3>
+                    <h3 className="font-black text-navy text-base">{t("Mark as Possible Duplicate")}</h3>
                     <p className="text-[11px] text-slate-400">
-                      Flag #{activeModalComplaint.complaintNumber} for joint review (not auto-rejected)
+                      {t("Flag #{{id}} for joint review (not auto-rejected)", { id: activeModalComplaint.complaintNumber })}
                     </p>
                   </div>
                 </div>
@@ -910,22 +910,22 @@ export function AIReviewCenter() {
 
               <form onSubmit={handleMarkDuplicateSubmit} className="space-y-4 text-xs">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Duplicate Notes / Matching Reference</label>
+                  <label className="font-bold text-slate-700 block">{t("Duplicate Notes / Matching Reference")}</label>
                   <textarea
                     rows={3}
                     value={modalRemarks}
                     onChange={(e) => setModalRemarks(e.target.value)}
-                    placeholder="e.g. Reports identical pothole on Main GT Road near Pillar #42. Merged for field crew verification..."
+                    placeholder={t("e.g. Reports identical pothole on Main GT Road near Pillar #42. Merged for field crew verification...")}
                     className="w-full rounded-xl border border-slate-200 p-3 bg-slate-50 placeholder:text-slate-400"
                   />
                 </div>
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t">
                   <Button type="button" variant="ghost" size="sm" onClick={closeActionModal}>
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button type="submit" disabled={processingId !== null} className="bg-blue-600 hover:bg-blue-700 text-white font-bold">
-                    {processingId ? "Flagging…" : "Flag for Human Review"}
+                    {processingId ? t("Flagging…") : t("Flag for Human Review")}
                   </Button>
                 </div>
               </form>
@@ -945,9 +945,9 @@ export function AIReviewCenter() {
                     <Ban className="h-4 w-4" />
                   </span>
                   <div>
-                    <h3 className="font-black text-navy text-base">Reject Complaint with Reason</h3>
+                    <h3 className="font-black text-navy text-base">{t("Reject Complaint with Reason")}</h3>
                     <p className="text-[11px] text-slate-400">
-                      Grievance #{activeModalComplaint.complaintNumber}
+                      {t("Grievance #{{id}}", { id: activeModalComplaint.complaintNumber })}
                     </p>
                   </div>
                 </div>
@@ -958,12 +958,12 @@ export function AIReviewCenter() {
 
               <form onSubmit={handleRejectSubmit} className="space-y-4 text-xs">
                 <div className="space-y-1">
-                  <label className="font-bold text-slate-700 block">Official Rejection Reason *</label>
+                  <label className="font-bold text-slate-700 block">{t("Official Rejection Reason *")}</label>
                   <textarea
                     rows={4}
                     value={modalReason}
                     onChange={(e) => setModalReason(e.target.value)}
-                    placeholder="e.g. Non-civic matter / political slogan, invalid photographic evidence, or outside municipal jurisdiction..."
+                    placeholder={t("e.g. Non-civic matter / political slogan, invalid photographic evidence, or outside municipal jurisdiction...")}
                     className="w-full rounded-xl border border-slate-200 p-3 bg-slate-50 placeholder:text-slate-400"
                     required
                   />
@@ -971,10 +971,10 @@ export function AIReviewCenter() {
 
                 <div className="flex items-center justify-end gap-2 pt-2 border-t">
                   <Button type="button" variant="ghost" size="sm" onClick={closeActionModal}>
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button type="submit" disabled={processingId !== null || !modalReason.trim()} className="bg-rose-600 hover:bg-rose-700 text-white font-bold">
-                    {processingId ? "Rejecting…" : "Confirm Rejection"}
+                    {processingId ? t("Rejecting…") : t("Confirm Rejection")}
                   </Button>
                 </div>
               </form>

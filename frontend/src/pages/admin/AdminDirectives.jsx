@@ -31,7 +31,7 @@ import departmentService from "../../services/departmentService";
 import { useLanguage } from "../../context/LanguageContext";
 
 export function AdminDirectives() {
-  const { t } = useLanguage();
+  const { t, formatDate, formatNumber } = useLanguage();
   const [searchParams] = useSearchParams();
   const [directives, setDirectives] = useState([]);
   const [departments, setDepartments] = useState([]);
@@ -92,7 +92,7 @@ export function AdminDirectives() {
         setDirectives(data);
       }
     } catch {
-      toast.error("Failed to load directives.");
+      toast.error(t("Failed to load directives."));
     } finally {
       setLoading(false);
     }
@@ -105,7 +105,7 @@ export function AdminDirectives() {
   const handleCreateDirective = async (e) => {
     e.preventDefault();
     if (!form.title.trim() || !form.message.trim()) {
-      toast.error("Please provide both directive title and instructions.");
+      toast.error(t("Please provide both directive title and instructions."));
       return;
     }
 
@@ -132,10 +132,10 @@ export function AdminDirectives() {
       await announcementService.createAnnouncement(payload);
       toast.success(
         isCitizenNotice
-          ? "Public notice published to citizens!"
+          ? t("Public notice published to citizens!")
           : form.targetAudience === "department_officers"
-          ? `Directive dispatched to ${form.targetDepartmentName} officers.`
-          : "Directive dispatched to all municipal officers."
+          ? t("Directive dispatched to {department} officers.", { department: t(form.targetDepartmentName) })
+          : t("Directive dispatched to all municipal officers.")
       );
 
       setForm({
@@ -150,7 +150,7 @@ export function AdminDirectives() {
       setShowModal(false);
       await loadDirectives();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to issue directive.");
+      toast.error(err.response?.data?.message || t("Failed to issue directive."));
     } finally {
       setSubmitting(false);
     }
@@ -159,10 +159,10 @@ export function AdminDirectives() {
   const handleDelete = async (id) => {
     try {
       await announcementService.deleteAnnouncement(id);
-      toast.success("Directive revoked successfully.");
+      toast.success(t("Directive revoked successfully."));
       setDirectives((prev) => prev.filter((d) => d._id !== id));
     } catch {
-      toast.error("Failed to delete directive.");
+      toast.error(t("Failed to delete directive."));
     }
   };
 
@@ -186,10 +186,10 @@ export function AdminDirectives() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Directives &amp; Public Notices
+              {t("Directives & Public Notices")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              Send internal directives to department officers or publish notices to citizens.
+              {t("Send internal directives to department officers or publish notices to citizens.")}
             </p>
           </div>
 
@@ -202,7 +202,7 @@ export function AdminDirectives() {
               className="font-semibold rounded-xl text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{t("Refresh")}</span>
             </Button>
 
             <Button
@@ -211,7 +211,7 @@ export function AdminDirectives() {
               className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs gap-1.5"
             >
               <Plus className="h-4 w-4" />
-              <span>New Directive / Notice</span>
+              <span>{t("New Directive / Notice")}</span>
             </Button>
           </div>
         </div>
@@ -228,7 +228,7 @@ export function AdminDirectives() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All ({directives.length})
+              {t("All")} ({formatNumber(directives.length)})
             </button>
             <button
               type="button"
@@ -239,7 +239,7 @@ export function AdminDirectives() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              By Department
+              {t("By Department")}
             </button>
             <button
               type="button"
@@ -250,7 +250,7 @@ export function AdminDirectives() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All Officers
+              {t("All Officers")}
             </button>
             <button
               type="button"
@@ -261,12 +261,12 @@ export function AdminDirectives() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Citizen Notices
+              {t("Citizen Notices")}
             </button>
           </div>
 
           <span className="text-slate-400 text-[11px] font-medium">
-            Alerts delivered directly to selected recipients
+            {t("Alerts delivered directly to selected recipients")}
           </span>
         </div>
 
@@ -275,23 +275,23 @@ export function AdminDirectives() {
           {loading ? (
             <div className="rounded-3xl border bg-white p-12 text-center text-slate-400 space-y-2">
               <RefreshCw className="h-6 w-6 animate-spin mx-auto text-purple-600" />
-              <p className="text-xs font-bold">Loading executive directives…</p>
+              <p className="text-xs font-bold">{t("Loading executive directives…")}</p>
             </div>
           ) : filteredDirectives.length === 0 ? (
             <div className="rounded-3xl border bg-white p-12 text-center text-slate-400 space-y-2">
               <Megaphone className="h-8 w-8 mx-auto text-slate-300" />
-              <p className="text-sm font-bold text-slate-700">No active directives found</p>
-              <p className="text-xs text-slate-400">Click "Issue New Officer Directive" to send a targeted memo.</p>
+              <p className="text-sm font-bold text-slate-700">{t("No active directives found")}</p>
+              <p className="text-xs text-slate-400">{t('Click "New Directive / Notice" to send a targeted memo.')}</p>
             </div>
           ) : (
             filteredDirectives.map((d) => {
               const isDeptTargeted = d.targetAudience === "department_officers";
               const isAllOfficers = d.targetAudience === "all_officers";
               const targetTitle = isDeptTargeted
-                ? `🏢 Target: ${d.targetDepartmentName || d.category || "Department Officers"}`
+                ? `🏢 ${t("Target:")} ${t(d.targetDepartmentName || d.category || "Department Officers")}`
                 : isAllOfficers
-                ? "🏛️ Target: All Municipal Officers (5 Divisions)"
-                : "🌐 Target: Public Civic Notice";
+                ? `🏛️ ${t("Target: All Municipal Officers (5 Divisions)")}`
+                : `🌐 ${t("Target: Public Civic Notice")}`;
 
               return (
                 <div
@@ -314,10 +314,12 @@ export function AdminDirectives() {
                         </span>
 
                         <span className="text-[10px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                          {d.directiveType || "Official Memo"}
+                          {t(d.directiveType || "Official Memo")}
                         </span>
 
-                        <Badge variant={d.priority || "High"}>{d.priority || "High"} Priority</Badge>
+                        <Badge variant={d.priority || "High"}>
+                          {t(d.priority || "High")} {t("Priority")}
+                        </Badge>
                       </div>
 
                       <h3 className="text-lg font-black text-slate-900 tracking-tight leading-snug">
@@ -328,13 +330,13 @@ export function AdminDirectives() {
                     <div className="flex items-center gap-2 shrink-0">
                       <span className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
                         <Clock className="h-3.5 w-3.5" />
-                        {d.createdAt ? new Date(d.createdAt).toLocaleDateString("en-IN") : "Recent"}
+                        {d.createdAt ? formatDate(d.createdAt) : t("Recent")}
                       </span>
                       <button
                         type="button"
                         onClick={() => handleDelete(d._id)}
                         className="p-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer"
-                        title="Revoke directive"
+                        title={t("Revoke directive")}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -350,19 +352,20 @@ export function AdminDirectives() {
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs text-slate-500">
                     <div className="flex items-center gap-4">
                       <span className="font-medium">
-                        Issued by: <strong className="text-slate-800">{d.createdBy?.name || "Municipal Administration"}</strong>
+                        {t("Issued by:")}{" "}
+                        <strong className="text-slate-800">{d.createdBy?.name || t("Municipal Administration")}</strong>
                       </span>
                       {d.deadlineDate && (
                         <span className="text-amber-700 font-bold flex items-center gap-1 bg-amber-50 px-2.5 py-0.5 rounded-md border border-amber-200">
                           <AlertTriangle className="h-3 w-3" />
-                          Compliance Deadline: {new Date(d.deadlineDate).toLocaleDateString("en-IN")}
+                          {t("Compliance Deadline:")} {formatDate(d.deadlineDate)}
                         </span>
                       )}
                     </div>
 
                     <span className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      In-app alerts dispatched to officers
+                      {t("In-app alerts dispatched to officers")}
                     </span>
                   </div>
                 </div>
@@ -382,10 +385,10 @@ export function AdminDirectives() {
                   </span>
                   <div>
                     <h3 className="font-extrabold text-slate-900 text-base leading-tight">
-                      Send Directive or Public Notice
+                      {t("Send Directive or Public Notice")}
                     </h3>
                     <p className="text-[11px] text-slate-400">
-                      Choose target officers or publish an announcement to citizens.
+                      {t("Choose target officers or publish an announcement to citizens.")}
                     </p>
                   </div>
                 </div>
@@ -401,7 +404,7 @@ export function AdminDirectives() {
               <form onSubmit={handleCreateDirective} className="space-y-4 text-xs">
                 {/* 1. Target Audience Switcher */}
                 <div className="space-y-1.5">
-                  <Label className="text-[11px] font-bold text-slate-700">Target Recipients *</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">{t("Target Recipients *")}</Label>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <button
                       type="button"
@@ -412,9 +415,9 @@ export function AdminDirectives() {
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="block text-xs font-black">Department Officers</span>
+                      <span className="block text-xs font-black">{t("Department Officers")}</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        Specific division
+                        {t("Specific division")}
                       </span>
                     </button>
 
@@ -427,9 +430,9 @@ export function AdminDirectives() {
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="block text-xs font-black">All Officers</span>
+                      <span className="block text-xs font-black">{t("All Officers")}</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        All {departments.length || "municipal"} depts
+                        {t("All {count} depts", { count: departments.length ? formatNumber(departments.length) : t("municipal") })}
                       </span>
                     </button>
 
@@ -442,9 +445,9 @@ export function AdminDirectives() {
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100"
                       }`}
                     >
-                      <span className="block text-xs font-black">Citizens</span>
+                      <span className="block text-xs font-black">{t("Citizens")}</span>
                       <span className="block text-[10px] text-slate-400 font-normal">
-                        Public civic notice
+                        {t("Public civic notice")}
                       </span>
                     </button>
                   </div>
@@ -453,7 +456,7 @@ export function AdminDirectives() {
                 {/* 2. Department Selector if Department-Wise */}
                 {form.targetAudience === "department_officers" && (
                   <div className="space-y-1 animate-in fade-in">
-                    <Label className="text-[11px] font-bold text-slate-700">Target Department *</Label>
+                    <Label className="text-[11px] font-bold text-slate-700">{t("Target Department *")}</Label>
                     <select
                       value={form.targetDepartmentName}
                       onChange={(e) => setForm({ ...form, targetDepartmentName: e.target.value })}
@@ -461,7 +464,7 @@ export function AdminDirectives() {
                     >
                       {departments.map((dept) => (
                         <option key={dept._id} value={dept.departmentName}>
-                          {dept.departmentName}
+                          {t(dept.departmentName)}
                         </option>
                       ))}
                     </select>
@@ -470,12 +473,12 @@ export function AdminDirectives() {
 
                 {/* 3. Directive Title */}
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">Directive Title / Order Subject *</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">{t("Directive Title / Order Subject *")}</Label>
                   <Input
                     required
                     value={form.title}
                     onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    placeholder="e.g. Mandatory Inspection of Water Main Line Feeder in Sector 14"
+                    placeholder={t("e.g. Mandatory Inspection of Water Main Line Feeder in Sector 14")}
                     className="text-xs font-medium"
                   />
                 </div>
@@ -483,51 +486,51 @@ export function AdminDirectives() {
                 {/* 4. Type & Priority 2-Col */}
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700">Directive Type</Label>
+                    <Label className="text-[11px] font-bold text-slate-700">{t("Directive Type")}</Label>
                     <select
                       value={form.directiveType}
                       onChange={(e) => setForm({ ...form, directiveType: e.target.value })}
                       className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700"
                     >
-                      <option value="Inspection Order">Inspection Order</option>
-                      <option value="SLA Escalation">SLA Escalation Warning</option>
-                      <option value="Official Memo">Official Administrative Memo</option>
-                      <option value="Policy Directive">Policy Directive</option>
-                      <option value="Rapid Response Order">Rapid Response Order</option>
+                      <option value="Inspection Order">{t("Inspection Order")}</option>
+                      <option value="SLA Escalation">{t("SLA Escalation Warning")}</option>
+                      <option value="Official Memo">{t("Official Administrative Memo")}</option>
+                      <option value="Policy Directive">{t("Policy Directive")}</option>
+                      <option value="Rapid Response Order">{t("Rapid Response Order")}</option>
                     </select>
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-slate-700">Priority Level</Label>
+                    <Label className="text-[11px] font-bold text-slate-700">{t("Priority Level")}</Label>
                     <select
                       value={form.priority}
                       onChange={(e) => setForm({ ...form, priority: e.target.value })}
                       className="h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700"
                     >
-                      <option value="Critical">Critical (Immediate Field Action)</option>
-                      <option value="High">High Priority</option>
-                      <option value="Medium">Medium Priority</option>
-                      <option value="Low">Low / Informational</option>
+                      <option value="Critical">{t("Critical (Immediate Field Action)")}</option>
+                      <option value="High">{t("High Priority")}</option>
+                      <option value="Medium">{t("Medium Priority")}</option>
+                      <option value="Low">{t("Low / Informational")}</option>
                     </select>
                   </div>
                 </div>
 
                 {/* 5. Instructions Message */}
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">Directive Instructions &amp; Action Plan *</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">{t("Directive Instructions & Action Plan *")}</Label>
                   <Textarea
                     required
                     rows={4}
                     value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
-                    placeholder="Provide specific instructions, affected sectors, safety protocols, reporting deadlines, and compliance requirements..."
+                    placeholder={t("Provide specific instructions, affected sectors, safety protocols, reporting deadlines, and compliance requirements...")}
                     className="text-xs leading-relaxed"
                   />
                 </div>
 
                 {/* 6. Deadline */}
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">Compliance Deadline Date (Optional)</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">{t("Compliance Deadline Date (Optional)")}</Label>
                   <Input
                     type="date"
                     value={form.deadlineDate}
@@ -544,7 +547,7 @@ export function AdminDirectives() {
                     onClick={() => setShowModal(false)}
                     className="font-bold rounded-xl"
                   >
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button
                     type="submit"
@@ -555,10 +558,10 @@ export function AdminDirectives() {
                     <Send className="h-3.5 w-3.5" />
                     <span>
                       {submitting
-                        ? "Sending…"
+                        ? t("Sending…")
                         : form.targetAudience === "citizens"
-                        ? "Publish Notice"
-                        : "Send Directive"}
+                        ? t("Publish Notice")
+                        : t("Send Directive")}
                     </span>
                   </Button>
                 </div>

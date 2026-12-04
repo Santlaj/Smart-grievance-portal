@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Crosshair, Loader2 } from "lucide-react";
 import { distanceMeters } from "../../utils/location";
+import { useLanguage } from "../../context/LanguageContext";
 
 const MAX_RADIUS_METERS = 100;
 
@@ -30,6 +31,7 @@ export default function LocationPinMap({
   resolving = false,
   heightClassName = "h-80 sm:h-96",
 }) {
+  const { t, formatNumber } = useLanguage();
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const markerRef = useRef(null);
@@ -69,11 +71,14 @@ export default function LocationPinMap({
         markerRef.current.setLatLng([coordsRef.current.lat, coordsRef.current.lng]);
       }
       if (map && popupLatLng) {
+        const popupMsg = t(
+          "err_pin_too_far_popup",
+          { distance: formatNumber(Math.round(dist)) },
+          "Your chosen location is far from your current location ({{distance}}m away). Pick within 100m."
+        );
         L.popup({ closeButton: true, autoClose: true, className: "text-xs" })
           .setLatLng(popupLatLng)
-          .setContent(
-            `<div style="font-size:12px;font-weight:600;color:#b91c1c;">Your chosen location is far from your current location (${Math.round(dist)}m away). Pick within 100m.</div>`
-          )
+          .setContent(`<div style="font-size:12px;font-weight:600;color:#b91c1c;">${popupMsg}</div>`)
           .openOn(map);
       }
       onOutOfRangeRef.current?.("too-far", Math.round(dist));
@@ -181,12 +186,12 @@ export default function LocationPinMap({
           {resolving ? (
             <>
               <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
-              <span>Resolving exact street address…</span>
+              <span>{t("Resolving exact street address…")}</span>
             </>
           ) : (
             <>
               <Crosshair className="h-3.5 w-3.5 text-blue-600" />
-              <span>Click or drag the pin within the 100m blue circle to adjust your exact spot.</span>
+              <span>{t("Click or drag the pin within the 100m blue circle to adjust your exact spot.")}</span>
             </>
           )}
         </span>

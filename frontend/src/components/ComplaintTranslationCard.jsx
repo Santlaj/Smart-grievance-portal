@@ -129,7 +129,7 @@ export function ComplaintTranslationCard({ complaint, onUpdate, isOfficer = fals
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              {t("btn_view_original", `Original (${originalInfo.native})`)}
+              {t("btn_view_original", { lang: originalInfo.native }, `Original (${originalInfo.native})`)}
             </button>
           </div>
         )}
@@ -198,7 +198,7 @@ export function ComplaintTranslationCard({ complaint, onUpdate, isOfficer = fals
           {citizenLang !== "en" && (
             <div className="mt-3 rounded-lg bg-white p-3 border border-blue-100">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#2563EB]">
-                {t("label_citizen_translation", `Citizen Translation (${citizenLangInfo.native}):`)}
+                {t("label_citizen_translation", { lang: citizenLangInfo.native }, `Citizen Translation (${citizenLangInfo.native}):`)}
               </span>
               <p className="mt-0.5 text-xs text-slate-900 font-medium">
                 {translatedRemarks || current.remarks}

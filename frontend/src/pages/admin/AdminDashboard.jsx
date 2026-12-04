@@ -52,7 +52,7 @@ function getDeptKey(name = "") {
 }
 
 export function AdminDashboard() {
-  const { t } = useLanguage();
+  const { t, formatNumber } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
   const [activeGraphTab, setActiveGraphTab] = useState("departments"); // "departments" | "officers"
@@ -72,7 +72,7 @@ export function AdminDashboard() {
       }
     } catch (err) {
       console.error("Admin stats error:", err);
-      toast.error("Failed to load live administrative statistics.");
+      toast.error(t("Failed to load live administrative statistics."));
     } finally {
       setLoading(false);
     }
@@ -85,13 +85,13 @@ export function AdminDashboard() {
       const res = await adminService.updateSettings({ autoMergeEnabled: nextValue });
       setAutoMergeEnabled(Boolean(res?.autoMergeEnabled));
       toast.success(
-        res?.message || (nextValue ? "Auto-Merge enabled." : "Auto-Merge disabled.")
+        res?.message || (nextValue ? t("Auto-Merge enabled.") : t("Auto-Merge disabled."))
       );
       if ((res?.mergedCount || 0) > 0) {
         await loadStats();
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not update Auto-Merge setting.");
+      toast.error(err.response?.data?.message || t("Could not update Auto-Merge setting."));
     } finally {
       setSavingAutoMerge(false);
     }
@@ -124,10 +124,14 @@ export function AdminDashboard() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Admin Overview
+              {t("Admin Overview")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              {summary.totalOfficers || officers.length} officers across {summary.totalDepartments || departments.length} departments &bull; {summary.overallResolutionRate}% overall resolution rate
+              {t("{{officers}} officers across {{depts}} departments • {{rate}}% overall resolution rate", {
+                officers: formatNumber(summary.totalOfficers || officers.length),
+                depts: formatNumber(summary.totalDepartments || departments.length),
+                rate: formatNumber(summary.overallResolutionRate),
+              })}
             </p>
           </div>
 
@@ -140,7 +144,7 @@ export function AdminDashboard() {
               className="font-semibold rounded-xl text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{t("Refresh")}</span>
             </Button>
 
             <Button
@@ -150,7 +154,7 @@ export function AdminDashboard() {
             >
               <Link to="/admin/officers?add=true">
                 <UserPlus className="h-3.5 w-3.5 mr-1.5" />
-                <span>Add Officer</span>
+                <span>{t("Add Officer")}</span>
               </Link>
             </Button>
 
@@ -162,7 +166,7 @@ export function AdminDashboard() {
             >
               <Link to="/admin/officers">
                 <Users className="h-3.5 w-3.5 mr-1.5" />
-                <span>Officers</span>
+                <span>{t("Officers")}</span>
               </Link>
             </Button>
 
@@ -174,7 +178,7 @@ export function AdminDashboard() {
             >
               <Link to="/admin/directives">
                 <Megaphone className="h-3.5 w-3.5 mr-1.5" />
-                <span>Directives</span>
+                <span>{t("Directives")}</span>
               </Link>
             </Button>
           </div>
@@ -194,12 +198,12 @@ export function AdminDashboard() {
             </span>
             <div>
               <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                Auto-Merge Duplicate Complaints
+                {t("Auto-Merge Duplicate Complaints")}
               </p>
               <p className="text-[11px] text-slate-500">
                 {autoMergeEnabled
-                  ? "ON — Matching complaints in the same area automatically merge under one shared ID visible to all citizens."
-                  : "OFF — Department officers review and merge matching complaints manually in their queue."}
+                  ? t("ON — Matching complaints in the same area automatically merge under one shared ID visible to all citizens.")
+                  : t("OFF — Department officers review and merge matching complaints manually in their queue.")}
               </p>
             </div>
           </div>
@@ -221,7 +225,7 @@ export function AdminDashboard() {
                 autoMergeEnabled ? "bg-white" : "bg-slate-400"
               }`}
             />
-            <span>{savingAutoMerge ? "Saving..." : autoMergeEnabled ? "ON" : "OFF"}</span>
+            <span>{savingAutoMerge ? t("Saving...") : autoMergeEnabled ? t("ON") : t("OFF")}</span>
           </button>
         </div>
 
@@ -229,52 +233,52 @@ export function AdminDashboard() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5 sm:gap-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Total Grievances
+              {t("Total Grievances")}
             </span>
-            <p className="text-2xl font-black text-slate-900">{summary.totalComplaints}</p>
-            <p className="text-[11px] text-slate-500 font-medium">All municipal wards</p>
+            <p className="text-2xl font-black text-slate-900">{formatNumber(summary.totalComplaints)}</p>
+            <p className="text-[11px] text-slate-500 font-medium">{t("All municipal wards")}</p>
           </div>
 
           <div className="rounded-2xl border border-emerald-200/90 bg-emerald-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
-              Resolved Cases
+              {t("Resolved Cases")}
             </span>
-            <p className="text-2xl font-black text-emerald-900">{summary.resolvedCount}</p>
+            <p className="text-2xl font-black text-emerald-900">{formatNumber(summary.resolvedCount)}</p>
             <p className="text-[11px] text-emerald-700 font-bold">
-              {summary.overallResolutionRate}% Resolution Rate
+              {formatNumber(summary.overallResolutionRate)}% {t("Resolution Rate")}
             </p>
           </div>
 
           <div className="rounded-2xl border border-blue-200/90 bg-blue-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-blue-700 uppercase tracking-wider block">
-              In Progress Work
+              {t("In Progress Work")}
             </span>
-            <p className="text-2xl font-black text-blue-900">{summary.inProgressCount}</p>
-            <p className="text-[11px] text-blue-700 font-medium">Active on-site crews</p>
+            <p className="text-2xl font-black text-blue-900">{formatNumber(summary.inProgressCount)}</p>
+            <p className="text-[11px] text-blue-700 font-medium">{t("Active on-site crews")}</p>
           </div>
 
           <div className="rounded-2xl border border-amber-200/90 bg-amber-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
-              Pending / Triage
+              {t("Pending / Triage")}
             </span>
-            <p className="text-2xl font-black text-amber-900">{summary.pendingCount}</p>
-            <p className="text-[11px] text-amber-700 font-medium">Awaiting field action</p>
+            <p className="text-2xl font-black text-amber-900">{formatNumber(summary.pendingCount)}</p>
+            <p className="text-[11px] text-amber-700 font-medium">{t("Awaiting field action")}</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Departments
+              {t("Departments")}
             </span>
-            <p className="text-2xl font-black text-slate-900">{summary.totalDepartments ?? departments.length}</p>
-            <p className="text-[11px] text-slate-500 font-medium">All queues active</p>
+            <p className="text-2xl font-black text-slate-900">{formatNumber(summary.totalDepartments ?? departments.length)}</p>
+            <p className="text-[11px] text-slate-500 font-medium">{t("All queues active")}</p>
           </div>
 
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
-              Active Officers
+              {t("Active Officers")}
             </span>
-            <p className="text-2xl font-black text-slate-900">{summary.totalOfficers ?? officers.length}</p>
-            <p className="text-[11px] text-slate-500 font-medium">Commissioned staff</p>
+            <p className="text-2xl font-black text-slate-900">{formatNumber(summary.totalOfficers ?? officers.length)}</p>
+            <p className="text-[11px] text-slate-500 font-medium">{t("Commissioned staff")}</p>
           </div>
         </div>
 
@@ -285,11 +289,11 @@ export function AdminDashboard() {
               <div className="flex items-center gap-2">
                 <BarChart3 className="h-5 w-5 text-blue-600" />
                 <h2 className="text-lg font-black text-slate-900 tracking-tight">
-                  Resolution &amp; Workload Overview
+                  {t("Resolution & Workload Overview")}
                 </h2>
               </div>
               <p className="text-xs text-slate-500 mt-0.5">
-                Resolved, in progress, and pending complaints across departments and officers.
+                {t("Resolved, in progress, and pending complaints across departments and officers.")}
               </p>
             </div>
 
@@ -304,7 +308,7 @@ export function AdminDashboard() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                By Department
+                {t("By Department")}
               </button>
               <button
                 type="button"
@@ -315,7 +319,7 @@ export function AdminDashboard() {
                     : "text-slate-600 hover:text-slate-900"
                 }`}
               >
-                By Officer Performance
+                {t("By Officer Performance")}
               </button>
             </div>
           </div>
@@ -325,20 +329,20 @@ export function AdminDashboard() {
             <div className="space-y-3 animate-in fade-in duration-200">
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pb-1">
                 <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Department Resolution Breakdown
+                  {t("Department Resolution Breakdown")}
                 </span>
                 <div className="flex items-center gap-4 text-[11px] font-semibold">
                   <span className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                    Resolved
+                    {t("Resolved")}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-blue-500" />
-                    In Progress
+                    {t("In Progress")}
                   </span>
                   <span className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-amber-400" />
-                    Pending
+                    {t("Pending")}
                   </span>
                 </div>
               </div>
@@ -362,12 +366,12 @@ export function AdminDashboard() {
                         </span>
                         <div className="min-w-0">
                           <span className="font-bold text-sm text-slate-900 block truncate">
-                            {dept.departmentName}
+                            {t(dept.departmentName)}
                           </span>
                           <span className="text-[11px] text-slate-500 block truncate">
                             {dept.officers?.length > 0
-                              ? `Head: ${dept.officers[0].name}`
-                              : "No officer assigned"}
+                              ? `${t("Head")}: ${dept.officers[0].name}`
+                              : t("No officer assigned")}
                           </span>
                         </div>
                       </div>
@@ -377,33 +381,33 @@ export function AdminDashboard() {
                           <div
                             style={{ width: `${resPct}%` }}
                             className="bg-emerald-500 h-full transition-all duration-500"
-                            title={`Resolved: ${dept.resolved} (${resPct}%)`}
+                            title={`${t("Resolved")}: ${formatNumber(dept.resolved)} (${formatNumber(resPct)}%)`}
                           />
                           <div
                             style={{ width: `${progPct}%` }}
                             className="bg-blue-500 h-full transition-all duration-500"
-                            title={`In Progress: ${dept.inProgress} (${progPct}%)`}
+                            title={`${t("In Progress")}: ${formatNumber(dept.inProgress)} (${formatNumber(progPct)}%)`}
                           />
                           <div
                             style={{ width: `${pendPct}%` }}
                             className="bg-amber-400 h-full transition-all duration-500"
-                            title={`Pending: ${dept.pending} (${pendPct}%)`}
+                            title={`${t("Pending")}: ${formatNumber(dept.pending)} (${formatNumber(pendPct)}%)`}
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
-                          <span className="text-emerald-700 font-semibold">{dept.resolved} Resolved</span>
-                          <span className="text-blue-700 font-semibold">{dept.inProgress} In Progress</span>
-                          <span className="text-amber-700 font-semibold">{dept.pending} Pending</span>
+                          <span className="text-emerald-700 font-semibold">{formatNumber(dept.resolved)} {t("Resolved")}</span>
+                          <span className="text-blue-700 font-semibold">{formatNumber(dept.inProgress)} {t("In Progress")}</span>
+                          <span className="text-amber-700 font-semibold">{formatNumber(dept.pending)} {t("Pending")}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center md:justify-end gap-2.5 text-xs shrink-0 md:w-40">
                         <span className="font-black text-slate-900">
-                          {dept.total} <span className="font-medium text-slate-500">Cases</span>
+                          {formatNumber(dept.total)} <span className="font-medium text-slate-500">{t("Cases")}</span>
                         </span>
                         {dept.total > 0 && (
                           <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                            {dept.resolutionRate}%
+                            {formatNumber(dept.resolutionRate)}%
                           </span>
                         )}
                       </div>
@@ -419,10 +423,10 @@ export function AdminDashboard() {
             <div className="space-y-3 animate-in fade-in duration-200">
               <div className="flex items-center justify-between text-xs text-slate-500 pb-1">
                 <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Officer Name &amp; Assigned Division
+                  {t("Officer Name & Assigned Division")}
                 </span>
                 <span className="font-bold uppercase tracking-wider text-slate-400 text-[10px]">
-                  Resolved vs Total Assigned
+                  {t("Resolved vs Total Assigned")}
                 </span>
               </div>
 
@@ -446,12 +450,12 @@ export function AdminDashboard() {
                             {off.avgRating != null && off.avgRating !== "" && (
                               <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-600 bg-amber-50 px-1.5 py-0.5 rounded-md border border-amber-200 shrink-0">
                                 <Star className="h-2.5 w-2.5 fill-amber-400 text-amber-400" />
-                                {off.avgRating}
+                                {formatNumber(off.avgRating)}
                               </span>
                             )}
                           </div>
                           <span className="text-[11px] text-slate-500 block truncate">
-                            {off.department}
+                            {t(off.department)}
                           </span>
                         </div>
                       </div>
@@ -464,18 +468,18 @@ export function AdminDashboard() {
                           />
                         </div>
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 font-medium">
-                          <span>{off.inProgressCases} in progress</span>
-                          <span>{off.pendingCases} pending</span>
+                          <span>{t("{{count}} in progress", { count: formatNumber(off.inProgressCases) })}</span>
+                          <span>{t("{{count}} pending", { count: formatNumber(off.pendingCases) })}</span>
                         </div>
                       </div>
 
                       <div className="flex items-center md:justify-end gap-2.5 text-xs shrink-0 md:w-44">
                         <span className="font-black text-slate-900">
-                          {off.resolvedCases}/{off.totalCases} <span className="font-medium text-slate-500">Resolved</span>
+                          {formatNumber(off.resolvedCases)}/{formatNumber(off.totalCases)} <span className="font-medium text-slate-500">{t("Resolved")}</span>
                         </span>
                         {off.totalCases > 0 && (
                           <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-extrabold text-emerald-800">
-                            {off.resolutionRate}%
+                            {formatNumber(off.resolutionRate)}%
                           </span>
                         )}
                       </div>
@@ -493,22 +497,22 @@ export function AdminDashboard() {
             <div>
               <h2 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
                 <Building2 className="h-5 w-5 text-blue-600" />
-                <span>Departments</span>
+                <span>{t("Departments")}</span>
               </h2>
               <p className="text-xs text-slate-500">
-                Departmental queues, assigned officers, and live resolution status.
+                {t("Departmental queues, assigned officers, and live resolution status.")}
               </p>
             </div>
             <Button asChild variant="outline" size="sm" className="font-bold rounded-xl text-xs">
-              <Link to="/admin/complaints">View All Queues →</Link>
+              <Link to="/admin/complaints">{t("View All Queues →")}</Link>
             </Button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {departments.map((dept) => {
               const Icon = DEPARTMENT_ICONS[getDeptKey(dept.departmentName)] || Building2;
-              const officerName = dept.officers?.[0]?.name || "Unassigned";
-              const officerEmail = dept.officers?.[0]?.email || "No officer assigned";
+              const officerName = dept.officers?.[0]?.name || t("Unassigned");
+              const officerEmail = dept.officers?.[0]?.email || t("No officer assigned");
 
               return (
                 <div
@@ -523,21 +527,21 @@ export function AdminDashboard() {
                         </span>
                         <div>
                           <h3 className="font-extrabold text-sm text-slate-900 leading-tight">
-                            {dept.departmentName}
+                            {t(dept.departmentName)}
                           </h3>
                           <span className="text-[11px] text-slate-400 font-medium">
-                            {dept.total} Grievances Filed
+                            {t("{{count}} Grievances Filed", { count: formatNumber(dept.total) })}
                           </span>
                         </div>
                       </div>
 
                       <span className="rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-black">
-                        {dept.resolutionRate}%
+                        {formatNumber(dept.resolutionRate)}%
                       </span>
                     </div>
 
                     <p className="text-xs text-slate-500 leading-relaxed line-clamp-2">
-                      {dept.description}
+                      {t(dept.description)}
                     </p>
 
                     {/* Assigned Officer Pill */}
@@ -559,21 +563,21 @@ export function AdminDashboard() {
                     <div className="grid grid-cols-3 gap-2 pt-1 text-center">
                       <div className="p-2 rounded-xl bg-emerald-50/70 border border-emerald-100">
                         <span className="text-base font-black text-emerald-900 block leading-tight">
-                          {dept.resolved}
+                          {formatNumber(dept.resolved)}
                         </span>
-                        <span className="text-[10px] font-bold text-emerald-700">Resolved</span>
+                        <span className="text-[10px] font-bold text-emerald-700">{t("Resolved")}</span>
                       </div>
                       <div className="p-2 rounded-xl bg-blue-50/70 border border-blue-100">
                         <span className="text-base font-black text-blue-900 block leading-tight">
-                          {dept.inProgress}
+                          {formatNumber(dept.inProgress)}
                         </span>
-                        <span className="text-[10px] font-bold text-blue-700">In Progress</span>
+                        <span className="text-[10px] font-bold text-blue-700">{t("In Progress")}</span>
                       </div>
                       <div className="p-2 rounded-xl bg-amber-50/70 border border-amber-100">
                         <span className="text-base font-black text-amber-900 block leading-tight">
-                          {dept.pending}
+                          {formatNumber(dept.pending)}
                         </span>
-                        <span className="text-[10px] font-bold text-amber-700">Pending</span>
+                        <span className="text-[10px] font-bold text-amber-700">{t("Pending")}</span>
                       </div>
                     </div>
                   </div>
@@ -585,7 +589,7 @@ export function AdminDashboard() {
                     className="w-full font-bold text-xs rounded-xl"
                   >
                     <Link to={`/admin/complaints?dept=${encodeURIComponent(dept.departmentName)}`}>
-                      <span>Open Department Queue</span>
+                      <span>{t("Open Department Queue")}</span>
                       <ArrowRight className="h-3 w-3 ml-1.5" />
                     </Link>
                   </Button>

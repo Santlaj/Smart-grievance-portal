@@ -129,7 +129,7 @@ export function Login() {
   const handleSubmit = async (e) => {
     if (e) e.preventDefault();
     if (!email || !password) {
-      toast.error("Please fill in both email and password");
+      toast.error(t("err_login_empty", "Please fill in both email and password"));
       return;
     }
 
@@ -150,7 +150,7 @@ export function Login() {
         }
       } catch {}
 
-      toast.success(`Welcome back, ${loggedUser.name}!`);
+      toast.success(t("msg_welcome_back_user", { name: loggedUser.name }, "Welcome back, {{name}}!"));
 
       const target = getSafeRedirect(loggedUser.role);
       if (target) {
@@ -164,7 +164,7 @@ export function Login() {
       }
     } catch (err) {
       const data = err.response?.data;
-      const msg = data?.message || err.message || "Invalid email or password";
+      const msg = data?.message || err.message || t("err_invalid_credentials", "Invalid email or password");
       if (err.response?.status === 403 && data?.code === "ACCOUNT_BLOCKED" && data?.appealToken && data?.blockedCitizen) {
         setBlockedCitizenContext({
           appealToken: data.appealToken,
@@ -183,24 +183,24 @@ export function Login() {
     setEmail(demoEmail);
     setPassword(demoPass);
     setGovMode(isGov);
-    toast.info(`Filled credentials for ${demoEmail}`);
+    toast.info(t("msg_filled_credentials", { email: demoEmail }, "Filled credentials for {{email}}"));
   };
 
   return (
     <AuthShell
-      subtitle={govMode ? "Government Portal" : "Citizen Portal"}
-      title="Welcome Back!"
+      subtitle={govMode ? t("portal_government") : t("portal_citizen")}
+      title={t("Welcome Back!")}
       copy={
         govMode
-          ? "Manage and resolve citizen complaints efficiently with AI review tools."
-          : "Continue to report, track, and help build cleaner and safer communities."
+          ? t("login_gov_copy", "Manage and resolve citizen complaints efficiently with AI review tools.")
+          : t("login_citizen_copy", "Continue to report, track, and help build cleaner and safer communities.")
       }
       features={[
-        { icon: SearchCheck, t: "Report Civic Issues", d: "Upload photos and precise location" },
-        { icon: Timer, t: "Track in Real Time", d: "Live status updates and milestones" },
-        { icon: Building2, t: "Make a Better City", d: "Collaborate for transparent governance" },
+        { icon: SearchCheck, t: t("btn_report_issue"), d: t("login_feat1_desc", "Upload photos and precise location") },
+        { icon: Timer, t: t("login_feat2_title", "Track in Real Time"), d: t("login_feat2_desc", "Live status updates and milestones") },
+        { icon: Building2, t: t("login_feat3_title", "Make a Better City"), d: t("login_feat3_desc", "Collaborate for transparent governance") },
       ]}
-      quote="Together for Cleaner, Safer and Happier Communities"
+      quote={t("login_quote", "Together for Cleaner, Safer and Happier Communities")}
     >
       {/* Portal Switcher Tabs */}
       <div className="mb-6 grid grid-cols-2 gap-2 rounded-2xl bg-slate-100 p-1.5">
@@ -214,7 +214,7 @@ export function Login() {
           }`}
         >
           <Users className="h-4 w-4" />
-          <span>Citizen Login</span>
+          <span>{t("Citizen Login")}</span>
         </button>
         <button
           type="button"
@@ -226,7 +226,7 @@ export function Login() {
           }`}
         >
           <Landmark className="h-4 w-4" />
-          <span>Government Login</span>
+          <span>{t("Government Login")}</span>
         </button>
       </div>
 
@@ -265,7 +265,7 @@ export function Login() {
               type="button"
               onClick={() => setShowPassword(!showPassword)}
               className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-              aria-label="Toggle password visibility"
+              aria-label={t("Toggle password visibility")}
             >
               {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
             </button>
@@ -279,13 +279,13 @@ export function Login() {
                 onChange={(e) => setRememberMe(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-slate-300 text-primary focus:ring-primary accent-primary"
               />
-              <span>Remember me</span>
+              <span>{t("Remember me")}</span>
             </label>
             <Link
               to={`/forgot-password${govMode ? "?portal=gov" : ""}`}
               className="font-bold text-primary hover:text-primary/80 hover:underline transition-colors"
             >
-              {t("auth_forgot_password") || "Forgot password?"}
+              {t("auth_forgot_password")}
             </Link>
           </div>
         </div>
@@ -297,7 +297,7 @@ export function Login() {
               onClick={() => setShowAppealModal(true)}
               className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-10 rounded-xl cursor-pointer"
             >
-              Request Unblock
+              {t("Request Unblock")}
             </Button>
           </div>
         )}
@@ -315,7 +315,7 @@ export function Login() {
 
       <div className="mt-6 border-t border-slate-200 pt-4">
         <p className="mb-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-          Demo Sign In
+          {t("Demo Sign In")}
         </p>
 
         {!govMode ? (
@@ -325,7 +325,7 @@ export function Login() {
               onClick={() => fillDemo("citizen@example.com", "password123", false)}
               className="min-w-[130px] rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-center text-[11px] text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
             >
-              <span className="block text-[10px] font-medium text-slate-500">Citizen</span>
+              <span className="block text-[10px] font-medium text-slate-500">{t("Citizen")}</span>
               <span className="font-semibold text-slate-800">Ramesh Sharma</span>
             </button>
           </div>
@@ -338,8 +338,8 @@ export function Login() {
                 onClick={() => fillDemo(acc.email, "password123", true)}
                 className="rounded-xl border border-slate-200 bg-slate-50 p-2 text-left text-slate-800 transition-colors hover:bg-slate-100 cursor-pointer"
               >
-                <span className="block text-[10px] font-medium text-slate-500">{acc.role}</span>
-                <span className="font-semibold text-slate-800">{acc.name}</span>
+                <span className="block text-[10px] font-medium text-slate-500">{t(acc.role)}</span>
+                <span className="font-semibold text-slate-800">{acc.name === "All Departments" ? t("All Departments") : acc.name}</span>
               </button>
             ))}
           </div>
@@ -348,14 +348,14 @@ export function Login() {
 
       {!govMode ? (
         <p className="mt-5 text-center text-sm text-muted-foreground">
-          Don't have an account?{" "}
+          {t("Don't have an account?")}{" "}
           <Link to="/register" className="font-bold text-primary hover:underline">
-            Register now
+            {t("Register now")}
           </Link>
         </p>
       ) : (
         <p className="mt-5 text-center text-xs text-muted-foreground">
-          Authorised officers only.
+          {t("Authorised officers only.")}
         </p>
       )}
 

@@ -118,7 +118,7 @@ export function CitizenLayout({ children }) {
     ? user.name.replace(/\s*\(Citizen\)/i, "").trim()
     : user?.email
     ? user.email.split("@")[0]
-    : "Citizen User";
+    : t("Citizen User");
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] font-sans text-slate-800 flex overflow-x-hidden w-full">
@@ -136,10 +136,10 @@ export function CitizenLayout({ children }) {
             </span>
             <div className="leading-tight">
               <span className="block text-base font-black tracking-tight text-white">
-                Smart Grievance
+                {t("Smart Grievance")}
               </span>
               <span className="block text-[11px] font-bold text-blue-300">
-                Citizen Portal
+                {t("portal_citizen")}
               </span>
             </div>
           </Link>
@@ -247,8 +247,8 @@ export function CitizenLayout({ children }) {
           </div>
 
           <div className="space-y-0.5 text-[11px] text-slate-400 font-medium">
-            <p>Cleaner Cities</p>
-            <p className="text-slate-500">Stronger Communities</p>
+            <p>{t("Cleaner Cities")}</p>
+            <p className="text-slate-500">{t("Stronger Communities")}</p>
           </div>
         </div>
       </aside>
@@ -289,7 +289,7 @@ export function CitizenLayout({ children }) {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search issues, departments, or keywords..."
+                placeholder={t("Search issues, departments, or keywords...")}
                 className="h-9 w-full rounded-full border border-slate-200 bg-white pl-9 pr-4 text-xs font-normal text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition"
               />
             </form>
@@ -305,10 +305,10 @@ export function CitizenLayout({ children }) {
               type="button"
               onClick={() => setShowLocationModal(true)}
               className="hidden md:flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer max-w-[180px] group"
-              title="Click to change your location / city"
+              title={t("Click to change your location / city")}
             >
               <MapPin className="h-3.5 w-3.5 text-slate-500 shrink-0" />
-              <span className="truncate">{selectedLocation || "Select Location"}</span>
+              <span className="truncate">{selectedLocation || t("Select Location")}</span>
               <ChevronDown className="h-3 w-3 text-slate-400 shrink-0" />
             </button>
 
@@ -317,7 +317,7 @@ export function CitizenLayout({ children }) {
               <Link
                 to="/citizen/notifications"
                 className="relative grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 hover:bg-slate-50 hover:text-slate-800 transition cursor-pointer"
-                title="Notifications"
+                title={t("nav_notifications")}
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
@@ -425,7 +425,7 @@ export function CitizenLayout({ children }) {
               <div className="p-3.5 bg-blue-50/80 rounded-2xl border border-blue-100 space-y-1">
                 <p className="font-extrabold text-blue-900">{t("help_helpline_title", "National Citizen Grievance Helpline")}</p>
                 <p className="text-blue-700 font-bold text-sm flex items-center gap-1.5">
-                  <PhoneCall className="h-4 w-4" /> 1800-11-2233 (Toll Free)
+                  <PhoneCall className="h-4 w-4" /> {t("footer_toll_free", "1800-11-2233 (Toll Free)")}
                 </p>
                 <p className="text-[11px] text-blue-600">{t("help_helpline_sub", "Available 24/7 for civic emergencies and safety hazards.")}</p>
               </div>

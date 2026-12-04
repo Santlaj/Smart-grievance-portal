@@ -129,6 +129,7 @@ function getDeptStyle(name = "") {
 }
 
 export function AdminOfficers() {
+  const { t, formatNumber } = useLanguage();
   const [searchParams] = useSearchParams();
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState(null);
@@ -173,7 +174,7 @@ export function AdminOfficers() {
         setAddDeptDefault((prev) => prev || deptSource[0].departmentName);
       }
     } catch {
-      toast.error("Failed to load officers directory.");
+      toast.error(t("Failed to load officers directory."));
     } finally {
       setLoading(false);
     }
@@ -246,11 +247,16 @@ export function AdminOfficers() {
       await adminService.updateOfficer(activeOfficer._id, {
         department: newDepartment,
       });
-      toast.success(`Transferred ${activeOfficer.name} to ${newDepartment}!`);
+      toast.success(
+        t("Transferred {name} to {department}!", {
+          name: activeOfficer.name,
+          department: t(newDepartment),
+        })
+      );
       setActionType(null);
       await loadData();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to transfer officer");
+      toast.error(err.response?.data?.message || err.message || t("Failed to transfer officer"));
     } finally {
       setActionSubmitting(false);
     }
@@ -265,20 +271,20 @@ export function AdminOfficers() {
       });
       toast.success(
         nextStatus
-          ? `Officer ${officer.name} has been SUSPENDED from portal access.`
-          : `Officer ${officer.name} commission RESTORED to active service.`
+          ? t("Officer {name} has been SUSPENDED from portal access.", { name: officer.name })
+          : t("Officer {name} commission RESTORED to active service.", { name: officer.name })
       );
       setActionType(null);
       await loadData();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Status update failed");
+      toast.error(err.response?.data?.message || err.message || t("Status update failed"));
     }
   };
 
   // POWER 3: RESET PASSWORD
   const handleResetPassword = async () => {
     if (!activeOfficer || !newPassword || newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters long.");
+      toast.error(t("Password must be at least 6 characters long."));
       return;
     }
     setActionSubmitting(true);
@@ -286,11 +292,11 @@ export function AdminOfficers() {
       await adminService.updateOfficer(activeOfficer._id, {
         newPassword,
       });
-      toast.success(`Access password for ${activeOfficer.name} reset successfully!`);
+      toast.success(t("Access password for {name} reset successfully!", { name: activeOfficer.name }));
       setActionType(null);
       setNewPassword("");
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Password reset failed");
+      toast.error(err.response?.data?.message || err.message || t("Password reset failed"));
     } finally {
       setActionSubmitting(false);
     }
@@ -299,7 +305,7 @@ export function AdminOfficers() {
   // POWER 4: SEND ADMINISTRATIVE DIRECTIVE TO OFFICER
   const handleSendDirective = async () => {
     if (!activeOfficer || !directiveForm.title.trim() || !directiveForm.message.trim()) {
-      toast.error("Please provide both directive title and instructions.");
+      toast.error(t("Please provide both directive title and instructions."));
       return;
     }
     setActionSubmitting(true);
@@ -313,7 +319,12 @@ export function AdminOfficers() {
         targetDepartmentName: activeOfficer.department,
         deadlineDate: directiveForm.deadlineDate,
       });
-      toast.success(`Executive Directive issued to ${activeOfficer.name} (${activeOfficer.department})!`);
+      toast.success(
+        t("Executive Directive issued to {name} ({department})!", {
+          name: activeOfficer.name,
+          department: t(activeOfficer.department),
+        })
+      );
       setActionType(null);
       setDirectiveForm({
         title: "",
@@ -323,21 +334,21 @@ export function AdminOfficers() {
         deadlineDate: "",
       });
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to dispatch directive");
+      toast.error(err.response?.data?.message || err.message || t("Failed to dispatch directive"));
     } finally {
       setActionSubmitting(false);
     }
   };
 
   const handleDeleteOfficer = async (off) => {
-    if (!window.confirm(`Decommission and remove officer ${off.name} (${off.email})?`)) return;
+    if (!window.confirm(t("Decommission and remove officer {name} ({email})?", { name: off.name, email: off.email }))) return;
     try {
       await adminService.deleteOfficer(off._id);
-      toast.success(`Officer ${off.name} removed.`);
+      toast.success(t("Officer {name} removed.", { name: off.name }));
       setActionType(null);
       loadData();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to remove officer");
+      toast.error(err.response?.data?.message || t("Failed to remove officer"));
     }
   };
 
@@ -353,10 +364,12 @@ export function AdminOfficers() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Manage Officers
+              {t("Manage Officers")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              {officers.length} officers across {liveDepartments.filter((d) => (departmentOfficersMap[d.name]?.length || 0) > 0).length} departments. Add staff, transfer departments, or update account access.
+              {formatNumber(officers.length)} {t("officers across")}{" "}
+              {formatNumber(liveDepartments.filter((d) => (departmentOfficersMap[d.name]?.length || 0) > 0).length)}{" "}
+              {t("departments. Add staff, transfer departments, or update account access.")}
             </p>
           </div>
 
@@ -369,7 +382,7 @@ export function AdminOfficers() {
               className="font-semibold rounded-xl text-xs"
             >
               <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{t("Refresh")}</span>
             </Button>
             <Button
               size="sm"
@@ -377,7 +390,7 @@ export function AdminOfficers() {
               className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl text-xs"
             >
               <PlusCircle className="h-4 w-4 mr-1.5" />
-              <span>{showAddSection ? "Hide Form" : "Add Officer"}</span>
+              <span>{showAddSection ? t("Hide Form") : t("Add Officer")}</span>
             </Button>
           </div>
         </div>
@@ -406,7 +419,7 @@ export function AdminOfficers() {
               >
                 <Users className="h-5 w-5" />
                 <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
-                  {officers.length}
+                  {formatNumber(officers.length)}
                 </span>
               </span>
               <span
@@ -414,7 +427,7 @@ export function AdminOfficers() {
                   selectedDeptFilter === "All" ? "font-extrabold text-[#0E1B38]" : "font-semibold text-slate-500"
                 }`}
               >
-                All Officers
+                {t("All Officers")}
               </span>
             </button>
 
@@ -428,7 +441,7 @@ export function AdminOfficers() {
                   key={dept.name}
                   type="button"
                   onClick={() => setSelectedDeptFilter(dept.name)}
-                  title={dept.name}
+                  title={t(dept.name)}
                   className="flex flex-col items-center gap-1.5 cursor-pointer group w-[72px]"
                 >
                   <span
@@ -440,7 +453,7 @@ export function AdminOfficers() {
                   >
                     <Icon className={`h-5 w-5 ${isSelected ? dept.activeIconClass : dept.iconClass}`} />
                     <span className="absolute -top-1 -right-1 grid h-5 min-w-5 px-1 place-items-center rounded-full bg-blue-600 text-white text-[10px] font-extrabold ring-2 ring-white">
-                      {count}
+                      {formatNumber(count)}
                     </span>
                   </span>
                   <span
@@ -448,7 +461,7 @@ export function AdminOfficers() {
                       isSelected ? "font-extrabold text-[#0E1B38]" : "font-semibold text-slate-500"
                     }`}
                   >
-                    {dept.shortLabel || dept.name}
+                    {t(dept.shortLabel || dept.name)}
                   </span>
                 </button>
               );
@@ -461,7 +474,7 @@ export function AdminOfficers() {
                 <div className="hidden sm:flex items-center gap-3 self-center pl-2 border-l border-slate-200">
                   <span className="inline-flex items-center gap-1.5 rounded-xl bg-blue-50/80 border border-blue-200 px-3 py-1.5 text-xs font-extrabold text-[#0E1B38]">
                     <ActiveIcon className={`h-4 w-4 ${activeDept?.iconClass || "text-blue-600"}`} />
-                    <span>{selectedDeptFilter}</span>
+                    <span>{t(selectedDeptFilter)}</span>
                   </span>
                 </div>
               );
@@ -474,7 +487,7 @@ export function AdminOfficers() {
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search officer name, email, department…"
+              placeholder={t("Search officer name, email, department…")}
               className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
             />
           </div>
@@ -485,19 +498,19 @@ export function AdminOfficers() {
           {filteredOfficers.length === 0 ? (
             <div className="p-12 text-center text-slate-400">
               <Users className="h-8 w-8 mx-auto text-slate-300 mb-2" />
-              <p className="text-base font-bold text-slate-700">No officers found</p>
-              <p className="text-xs text-slate-400 mt-1">Try switching departments or clearing your search.</p>
+              <p className="text-base font-bold text-slate-700">{t("No officers found")}</p>
+              <p className="text-xs text-slate-400 mt-1">{t("Try switching departments or clearing your search.")}</p>
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs text-slate-600">
                 <thead className="bg-slate-50 text-[10px] font-extrabold uppercase tracking-wider text-slate-400 border-b border-slate-200">
                   <tr>
-                    <th className="py-3.5 px-4">Officer</th>
-                    <th className="py-3.5 px-4">Department</th>
-                    <th className="py-3.5 px-4">Contact</th>
-                    <th className="py-3.5 px-4">Workload</th>
-                    <th className="py-3.5 px-4 text-right">Actions</th>
+                    <th className="py-3.5 px-4">{t("Officer")}</th>
+                    <th className="py-3.5 px-4">{t("Department")}</th>
+                    <th className="py-3.5 px-4">{t("Contact")}</th>
+                    <th className="py-3.5 px-4">{t("Workload")}</th>
+                    <th className="py-3.5 px-4 text-right">{t("Actions")}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -530,11 +543,11 @@ export function AdminOfficers() {
                                 </span>
                                 {isSuspended ? (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-rose-700 bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
-                                    <Lock className="h-2.5 w-2.5" /> Suspended
+                                    <Lock className="h-2.5 w-2.5" /> {t("Suspended")}
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Active
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> {t("Active")}
                                   </span>
                                 )}
                               </div>
@@ -552,7 +565,7 @@ export function AdminOfficers() {
                         <td className="py-4 px-4 align-top">
                           <span className="inline-flex items-center gap-1.5 font-bold text-slate-800 bg-slate-100 px-2.5 py-1 rounded-lg text-[11px]">
                             <DeptIcon className={`h-3.5 w-3.5 shrink-0 ${deptStyle.iconClass}`} />
-                            <span>{off.department}</span>
+                            <span>{t(off.department)}</span>
                           </span>
                         </td>
 
@@ -564,7 +577,7 @@ export function AdminOfficers() {
                           </p>
                           <p className="flex items-center gap-1.5 text-slate-500">
                             <Phone className="h-3 w-3 text-slate-400 shrink-0" />
-                            <span>{off.phone || "No phone"}</span>
+                            <span>{off.phone || t("No phone")}</span>
                           </p>
                         </td>
 
@@ -574,21 +587,21 @@ export function AdminOfficers() {
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span className="font-extrabold text-slate-900">
-                                  {off.resolvedCases}/{off.totalCases} Resolved
+                                  {formatNumber(off.resolvedCases)}/{formatNumber(off.totalCases)} {t("Resolved")}
                                 </span>
                                 <span className="text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                                  {off.resolutionRate}%
+                                  {formatNumber(off.resolutionRate)}%
                                 </span>
                               </div>
                               {off.avgRating != null && off.avgRating !== "" && (
                                 <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-600">
                                   <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
-                                  {off.avgRating} Rating
+                                  {formatNumber(off.avgRating)} {t("Rating")}
                                 </span>
                               )}
                             </div>
                           ) : (
-                            <span className="text-[11px] text-slate-400 font-medium">No cases assigned</span>
+                            <span className="text-[11px] text-slate-400 font-medium">{t("No cases assigned")}</span>
                           )}
                         </td>
 
@@ -605,7 +618,7 @@ export function AdminOfficers() {
                             className="h-8 px-3 rounded-xl text-xs font-bold text-slate-700 hover:text-[#0E1B38] hover:bg-slate-100"
                           >
                             <Sliders className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
-                            <span>Manage</span>
+                            <span>{t("Manage")}</span>
                           </Button>
                         </td>
                       </tr>
@@ -635,7 +648,7 @@ export function AdminOfficers() {
                       {activeOfficer.name}
                     </h3>
                     <p className="text-xs text-slate-500 truncate">
-                      {activeOfficer.department} • {activeOfficer.email}
+                      {t(activeOfficer.department)} • {activeOfficer.email}
                     </p>
                   </div>
                 </div>
@@ -663,7 +676,7 @@ export function AdminOfficers() {
                 >
                   <span className="flex items-center gap-2.5 font-bold text-slate-800">
                     <ArrowRightLeft className="h-4 w-4 text-blue-600" />
-                    <span>Transfer Department</span>
+                    <span>{t("Transfer Department")}</span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                 </button>
@@ -675,7 +688,7 @@ export function AdminOfficers() {
                 >
                   <span className="flex items-center gap-2.5 font-bold text-slate-800">
                     <Send className="h-4 w-4 text-amber-600" />
-                    <span>Send Executive Directive</span>
+                    <span>{t("Send Executive Directive")}</span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                 </button>
@@ -687,7 +700,7 @@ export function AdminOfficers() {
                 >
                   <span className="flex items-center gap-2.5 font-bold text-slate-800">
                     <KeyRound className="h-4 w-4 text-slate-600" />
-                    <span>Reset Password</span>
+                    <span>{t("Reset Password")}</span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                 </button>
@@ -698,7 +711,7 @@ export function AdminOfficers() {
                 >
                   <span className="flex items-center gap-2.5">
                     <ClipboardList className="h-4 w-4 text-blue-600" />
-                    <span>View {activeOfficer.name.split(" ")[0]}'s Assigned Queue</span>
+                    <span>{t("View {name}'s Assigned Queue", { name: activeOfficer.name.split(" ")[0] })}</span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 text-slate-400" />
                 </Link>
@@ -716,12 +729,12 @@ export function AdminOfficers() {
                     {activeOfficer.isSuspended ? (
                       <>
                         <Unlock className="h-4 w-4 text-emerald-600" />
-                        <span>Restore Officer Commission</span>
+                        <span>{t("Restore Officer Commission")}</span>
                       </>
                     ) : (
                       <>
                         <Lock className="h-4 w-4 text-rose-600" />
-                        <span>Suspend Officer Access</span>
+                        <span>{t("Suspend Officer Access")}</span>
                       </>
                     )}
                   </span>
@@ -735,7 +748,7 @@ export function AdminOfficers() {
                 >
                   <span className="flex items-center gap-2.5 font-bold">
                     <Trash2 className="h-4 w-4 text-rose-600" />
-                    <span>Remove Officer</span>
+                    <span>{t("Remove Officer")}</span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 opacity-60" />
                 </button>
@@ -752,7 +765,7 @@ export function AdminOfficers() {
                 <div className="flex items-center gap-2">
                   <ArrowRightLeft className="h-5 w-5 text-purple-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
-                    Transfer Officer Jurisdiction
+                    {t("Transfer Officer Jurisdiction")}
                   </h3>
                 </div>
                 <button
@@ -765,29 +778,29 @@ export function AdminOfficers() {
               </div>
 
               <div className="p-3 rounded-2xl bg-purple-50/70 border border-purple-100 text-xs text-purple-900 space-y-1">
-                <p className="font-bold">Officer: {activeOfficer.name}</p>
-                <p className="text-purple-700">Current Assignment: <span className="font-bold">{activeOfficer.department}</span></p>
+                <p className="font-bold">{t("Officer:")} {activeOfficer.name}</p>
+                <p className="text-purple-700">{t("Current Assignment:")} <span className="font-bold">{t(activeOfficer.department)}</span></p>
               </div>
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-slate-700">Target Municipal Department</Label>
+                <Label className="text-xs font-bold text-slate-700">{t("Target Municipal Department")}</Label>
                 <select
                   value={newDepartment}
                   onChange={(e) => setNewDepartment(e.target.value)}
                   className="w-full h-10 px-3 text-xs rounded-xl border border-slate-200 bg-white font-medium focus:outline-none focus:border-purple-600"
                 >
                   {liveDepartments.map((d) => (
-                    <option key={d.name} value={d.name}>{d.name}</option>
+                    <option key={d.name} value={d.name}>{t(d.name)}</option>
                   ))}
                 </select>
                 <p className="text-[11px] text-slate-400">
-                  Officer will immediately gain authorization to review and resolve grievances in the target department.
+                  {t("Officer will immediately gain authorization to review and resolve grievances in the target department.")}
                 </p>
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
                 <Button variant="outline" size="sm" onClick={() => setActionType(null)} className="rounded-xl text-xs font-bold">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -795,7 +808,7 @@ export function AdminOfficers() {
                   disabled={actionSubmitting}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
-                  {actionSubmitting ? "Executing Transfer..." : "Confirm Transfer"}
+                  {actionSubmitting ? t("Executing Transfer...") : t("Confirm Transfer")}
                 </Button>
               </div>
             </div>
@@ -810,7 +823,7 @@ export function AdminOfficers() {
                 <div className="flex items-center gap-2">
                   <Send className="h-5 w-5 text-purple-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
-                    Dispatch Executive Directive
+                    {t("Dispatch Executive Directive")}
                   </h3>
                 </div>
                 <button
@@ -825,55 +838,60 @@ export function AdminOfficers() {
               <div className="p-3 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs text-amber-900 space-y-1">
                 <p className="font-bold flex items-center gap-1.5">
                   <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-                  Department Notice via {activeOfficer.name} ({activeOfficer.department})
+                  {t("Department Notice via {name} ({department})", {
+                    name: activeOfficer.name,
+                    department: t(activeOfficer.department),
+                  })}
                 </p>
                 <p className="text-amber-800 text-[11px]">
-                  This supervisory directive will be dispatched to all {activeOfficer.department} officers' notifications and directives board.
+                  {t("This supervisory directive will be dispatched to all {department} officers' notifications and directives board.", {
+                    department: t(activeOfficer.department),
+                  })}
                 </p>
               </div>
 
               <div className="space-y-3 text-xs">
                 <div>
-                  <Label className="text-xs font-bold text-slate-700">Directive Title</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t("Directive Title")}</Label>
                   <Input
                     value={directiveForm.title}
                     onChange={(e) => setDirectiveForm((prev) => ({ ...prev, title: e.target.value }))}
-                    placeholder="e.g. Mandatory 24-Hour Pipeline Backlog Clearance"
+                    placeholder={t("e.g. Mandatory 24-Hour Pipeline Backlog Clearance")}
                     className="mt-1 h-9 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-xs font-bold text-slate-700">Directive Classification</Label>
+                    <Label className="text-xs font-bold text-slate-700">{t("Directive Classification")}</Label>
                     <select
                       value={directiveForm.directiveType}
                       onChange={(e) => setDirectiveForm((prev) => ({ ...prev, directiveType: e.target.value }))}
                       className="mt-1 w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white"
                     >
-                      <option value="Official Memo">Official Memo</option>
-                      <option value="Inspection Order">Inspection Order</option>
-                      <option value="SLA Escalation">SLA Escalation</option>
-                      <option value="Disciplinary Inquiry">Disciplinary Inquiry</option>
+                      <option value="Official Memo">{t("Official Memo")}</option>
+                      <option value="Inspection Order">{t("Inspection Order")}</option>
+                      <option value="SLA Escalation">{t("SLA Escalation")}</option>
+                      <option value="Disciplinary Inquiry">{t("Disciplinary Inquiry")}</option>
                     </select>
                   </div>
 
                   <div>
-                    <Label className="text-xs font-bold text-slate-700">Urgency Level</Label>
+                    <Label className="text-xs font-bold text-slate-700">{t("Urgency Level")}</Label>
                     <select
                       value={directiveForm.priority}
                       onChange={(e) => setDirectiveForm((prev) => ({ ...prev, priority: e.target.value }))}
                       className="mt-1 w-full h-9 px-3 text-xs rounded-xl border border-slate-200 bg-white"
                     >
-                      <option value="High">High Priority</option>
-                      <option value="Critical">Critical (Immediate Field Action)</option>
-                      <option value="Medium">Standard Advisory</option>
+                      <option value="High">{t("High Priority")}</option>
+                      <option value="Critical">{t("Critical (Immediate Field Action)")}</option>
+                      <option value="Medium">{t("Standard Advisory")}</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-slate-700">Compliance Deadline (Optional)</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t("Compliance Deadline (Optional)")}</Label>
                   <Input
                     type="date"
                     value={directiveForm.deadlineDate}
@@ -883,12 +901,12 @@ export function AdminOfficers() {
                 </div>
 
                 <div>
-                  <Label className="text-xs font-bold text-slate-700">Detailed Instructions / Compliance Requirement</Label>
+                  <Label className="text-xs font-bold text-slate-700">{t("Detailed Instructions / Compliance Requirement")}</Label>
                   <Textarea
                     rows={4}
                     value={directiveForm.message}
                     onChange={(e) => setDirectiveForm((prev) => ({ ...prev, message: e.target.value }))}
-                    placeholder="Provide specific instructions, ward boundaries, or audit requirements for the officer…"
+                    placeholder={t("Provide specific instructions, ward boundaries, or audit requirements for the officer…")}
                     className="mt-1 rounded-xl text-xs"
                   />
                 </div>
@@ -896,7 +914,7 @@ export function AdminOfficers() {
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
                 <Button variant="outline" size="sm" onClick={() => setActionType(null)} className="rounded-xl text-xs font-bold">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -904,7 +922,7 @@ export function AdminOfficers() {
                   disabled={actionSubmitting}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
-                  {actionSubmitting ? "Dispatching..." : "Send Directive to Officer"}
+                  {actionSubmitting ? t("Dispatching...") : t("Send Directive to Officer")}
                 </Button>
               </div>
             </div>
@@ -919,7 +937,7 @@ export function AdminOfficers() {
                 <div className="flex items-center gap-2">
                   <KeyRound className="h-5 w-5 text-purple-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
-                    Reset Officer Credentials
+                    {t("Reset Officer Credentials")}
                   </h3>
                 </div>
                 <button
@@ -932,12 +950,12 @@ export function AdminOfficers() {
               </div>
 
               <div className="p-3 rounded-2xl bg-purple-50/70 text-xs text-purple-900">
-                <p className="font-bold">Officer: {activeOfficer.name}</p>
-                <p className="text-purple-700">Email: {activeOfficer.email}</p>
+                <p className="font-bold">{t("Officer:")} {activeOfficer.name}</p>
+                <p className="text-purple-700">{t("Email:")} {activeOfficer.email}</p>
               </div>
 
               <div className="space-y-1.5 text-xs">
-                <Label className="font-bold text-slate-700">New Temporary Password</Label>
+                <Label className="font-bold text-slate-700">{t("New Temporary Password")}</Label>
                 <Input
                   type="text"
                   value={newPassword}
@@ -945,12 +963,12 @@ export function AdminOfficers() {
                   placeholder="e.g. OfficerPass@2026"
                   className="h-9 rounded-xl text-xs"
                 />
-                <p className="text-[11px] text-slate-400">Must be at least 6 characters long.</p>
+                <p className="text-[11px] text-slate-400">{t("Must be at least 6 characters long.")}</p>
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t">
                 <Button variant="outline" size="sm" onClick={() => setActionType(null)} className="rounded-xl text-xs font-bold">
-                  Cancel
+                  {t("Cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -958,7 +976,7 @@ export function AdminOfficers() {
                   disabled={actionSubmitting}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold"
                 >
-                  {actionSubmitting ? "Resetting..." : "Set New Password"}
+                  {actionSubmitting ? t("Resetting...") : t("Set New Password")}
                 </Button>
               </div>
             </div>

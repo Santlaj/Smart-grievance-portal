@@ -5,7 +5,7 @@ export const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:50
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15000,
+  timeout: 45000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -13,6 +13,12 @@ const api = axios.create({
 
 api.interceptors.request.use((config) => {
   try {
+    const lang =
+      localStorage.getItem("app_language") ||
+      localStorage.getItem("smart_grievance_portal_lang") ||
+      "en";
+    config.headers["x-app-language"] = lang;
+
     const currentUser = JSON.parse(localStorage.getItem("currentUser") || "null");
     if (currentUser?.token) {
       config.headers.Authorization = `Bearer ${currentUser.token}`;

@@ -117,6 +117,7 @@ function getPriorityPillStyle(priority = "Medium") {
 export function GovernmentDashboard() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { t, formatDate, formatNumber } = useLanguage();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -140,7 +141,7 @@ export function GovernmentDashboard() {
           closedRes.status === "fulfilled" && Array.isArray(closedRes.value) ? closedRes.value : [];
 
         if (activeRes.status === "rejected") {
-          toast.error(activeRes.reason?.response?.data?.message || "Failed to load dashboard complaints.");
+          toast.error(activeRes.reason?.response?.data?.message || t("Failed to load dashboard complaints."));
         }
 
         const mergedMap = new Map();
@@ -149,7 +150,7 @@ export function GovernmentDashboard() {
         });
         setComplaints(Array.from(mergedMap.values()));
       } catch (err) {
-        toast.error(err.response?.data?.message || "Failed to load dashboard.");
+        toast.error(err.response?.data?.message || t("Failed to load dashboard."));
       } finally {
         if (mounted) setLoading(false);
       }
@@ -222,17 +223,17 @@ export function GovernmentDashboard() {
 
   return (
     <GovernmentLayout
-      title={userDeptName || "Government Dashboard"}
-      subtitle="Manage grievances, track resolution, and ensure timely citizen service."
+      title={t("Government Dashboard")}
+      subtitle={t("Monitor, review, and resolve citizen grievances efficiently.")}
     >
       <div className="space-y-5 w-full min-w-0">
         {/* 1. DEPARTMENT HERO BANNER WITH DYNAMIC PER-DEPARTMENT IMAGERY */}
         <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs min-h-[195px] sm:min-h-[215px] flex items-center">
           {/* Wide Panoramic Department Banner framed cleanly on right ~64% with center-sky alignment */}
           <img
-            src={deptTheme.banner}
-            alt={deptTheme.bannerAlt}
-            className="absolute inset-y-0 right-0 h-full w-full lg:w-[64%] object-cover object-[right_42%] pointer-events-none select-none"
+            src={governmentBanner}
+            alt={t("Central Secretariat")}
+            className="absolute inset-0 h-full w-full object-cover object-right sm:object-center pointer-events-none"
           />
 
           {/* Smooth White Left Fade for Legibility */}
@@ -265,16 +266,39 @@ export function GovernmentDashboard() {
                 className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl border shadow-2xs ${deptTheme.iconWrapClass}`}
               >
                 <DeptIcon className="h-5 w-5" />
+          {/* Top-Right Floating Jurisdiction Chip */}
+          <div className="absolute top-5 right-6 z-10 hidden md:flex items-center gap-2.5 rounded-2xl bg-white/85 backdrop-blur-md px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm border border-white/60">
+            <span className="grid h-7 w-7 place-items-center rounded-xl bg-slate-100 text-slate-600">
+              <MapPin className="h-4 w-4" />
+            </span>
+            <div>
+              <span className="block font-bold text-slate-900 leading-tight">
+                {user?.address || (userDeptName ? t("{{dept}} Division", { dept: t(userDeptName) }) : t("Municipal Civic Operations"))}
+              </span>
+              <span className="block text-[10px] text-slate-400 font-medium">
+                {t("Civic Grievance Redressal")}
               </span>
               <h1 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
                 {isAdmin ? "Municipal Operations Command" : userDeptName || deptTheme.label}
               </h1>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-600 leading-relaxed max-w-md">
-              {isAdmin
-                ? "Monitor cross-department grievance queues, track field resolution, and supervise automated triage."
-                : "Manage grievances, track resolution, and ensure timely citizen service."}
+          {/* Banner Left Content */}
+          <div className="relative z-10 max-w-xl p-6 sm:p-8 space-y-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 block">
+              {t("GOVERNMENT PORTAL")}
+            </span>
+
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight leading-tight">
+              {user?.role === "admin"
+                ? t("Municipal Operations Command")
+                : t("{{dept}} Operations", { dept: userDeptName ? t(userDeptName) : t("Department") })}
+            </h1>
+
+            <p className="text-xs text-slate-500 leading-relaxed font-normal max-w-md">
+              {user?.role === "admin"
+                ? t("Supervisory overview across all municipal departments, field officers, and live AI validation.")
+                : t("Assigned operational queue and field resolution center for {{dept}}.", { dept: userDeptName ? t(userDeptName) : t("your municipal division") })}
             </p>
 
             <div className="pt-1">
@@ -286,13 +310,278 @@ export function GovernmentDashboard() {
                 <Link to="/government/complaints">
                   <span>Open Complaints Queue</span>
                   <ArrowRight className="h-3.5 w-3.5" />
+                  <ClipboardList className="h-3.5 w-3.5" />
+                  <span>{t("Open Complaints Queue")}</span>
+                </Link>
+              </Button>
+              <Button asChild variant="outline" size="sm" className="bg-white/90 hover:bg-white text-slate-800 font-medium text-xs px-3.5 py-2 h-9 rounded-lg shadow-xs gap-1.5 cursor-pointer">
+                <Link to="/government/announcements">
+                  <Megaphone className="h-3.5 w-3.5" />
+                  <span>{t("Directives & Notices")}</span>
                 </Link>
               </Button>
             </div>
           </div>
         </div>
 
-        {/* 2. MAIN WORKSPACE ROW: RECENT COMPLAINTS (LEFT) + COMPLAINT STATUS DONUT (RIGHT) */}
+        {/* 2. MAIN WORKSPACE ROW: RECENT COMPLAINTS (LEFT) + COMPLAINT STATUS DONUT (RIGHT) */}        {/* 2. FIVE SUMMARY METRIC CARDS WITH CLEAN EXECUTIVE HIGHLIGHTS */}
+        <div className="grid gap-4 grid-cols-2 md:grid-cols-3 lg:grid-cols-5 w-full min-w-0">
+          {/* Card 1: Total Complaints */}
+          <div className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-4 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 shrink-0 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors">
+                <ClipboardList className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(totalCount)}</p>
+                <p className="text-[11px] text-slate-400 font-medium">{t("Total Complaints")}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-semibold text-slate-400">
+              {totalCount > 0 ? t("Live") : "0"}
+            </span>
+          </div>
+
+          {/* Card 2: Pending Review */}
+          <div className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-4 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 shrink-0 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors">
+                <Clock className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(pendingCount)}</p>
+                <p className="text-[11px] text-slate-400 font-medium">{t("Pending Review")}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-amber-600">
+              {totalCount > 0 ? `${formatNumber(Math.round((pendingCount / totalCount) * 100))}%` : "0%"}
+            </span>
+          </div>
+
+          {/* Card 3: In Progress */}
+          <div className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-4 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 shrink-0 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors">
+                <Settings2 className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(inProgressCount)}</p>
+                <p className="text-[11px] text-slate-400 font-medium">{t("In Progress")}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-blue-600">
+              {totalCount > 0 ? `${formatNumber(Math.round((inProgressCount / totalCount) * 100))}%` : "0%"}
+            </span>
+          </div>
+
+          {/* Card 4: Resolved */}
+          <div className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-4 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 shrink-0 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors">
+                <CheckCircle2 className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(resolvedCount)}</p>
+                <p className="text-[11px] text-slate-400 font-medium">{t("Resolved")}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-emerald-600">
+              {totalCount > 0 ? `${formatNumber(Math.round((resolvedCount / totalCount) * 100))}%` : "0%"}
+            </span>
+          </div>
+
+          {/* Card 5: Fake / Flagged */}
+          <div className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-4 shadow-2xs hover:shadow-xs transition-all flex items-center justify-between group">
+            <div className="flex items-center gap-3">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 shrink-0 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors">
+                <AlertTriangle className="h-5 w-5" />
+              </span>
+              <div>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(fakeOrRejectedCount)}</p>
+                <p className="text-[11px] text-slate-400 font-medium">{t("Flagged / Rejected")}</p>
+              </div>
+            </div>
+            <span className="text-[11px] font-bold text-rose-600">
+              {totalCount > 0 ? `${formatNumber(Math.round((fakeOrRejectedCount / totalCount) * 100))}%` : "0%"}
+            </span>
+          </div>
+        </div>
+
+        {/* 2.5 DEPARTMENT WORKSPACE / QUEUES */}
+        {user?.role === "admin" ? (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {t("Municipal Department Workspaces (All 6 Divisions)")}
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">{t("Assigned grievances organized by civic division")}</p>
+              </div>
+
+              <Link
+                to="/government/complaints"
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{t("View All Queues")}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              {CANONICAL_DIVISIONS.map((division) => {
+                const DivIcon = division.icon;
+                const deptCount = complaints.filter(
+                  (c) => getComplaintDivisionId(c) === division.id && !c.isClosed && c.status !== "Closed"
+                ).length;
+
+                return (
+                  <Link
+                    key={division.id}
+                    to={`/government/complaints?department=${division.id}`}
+                    className="rounded-2xl border border-slate-200/90 hover:border-slate-400 bg-white p-3.5 shadow-2xs hover:shadow-xs transition-all duration-200 flex flex-col justify-between cursor-pointer group"
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-slate-700 border border-slate-200/60 group-hover:bg-[#0E1B38] group-hover:text-white transition-colors shadow-2xs">
+                          <DivIcon className="h-4 w-4" />
+                        </div>
+                        <span className={`font-mono text-xs font-bold px-2 py-0.5 rounded-full border ${
+                          deptCount > 0
+                            ? "bg-slate-900 text-white border-slate-900"
+                            : "text-slate-400 bg-slate-50 border-slate-200"
+                        }`}>
+                          {formatNumber(deptCount)}
+                        </span>
+                      </div>
+
+                      <div>
+                        <h4 className="font-bold text-xs text-slate-900 group-hover:text-blue-600 transition-colors leading-tight">
+                          {t(division.name)}
+                        </h4>
+                        <p className="text-[10px] text-slate-400 font-normal line-clamp-2 mt-1 leading-snug">
+                          {t(division.description)}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-[10px] font-semibold text-slate-400 group-hover:text-blue-600 transition-colors">
+                      <span>{t("Open Queue")}</span>
+                      <ChevronRight className="h-3 w-3 group-hover:translate-x-0.5 transition-transform" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          /* DEPARTMENT OFFICER WORKSPACE (Exclusively for Officer's Department) */
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                  <span>{t("{{dept}} Operational Workspace", { dept: userDeptName ? t(userDeptName) : t("Department") })}</span>
+                  <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-200">
+                    {t("Department Exclusive")}
+                  </span>
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {t("Live workflow pipeline and grievance tracking exclusively for {{dept}}", { dept: userDeptName ? t(userDeptName) : t("your department") })}
+                </p>
+              </div>
+
+              <Link
+                to={`/government/complaints?department=${getComplaintDivisionId({ department: userDeptName })}`}
+                className="text-xs font-semibold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
+              >
+                <span>{t("Open {{dept}} Queue", { dept: userDeptName ? t(userDeptName) : t("Department") })}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            {/* Department-Focused Operational Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
+              {/* Card 1: Critical & High Priority */}
+              <Link
+                to="/government/complaints?priority=Urgent"
+                className="rounded-2xl border border-rose-200/90 bg-rose-50/40 hover:bg-rose-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-rose-100 text-rose-700 font-bold text-xs">
+                    <AlertTriangle className="h-4 w-4" />
+                  </span>
+                  <span className="text-lg font-black text-rose-700">
+                    {formatNumber(complaints.filter((c) => c.priority === "Critical" || c.priority === "High").length)}
+                  </span>
+                </div>
+                <div className="mt-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 group-hover:text-rose-700 transition">
+                    {t("Critical & High Priority")}
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{t("Immediate field action required")}</p>
+                </div>
+              </Link>
+
+              {/* Card 2: Pending Review */}
+              <Link
+                to="/government/complaints?tab=review"
+                className="rounded-2xl border border-amber-200/90 bg-amber-50/40 hover:bg-amber-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-amber-100 text-amber-700 font-bold text-xs">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <span className="text-lg font-black text-amber-700">{formatNumber(pendingCount)}</span>
+                </div>
+                <div className="mt-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 group-hover:text-amber-700 transition">
+                    {t("Pending Field Review")}
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{t("Awaiting assignment & triage")}</p>
+                </div>
+              </Link>
+
+              {/* Card 3: Active In-Progress */}
+              <Link
+                to="/government/complaints?status=active_work"
+                className="rounded-2xl border border-blue-200/90 bg-blue-50/40 hover:bg-blue-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-blue-100 text-blue-700 font-bold text-xs">
+                    <Settings2 className="h-4 w-4" />
+                  </span>
+                  <span className="text-lg font-black text-blue-700">{formatNumber(inProgressCount)}</span>
+                </div>
+                <div className="mt-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 group-hover:text-blue-700 transition">
+                    {t("Field Repairs Active")}
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{t("Work order assigned to field team")}</p>
+                </div>
+              </Link>
+
+              {/* Card 4: Resolved */}
+              <Link
+                to="/government/complaints?tab=closed"
+                className="rounded-2xl border border-emerald-200/90 bg-emerald-50/40 hover:bg-emerald-50 p-4 shadow-2xs hover:shadow-xs transition group cursor-pointer"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="grid h-8 w-8 place-items-center rounded-xl bg-emerald-100 text-emerald-700 font-bold text-xs">
+                    <CheckCircle2 className="h-4 w-4" />
+                  </span>
+                  <span className="text-lg font-black text-emerald-700">{formatNumber(resolvedCount)}</span>
+                </div>
+                <div className="mt-2.5">
+                  <h4 className="font-bold text-xs text-slate-900 group-hover:text-emerald-700 transition">
+                    {t("Successfully Resolved")}
+                  </h4>
+                  <p className="text-[10px] text-slate-500 mt-0.5">{t("Verified & citizen feedback logged")}</p>
+                </div>
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* 3. LOWER SECTION: RECENT COMPLAINTS + NEEDS ATTENTION (MATCHED HEIGHT) */}
         <div className="grid gap-5 grid-cols-1 lg:grid-cols-12 w-full min-w-0 items-stretch">
           {/* Left: Recent Complaints Table */}
           <div className="lg:col-span-8 w-full min-w-0 flex">
@@ -314,12 +603,17 @@ export function GovernmentDashboard() {
                   )}
                 </div>
 
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs w-full min-w-0 space-y-4 flex flex-col">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-slate-900">{t("Recent Complaints")}</h3>
                 <Link
                   to="/government/complaints"
                   className="text-xs font-bold text-blue-600 hover:text-blue-800 inline-flex items-center gap-1"
                 >
                   <span>View All</span>
                   <ArrowRight className="h-3.5 w-3.5" />
+                  <span>{t("View All")}</span>
+                  <ArrowRight className="h-3 w-3" />
                 </Link>
               </div>
 
@@ -331,20 +625,59 @@ export function GovernmentDashboard() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Filter by ID, title, or location..."
+                    placeholder={t("Search by ID, title, or location...")}
                     className="h-8.5 w-full pl-8.5 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50/60 placeholder:text-slate-400 focus:outline-none focus:bg-white focus:border-blue-400 transition"
                   />
                 </div>
+                    placeholder={t("Search by ID, title, or location...")}
+                    className="h-9 w-full pl-8.5 pr-3 text-xs rounded-xl border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
+                  />
+                </div>
+
+                {isAdmin && (
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 focus:outline-none focus:border-slate-400"
+                  >
+                    <option value="All">{t("All Categories")}</option>
+                    {categories
+                      .filter((c) => c !== "All")
+                      .map((cat) => (
+                        <option key={cat} value={cat}>
+                          {t(cat)}
+                        </option>
+                      ))}
+                  </select>
+                )}
+
+                <select
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-9 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-normal text-slate-700 focus:outline-none focus:border-slate-400"
+                >
+                  <option value="All">{t("All Statuses")}</option>
+                  <option value="Submitted — Awaiting Validation">{t("Awaiting Validation")}</option>
+                  <option value="Accepted and Assigned">{t("Accepted and Assigned")}</option>
+                  <option value="Under Manual Review">{t("Under Manual Review")}</option>
+                  <option value="Needs More Information">{t("Needs More Information")}</option>
+                  <option value="In Progress">{t("In Progress")}</option>
+                  <option value="Reopened">{t("Reopened")}</option>
+                  <option value="Resolved">{t("Resolved")}</option>
+                  <option value="Closed">{t("Closed")}</option>
+                  <option value="Rejected">{t("Rejected")}</option>
+                </select>
+
                 <select
                   value={priorityFilter}
                   onChange={(e) => setPriorityFilter(e.target.value)}
                   className="h-8.5 rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 text-xs font-medium text-slate-700 focus:outline-none focus:border-blue-400"
                 >
-                  <option value="All">All Priorities</option>
-                  <option value="Critical">Critical</option>
-                  <option value="High">High</option>
-                  <option value="Medium">Medium</option>
-                  <option value="Low">Low</option>
+                  <option value="All">{t("All Priorities")}</option>
+                  <option value="Critical">{t("Critical")}</option>
+                  <option value="High">{t("High")}</option>
+                  <option value="Medium">{t("Medium")}</option>
+                  <option value="Low">{t("Low")}</option>
                 </select>
               </div>
 
@@ -359,6 +692,15 @@ export function GovernmentDashboard() {
                       <th className="pb-2.5 px-2">Priority</th>
                       <th className="pb-2.5 px-2">Status</th>
                       <th className="pb-2.5 pl-2 text-right">Date</th>
+                    <tr className="border-b border-slate-100 text-[11px] font-semibold text-slate-400">
+                      <th className="pb-2 px-2 font-medium w-[120px]">{t("ID")}</th>
+                      <th className="pb-2 px-2 font-medium">{t("Title")}</th>
+                      {isAdmin && <th className="pb-2 px-2 font-medium w-[110px]">{t("Category")}</th>}
+                      <th className="pb-2 px-2 font-medium w-[110px]">{t("Location")}</th>
+                      <th className="pb-2 px-2 font-medium w-[75px]">{t("Priority")}</th>
+                      <th className="pb-2 px-2 font-medium w-[85px]">{t("Status")}</th>
+                      <th className="pb-2 px-2 font-medium w-[85px]">{t("Date")}</th>
+                      <th className="pb-2 px-2 font-medium w-[50px] text-right">{t("Action")}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -366,6 +708,8 @@ export function GovernmentDashboard() {
                       <tr>
                         <td colSpan={6} className="py-12 text-center text-slate-400">
                           Loading recent complaints…
+                        <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center text-slate-400">
+                          {t("Loading complaints…")}
                         </td>
                       </tr>
                     ) : filteredComplaints.length === 0 ? (
@@ -377,6 +721,14 @@ export function GovernmentDashboard() {
                             {complaints.length === 0
                               ? "Your department queue has no active grievances."
                               : "Try clearing your search or status filter."}
+
+                        <td colSpan={isAdmin ? 8 : 7} className="py-12 text-center">
+                          <FileText className="h-8 w-8 mx-auto text-slate-300 mb-2" />
+                          <p className="font-semibold text-slate-800 text-sm">{t("No complaints found")}</p>
+                          <p className="text-xs text-slate-400 mt-0.5">
+                            {complaints.length === 0
+                              ? t("The grievance registry is currently clean.")
+                              : t("No complaints matching the active search or filters.")}
                           </p>
                         </td>
                       </tr>
@@ -437,7 +789,53 @@ export function GovernmentDashboard() {
                                     month: "short",
                                   })
                                 : "—"}
+                                {c.title}
+                              </Link>
                             </td>
+
+                            {isAdmin && (
+                              <td className="py-2.5 px-2 text-slate-400 max-w-[110px] truncate text-[11px]">
+                                {t(c.category || "General")}
+                              </td>
+                            )}
+
+                            <td className="py-2.5 px-2 text-slate-400 max-w-[110px] truncate text-[11px]">
+                              {c.location}
+                            </td>
+
+                            <td className="py-2.5 px-2 whitespace-nowrap">
+                              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                                c.priority === "Critical"
+                                  ? "bg-rose-50 text-rose-700 border-rose-200 font-bold"
+                                  : c.priority === "High"
+                                  ? "bg-orange-50 text-orange-700 border-orange-200"
+                                  : "bg-slate-100 text-slate-600 border-slate-200"
+                              }`}>
+                                {t(c.priority)}
+                              </span>
+                            </td>
+
+                            <td className="py-2.5 px-2 whitespace-nowrap">
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadge}`}>
+                                {t(displayStatus)}
+                              </span>
+                            </td>
+
+                            <td className="py-2.5 px-2 whitespace-nowrap text-slate-400 text-[11px]">
+                              {formatDate(c.createdAt, {
+                                day: "numeric",
+                                month: "short",
+                              })}
+                            </td>
+
+                            <td className="py-2.5 px-2 text-right whitespace-nowrap">
+                              <Link
+                                to={`/government/complaints?id=${c._id}`}
+                                className="inline-flex h-6 w-6 rounded-full border border-slate-200 items-center justify-center text-slate-400 hover:text-blue-600 hover:border-blue-300 transition"
+                                title={t("View details")}
+                              >
+                                <ChevronRight className="h-3.5 w-3.5" />
+                              </Link>                            </td>
                           </tr>
                         );
                       })
@@ -461,6 +859,23 @@ export function GovernmentDashboard() {
                 {urgentCount > 0 && (
                   <span className="rounded-full bg-rose-50 border border-rose-200 px-2 py-0.5 text-[10px] font-bold text-rose-700">
                     {urgentCount} Urgent
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0 flex flex-col">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                <div className="flex items-center gap-1.5 text-slate-900 font-bold text-sm">
+                  <AlertTriangle className="h-4 w-4 text-amber-500" />
+                  <h4>{t("Needs Attention")}</h4>
+                </div>
+                {allNeedsAttention.length > 0 && (
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold border shadow-2xs ${
+                      urgentCount > 0
+                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                        : "bg-amber-50 text-amber-800 border-amber-200"
+                    }`}
+                  >
+                    {urgentCount > 0
+                      ? t("{{count}} Urgent", { count: formatNumber(urgentCount) })
+                      : t("{{count}} Action Needed", { count: formatNumber(allNeedsAttention.length) })}
                   </span>
                 )}
               </div>
@@ -543,6 +958,54 @@ export function GovernmentDashboard() {
                           <span className="font-normal text-slate-400">({seg.pct}%)</span>
                         </span>
                       </button>
+              {needsAttention.length === 0 ? (
+                <div className="py-6 text-center space-y-1 text-slate-400">
+                  <CheckCircle2 className="h-7 w-7 mx-auto text-emerald-500/80" />
+                  <p className="text-xs font-medium text-slate-700">{t("Queue is clear")}</p>
+                  <p className="text-[11px]">{t("No urgent issues currently flagged.")}</p>
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {needsAttention.map((c) => {
+                    const img = c.image || c.imageUrl;
+                    return (
+                      <Link
+                        key={c._id}
+                        to={`/government/complaints?id=${c._id}`}
+                        className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-slate-50 transition border border-transparent hover:border-slate-100 group"
+                      >
+                        {img ? (
+                          <img
+                            src={img}
+                            alt=""
+                            className="h-8 w-8 rounded-lg object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="h-8 w-8 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0">
+                            <ImageIcon className="h-3.5 w-3.5" />
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="font-mono text-[10px] text-slate-400">
+                              {c.complaintNumber || `#GRV-${c._id.slice(-5).toUpperCase()}`}
+                            </span>
+                            <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded border ${
+                              c.priority === "Critical"
+                                ? "bg-rose-100 text-rose-800 border-rose-200"
+                                : c.priority === "High"
+                                ? "bg-orange-100 text-orange-800 border-orange-200"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}>
+                              {t(c.priority)}
+                            </span>
+                          </div>
+                          <p className="font-semibold text-slate-800 truncate text-xs group-hover:text-blue-600 transition-colors">
+                            {c.title}
+                          </p>
+                          <p className="text-slate-400 text-[10px] truncate">{c.location}</p>
+                        </div>
+                      </Link>
                     );
                   })}
                 </div>
@@ -564,6 +1027,30 @@ export function GovernmentDashboard() {
             <Link
               to="/government/complaints"
               className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-blue-300 hover:shadow-xs px-4 py-3.5 transition group"
+        {/* 4. FULL-WIDTH BALANCED RECENT ACTIVITY */}
+        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs space-y-3 w-full min-w-0">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+            <h4 className="text-sm font-bold text-slate-900">{t("Recent Activity")}</h4>
+            <Link to="/government/complaints" className="text-xs font-semibold text-blue-600 hover:underline">
+              {t("View All")}
+            </Link>
+          </div>
+
+          {recentActivities.length === 0 ? (
+            <div className="py-6 text-center space-y-1 text-slate-400">
+              <Clock className="h-7 w-7 mx-auto text-slate-300" />
+              <p className="text-xs font-medium text-slate-700">{t("No activity yet")}</p>
+              <p className="text-[11px]">{t("Grievance actions will log here.")}</p>
+            </div>
+          ) : (
+            <div
+              className={`grid gap-3 ${
+                recentActivities.length <= 1
+                  ? "grid-cols-1"
+                  : recentActivities.length === 2
+                  ? "grid-cols-1 md:grid-cols-2"
+                  : "grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+              }`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
@@ -631,6 +1118,29 @@ export function GovernmentDashboard() {
               <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-blue-600 group-hover:translate-x-0.5 transition shrink-0" />
             </Link>
           </div>
+                  <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${getActivityDot(act.status)}`} />
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono font-bold text-blue-700 text-[11px] group-hover:underline">
+                        {act.code}
+                      </span>
+                      <span className="text-[10px] text-slate-400 shrink-0">
+                        {act.timestamp
+                          ? formatDate(act.timestamp, { day: "numeric", month: "short" })
+                          : t("Recent")}
+                      </span>
+                    </div>
+                    <p className="font-semibold text-slate-900 truncate leading-snug">
+                      {act.eventTitle}
+                    </p>
+                    <p className="text-[10px] text-slate-500 truncate">
+                      {act.complaintTitle} • {act.location}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </div>
     </GovernmentLayout>

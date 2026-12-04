@@ -38,7 +38,7 @@ import streetLightImg from "../../assets/issues/street-light.jpg";
 
 export function CitizenDashboard() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatDate, formatDateTime, formatNumber } = useLanguage();
   const [stats, setStats] = useState({
     totalComplaints: 0,
     pending: 0,
@@ -196,12 +196,13 @@ export function CitizenDashboard() {
 
   // Time-based greeting & user first name
   const hour = new Date().getHours();
-  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greetingKey = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const greeting = t(greetingKey);
   const firstName = user?.name
     ? user.name.replace(/\s*\(Citizen\)/i, "").trim().split(" ")[0]
     : user?.email
     ? user.email.split("@")[0]
-    : "Citizen";
+    : t("Citizen");
 
   // 4 Core Common Issues matching the 4-column layout in the screenshot
   const commonIssues = [
@@ -348,7 +349,7 @@ export function CitizenDashboard() {
           <div className="hidden lg:flex items-start gap-3 bg-white/85 backdrop-blur-md rounded-2xl p-4 shadow-sm border border-white/60 max-w-xs absolute right-8 z-10">
             <span className="text-3xl font-serif text-slate-300 leading-none select-none">“</span>
             <p className="text-xs text-slate-600 font-medium italic leading-relaxed pt-1">
-              Cleaner cities today, brighter tomorrows.
+              {t("Cleaner cities today, brighter tomorrows.")}
             </p>
           </div>
         </div>
@@ -362,14 +363,14 @@ export function CitizenDashboard() {
             {unreadNotices.length > 1 && (
               <div className="flex items-center justify-between px-1">
                 <span className="text-xs font-semibold text-slate-500">
-                  {unreadNotices.length} Unread Civic Notices
+                  {t("{{count}} Unread Civic Notices", { count: formatNumber(unreadNotices.length) })}
                 </span>
                 <button
                   type="button"
                   onClick={handleMarkAllNoticesRead}
                   className="text-xs font-medium text-blue-600 hover:text-blue-800 hover:underline cursor-pointer"
                 >
-                  Mark all notices as read
+                  {t("Mark all notices as read")}
                 </button>
               </div>
             )}
@@ -392,18 +393,18 @@ export function CitizenDashboard() {
                       <div className="min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-900 border border-amber-200">
-                            Civic Notice
+                            {t("Civic Notice")}
                           </span>
                           <span className="text-[11px] text-slate-400">
                             {notice.createdAt
-                              ? new Date(notice.createdAt).toLocaleDateString("en-GB", {
+                              ? formatDateTime(notice.createdAt, {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 })
-                              : "Recent"}
+                              : t("Recent")}
                           </span>
                         </div>
                         <h3 className="text-sm font-bold text-slate-900 leading-snug">
@@ -420,10 +421,10 @@ export function CitizenDashboard() {
                         type="button"
                         onClick={() => handleMarkNoticeRead(notice._id)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition hover:border-slate-400 cursor-pointer active:scale-95"
-                        title="Mark notice as read and dismiss from dashboard"
+                        title={t("Mark notice as read and dismiss from dashboard")}
                       >
                         <Check className="h-3.5 w-3.5 text-emerald-600" />
-                        <span>Mark as Read</span>
+                        <span>{t("Mark as Read")}</span>
                       </button>
                     </div>
                   </div>
@@ -444,12 +445,12 @@ export function CitizenDashboard() {
                 <FileText className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-2xl font-bold text-slate-900 leading-tight">{stats.totalComplaints}</p>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(stats.totalComplaints)}</p>
                 <p className="text-[11px] text-slate-400 font-medium">{t("Total Complaints")}</p>
               </div>
             </div>
             <span className="text-[11px] font-semibold text-slate-400">
-              {stats.totalComplaints > 0 ? "Live" : "No Data"}
+              {stats.totalComplaints > 0 ? t("Live") : t("No Data")}
             </span>
           </div>
 
@@ -460,12 +461,12 @@ export function CitizenDashboard() {
                 <Clock className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-2xl font-bold text-slate-900 leading-tight">{stats.pending}</p>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(stats.pending)}</p>
                 <p className="text-[11px] text-slate-400 font-medium">{t("Pending")}</p>
               </div>
             </div>
             <span className="text-[11px] font-semibold text-amber-600">
-              {stats.totalComplaints > 0 ? `${Math.round((stats.pending / stats.totalComplaints) * 100)}%` : "0%"}
+              {stats.totalComplaints > 0 ? `${formatNumber(Math.round((stats.pending / stats.totalComplaints) * 100))}%` : "0%"}
             </span>
           </div>
 
@@ -476,12 +477,12 @@ export function CitizenDashboard() {
                 <RotateCw className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-2xl font-bold text-slate-900 leading-tight">{stats.assigned}</p>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(stats.assigned)}</p>
                 <p className="text-[11px] text-slate-400 font-medium">{t("In Progress")}</p>
               </div>
             </div>
             <span className="text-[11px] font-semibold text-blue-600">
-              {stats.totalComplaints > 0 ? `${Math.round((stats.assigned / stats.totalComplaints) * 100)}%` : "0%"}
+              {stats.totalComplaints > 0 ? `${formatNumber(Math.round((stats.assigned / stats.totalComplaints) * 100))}%` : "0%"}
             </span>
           </div>
 
@@ -492,12 +493,12 @@ export function CitizenDashboard() {
                 <CheckCircle2 className="h-5 w-5" />
               </span>
               <div>
-                <p className="text-2xl font-bold text-slate-900 leading-tight">{stats.resolved}</p>
+                <p className="text-2xl font-bold text-slate-900 leading-tight">{formatNumber(stats.resolved)}</p>
                 <p className="text-[11px] text-slate-400 font-medium">{t("Resolved")}</p>
               </div>
             </div>
             <span className="text-[11px] font-semibold text-emerald-600">
-              {stats.totalComplaints > 0 ? `${Math.round((stats.resolved / stats.totalComplaints) * 100)}%` : "0%"}
+              {stats.totalComplaints > 0 ? `${formatNumber(Math.round((stats.resolved / stats.totalComplaints) * 100))}%` : "0%"}
             </span>
           </div>
         </div>
@@ -533,7 +534,7 @@ export function CitizenDashboard() {
                   {/* Photo */}
                   <img
                     src={issue.image}
-                    alt={issue.title}
+                    alt={t(issue.title)}
                     loading="lazy"
                     className="absolute inset-0 h-full w-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90 group-hover:opacity-100"
                   />
@@ -545,10 +546,10 @@ export function CitizenDashboard() {
                   <div className="relative z-10 bg-black/60 backdrop-blur-md rounded-xl p-2 flex items-center justify-between text-white border border-white/15 shadow-xs">
                     <div className="leading-tight min-w-0 pr-1">
                       <div className="text-[11px] font-bold text-white leading-tight">
-                        {issue.line1}
+                        {t(issue.line1)}
                       </div>
                       <div className="text-[11px] font-bold text-white leading-tight">
-                        {issue.line2}
+                        {t(issue.line2)}
                       </div>
                     </div>
                     <span className="h-5 w-5 rounded-full bg-white/20 flex items-center justify-center shrink-0 ml-1 group-hover:bg-blue-600 transition-colors">
@@ -565,10 +566,10 @@ export function CitizenDashboard() {
             <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
               <div>
                 <h2 className="text-sm font-bold text-slate-900">
-                  {t("title_my_recent_grievances", "My Recent Grievances")} ({allComplaints.length})
+                  {t("title_my_recent_grievances", "My Recent Grievances")} ({formatNumber(allComplaints.length)})
                 </h2>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Track status and updates on your submitted issues
+                  {t("Track status and updates on your submitted issues")}
                 </p>
               </div>
               <Link
@@ -633,10 +634,10 @@ export function CitizenDashboard() {
                               </span>
                             </div>
                             <div className="flex items-center gap-2 text-[11px] text-slate-500">
-                              <span className="truncate max-w-[160px]">{deptLabel}</span>
+                              <span className="truncate max-w-[160px]">{t(deptLabel)}</span>
                               <span className="text-slate-300">•</span>
                               <span className="whitespace-nowrap text-slate-400">
-                                {new Date(comp.createdAt).toLocaleDateString("en-GB", {
+                                {formatDate(comp.createdAt, {
                                   day: "numeric",
                                   month: "short",
                                   year: "numeric",
@@ -648,7 +649,7 @@ export function CitizenDashboard() {
 
                         <div className="flex items-center gap-2 shrink-0">
                           <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-semibold border ${statusBadge}`}>
-                            {displayStatus}
+                            {t(displayStatus)}
                           </span>
                           <span className="inline-flex h-6 w-6 rounded-full border border-slate-200 bg-white items-center justify-center text-slate-400 group-hover:border-blue-300 group-hover:text-blue-600 transition-colors">
                             <ChevronRight className="h-3.5 w-3.5" />
@@ -660,25 +661,25 @@ export function CitizenDashboard() {
                 </div>
 
                 <div className="mt-auto pt-2 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                  <span>Showing {Math.min(allComplaints.length, 3)} of {allComplaints.length} active</span>
+                  <span>{t("Showing {{shown}} of {{total}} active", { shown: formatNumber(Math.min(allComplaints.length, 3)), total: formatNumber(allComplaints.length) })}</span>
                   <Link
                     to="/citizen/raise"
                     className="inline-flex items-center gap-1 font-semibold text-blue-600 hover:text-blue-700 hover:underline"
                   >
                     <Plus className="h-3 w-3" />
-                    <span>Report another issue</span>
+                    <span>{t("Report another issue")}</span>
                   </Link>
                 </div>
               </>
             ) : (
               <div className="my-auto py-8 text-center text-slate-400 space-y-2">
                 <FileText className="h-8 w-8 mx-auto text-slate-300" />
-                <p className="text-xs font-medium text-slate-600">No grievances submitted yet</p>
-                <p className="text-[11px] text-slate-400">Report an issue to start tracking its resolution.</p>
+                <p className="text-xs font-medium text-slate-600">{t("No grievances submitted yet")}</p>
+                <p className="text-[11px] text-slate-400">{t("Report an issue to start tracking its resolution.")}</p>
                 <div className="pt-2">
                   <Button asChild size="sm" className="bg-[#0E1B38] hover:bg-[#162544] text-white text-xs h-8 px-4 rounded-lg">
                     <Link to="/citizen/raise">
-                      <Plus className="h-3 w-3 mr-1" /> Report Issue
+                      <Plus className="h-3 w-3 mr-1" /> {t("Report Issue")}
                     </Link>
                   </Button>
                 </div>
@@ -776,11 +777,11 @@ export function CitizenDashboard() {
                       <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
                       <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-500" />
                     </span>
-                    LIVE{announcementsList.length > 0 ? ` (${announcementsList.length})` : ""}
+                    {t("LIVE")}{announcementsList.length > 0 ? ` (${formatNumber(announcementsList.length)})` : ""}
                   </span>
                 </div>
                 <p className="text-xs text-slate-400 mt-0.5">
-                  Official municipal advisories &amp; area alerts
+                  {t("Official municipal advisories & area alerts")}
                 </p>
               </div>
               {announcementsList.length > 0 && (
@@ -837,13 +838,13 @@ export function CitizenDashboard() {
                               <span
                                 className={`inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${style.badge}`}
                               >
-                                {item.category || "Notice"}
+                                {t(item.category || "Notice")}
                               </span>
                               {item.priority && (
                                 <span
                                   className={`inline-block rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${priorityBadge}`}
                                 >
-                                  {item.priority}
+                                  {t(item.priority)}
                                 </span>
                               )}
                             </div>
@@ -862,16 +863,16 @@ export function CitizenDashboard() {
                               <span className="inline-flex items-center gap-1">
                                 <Clock className="h-3 w-3" />
                                 {item.createdAt
-                                  ? new Date(item.createdAt).toLocaleDateString("en-GB", {
+                                  ? formatDate(item.createdAt, {
                                       day: "numeric",
                                       month: "short",
                                       year: "numeric",
                                     })
-                                  : "Recently"}
+                                  : t("Recently")}
                               </span>
                               <span className="inline-flex items-center gap-1">
                                 <MapPin className="h-3 w-3" />
-                                {item.targetDepartmentName || item.targetWard || "All Municipal Wards"}
+                                {item.targetDepartmentName ? t(item.targetDepartmentName) : item.targetWard || t("All Municipal Wards")}
                               </span>
                             </div>
                           </div>
@@ -902,7 +903,7 @@ export function CitizenDashboard() {
                   </span>
                   <div>
                     <span className="text-[10px] font-semibold text-slate-400 uppercase">
-                      {selectedAnnouncement.category || "Civic Advisory"}
+                      {t(selectedAnnouncement.category || "Civic Advisory")}
                     </span>
                     <h3 className="text-sm font-bold text-slate-900 mt-0.5 leading-snug">
                       {selectedAnnouncement.title}
@@ -926,22 +927,22 @@ export function CitizenDashboard() {
 
                 <div className="grid grid-cols-2 gap-3 text-xs">
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                    <span className="text-[10px] font-medium text-slate-400 block">Target Area</span>
+                    <span className="text-[10px] font-medium text-slate-400 block">{t("Target Area")}</span>
                     <span className="font-semibold text-slate-800 mt-0.5 block">
-                      {selectedAnnouncement.targetWard || "All Municipal Wards"}
+                      {selectedAnnouncement.targetWard || t("All Municipal Wards")}
                     </span>
                   </div>
 
                   <div className="p-2.5 rounded-lg bg-slate-50 border border-slate-100">
-                    <span className="text-[10px] font-medium text-slate-400 block">Date Issued</span>
+                    <span className="text-[10px] font-medium text-slate-400 block">{t("Date Issued")}</span>
                     <span className="font-semibold text-slate-800 mt-0.5 block">
                       {selectedAnnouncement.createdAt
-                        ? new Date(selectedAnnouncement.createdAt).toLocaleDateString("en-GB", {
+                        ? formatDate(selectedAnnouncement.createdAt, {
                             day: "numeric",
                             month: "short",
                             year: "numeric",
                           })
-                        : "Recently"}
+                        : t("Recently")}
                     </span>
                   </div>
                 </div>
@@ -952,7 +953,7 @@ export function CitizenDashboard() {
                   onClick={() => setSelectedAnnouncement(null)}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white font-medium text-xs rounded-lg h-8 px-4 cursor-pointer"
                 >
-                  Close Notice
+                  {t("Close Notice")}
                 </Button>
               </div>
             </div>
@@ -972,10 +973,10 @@ export function CitizenDashboard() {
                   </span>
                   <div>
                     <h3 className="text-base font-bold text-slate-900">
-                      Civic Announcements &amp; Public Notices
+                      {t("Civic Announcements & Public Notices")}
                     </h3>
                     <p className="text-xs text-slate-400">
-                      Official notices published by municipal authorities.
+                      {t("Official notices published by municipal authorities.")}
                     </p>
                   </div>
                 </div>
@@ -997,16 +998,16 @@ export function CitizenDashboard() {
                   >
                     <div className="flex items-center justify-between">
                       <span className="text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded border border-slate-200">
-                        {ann.category}
+                        {t(ann.category)}
                       </span>
                       <span className="text-[11px] text-slate-400">
                         {ann.createdAt
-                          ? new Date(ann.createdAt).toLocaleDateString("en-GB", {
+                          ? formatDate(ann.createdAt, {
                               day: "numeric",
                               month: "short",
                               year: "numeric",
                             })
-                          : "Recently"}
+                          : t("Recently")}
                       </span>
                     </div>
 
@@ -1017,7 +1018,7 @@ export function CitizenDashboard() {
 
                     {ann.targetWard && (
                       <span className="text-[10px] text-slate-400 font-medium block pt-0.5">
-                        📍 Target Area: {ann.targetWard}
+                        📍 {t("Target Area")}: {ann.targetWard}
                       </span>
                     )}
                   </div>
@@ -1029,7 +1030,7 @@ export function CitizenDashboard() {
                   onClick={() => setShowAllAnnouncementsModal(false)}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white font-medium text-xs rounded-lg h-8 px-4 cursor-pointer"
                 >
-                  Close
+                  {t("Close")}
                 </Button>
               </div>
             </div>

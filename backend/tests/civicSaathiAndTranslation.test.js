@@ -20,6 +20,7 @@ const {
   translateText,
   translateComplaint,
 } = require("../utils/translationService");
+const { resolveRequestLanguage, localizeApiResponse } = require("../lib/nextAdapter");
 
 test("Intent & Category Classification for Municipal Services", () => {
   const road = classifyIssue("There is a severe pothole crater on MG Road");
@@ -158,4 +159,24 @@ test("Role intent routers classify Officer & Admin prompts distinctly without ov
   assert.equal(detectAdminIntent("Draft SLA directive for Water Supply"), "admin_directive");
   assert.equal(ALLOWED_MODES_BY_ROLE.officer.has("admin_directive"), false);
   assert.equal(ALLOWED_MODES_BY_ROLE.citizen.has("officer_notice"), false);
+});
+
+test("nextAdapter resolves x-app-language and localizes API responses non-destructively across languages", async () => {
+  const mkReq = (hdrs) => ({ headers: { get: (k) => hdrs[k.toLowerCase()] || null } });
+  assert.equal(resolveRequestLanguage(mkReq({ "x-app-language": "hi" })), "hi");
+  assert.equal(resolveRequestLanguage(mkReq({ "x-app-language": "pa-IN" })), "pa");
+  assert.equal(resolveRequestLanguage(mkReq({ "accept-language": "ta-IN,ta;q=0.9" })), "ta");
+  assert.equal(resolveRequestLanguage(mkReq({ "x-app-language": "unknown" })), "en");
+
+  const apiErr = { message: "All notifications marked as read" };
+  const hiErr = await localizeApiResponse(apiErr, "hi", "/api/notifications/read-all");
+  assert.ok(hiErr.message && hiErr.message !== apiErr.message);
+  assert.equal(hiErr.originalMessage, "All notifications marked as read");
+  assert.equal(apiErr.message, "All notifications marked as read");
+
+  const origNotifications = [{ _id: "n1", title: "Complaint Assigned", message: "Your complaint has been resolved" }];
+  const hiNotes = await localizeApiResponse(origNotifications, "hi", "/api/notifications");
+  assert.equal(hiNotes[0].originalMessage, "Your complaint has been resolved");
+  assert.ok(hiNotes[0].message !== "Your complaint has been resolved");
+  assert.equal(origNotifications[0].message, "Your complaint has been resolved");
 });

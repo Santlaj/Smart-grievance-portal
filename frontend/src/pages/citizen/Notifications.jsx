@@ -18,7 +18,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import notificationService from "../../services/notificationService";
 
 export function Notifications() {
-  const { t } = useLanguage();
+  const { t, formatDateTime, formatNumber } = useLanguage();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -37,7 +37,7 @@ export function Notifications() {
         setNotifications([]);
       }
     } catch (err) {
-      if (!quiet) toast.error("Could not load notifications");
+      if (!quiet) toast.error(t("Could not load notifications"));
       setNotifications([]);
     } finally {
       if (!quiet) setLoading(false);
@@ -109,9 +109,9 @@ export function Notifications() {
       await notificationService.markAllAsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
       window.dispatchEvent(new Event("notifications_updated"));
-      toast.success("All notifications marked as read");
+      toast.success(t("All notifications marked as read"));
     } catch {
-      toast.error("Failed to mark all as read");
+      toast.error(t("Failed to mark all as read"));
     } finally {
       setBusyAction(false);
     }
@@ -126,9 +126,9 @@ export function Notifications() {
         prev.map((n) => (n._id === notifId ? { ...n, isRead: true } : n))
       );
       window.dispatchEvent(new Event("notifications_updated"));
-      toast.success("Notification marked as read");
+      toast.success(t("Notification marked as read"));
     } catch {
-      toast.error("Failed to update status");
+      toast.error(t("Failed to update status"));
     }
   };
 
@@ -146,21 +146,21 @@ export function Notifications() {
           <div className="space-y-1">
             <div className="flex items-center gap-2.5">
               <h1 className="text-2xl font-black text-[#0B1736] tracking-tight">
-                Notifications
+                {t("Notifications")}
               </h1>
               {unreadCount > 0 ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
                   <span className="h-1.5 w-1.5 rounded-full bg-blue-600 animate-pulse" />
-                  {unreadCount} Unread
+                  {t("{{count}} Unread", { count: formatNumber(unreadCount) })}
                 </span>
               ) : (
                 <span className="inline-flex items-center rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                  All Caught Up
+                  {t("All Caught Up")}
                 </span>
               )}
             </div>
             <p className="text-xs text-slate-500">
-              Live complaint status updates, officer requests, and official municipal notices.
+              {t("Live complaint status updates, officer requests, and official municipal notices.")}
             </p>
           </div>
 
@@ -174,7 +174,7 @@ export function Notifications() {
                 className="h-9 rounded-xl text-xs font-bold gap-1.5"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                <span>Mark All Read</span>
+                <span>{t("Mark All Read")}</span>
               </Button>
             )}
 
@@ -183,10 +183,10 @@ export function Notifications() {
               size="sm"
               onClick={() => loadNotifications()}
               className="h-9 rounded-xl text-xs font-semibold gap-1.5 bg-white"
-              title="Refresh notifications"
+              title={t("Refresh notifications")}
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span>Refresh</span>
+              <span>{t("Refresh")}</span>
             </Button>
           </div>
         </div>
@@ -204,7 +204,7 @@ export function Notifications() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All Notifications ({notifications.length})
+              {t("All Notifications ({{count}})", { count: formatNumber(notifications.length) })}
             </button>
 
             <button
@@ -216,7 +216,7 @@ export function Notifications() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Unread ({unreadCount})
+              {t("Unread ({{count}})", { count: formatNumber(unreadCount) })}
             </button>
 
             <button
@@ -228,7 +228,7 @@ export function Notifications() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Grievance Progress
+              {t("Grievance Progress")}
             </button>
 
             <button
@@ -240,7 +240,7 @@ export function Notifications() {
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Official Civic Notices
+              {t("Official Civic Notices")}
             </button>
           </div>
 
@@ -251,7 +251,7 @@ export function Notifications() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search in notifications…"
+              placeholder={t("Search in notifications…")}
               className="h-9 w-full pl-9 pr-8 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
             />
             {searchQuery && (
@@ -270,7 +270,7 @@ export function Notifications() {
         {loading ? (
           <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-500 space-y-3">
             <RefreshCw className="h-8 w-8 animate-spin mx-auto text-blue-600" />
-            <p className="text-sm font-bold">Loading your notifications…</p>
+            <p className="text-sm font-bold">{t("Loading your notifications…")}</p>
           </div>
         ) : filteredNotifications.length === 0 ? (
           <div className="rounded-3xl border border-slate-200 bg-white p-12 text-center text-slate-400 space-y-3 shadow-card">
@@ -278,13 +278,13 @@ export function Notifications() {
               <Inbox className="h-8 w-8" />
             </span>
             <div>
-              <p className="text-base font-bold text-slate-700">No notifications found</p>
+              <p className="text-base font-bold text-slate-700">{t("No notifications found")}</p>
               <p className="text-xs text-slate-400 max-w-sm mx-auto mt-1 leading-relaxed">
                 {searchQuery
-                  ? `No updates matching "${searchQuery}". Clear your search query to see other notifications.`
+                  ? t('No updates matching "{{query}}". Clear your search query to see other notifications.', { query: searchQuery })
                   : activeTab === "unread"
-                  ? "Great job! You have read all notifications. No pending unread items."
-                  : "You will receive updates here as soon as municipal departments take action on your complaints."}
+                  ? t("Great job! You have read all notifications. No pending unread items.")
+                  : t("You will receive updates here as soon as municipal departments take action on your complaints.")}
               </p>
             </div>
           </div>
@@ -335,12 +335,12 @@ export function Notifications() {
                                 : "bg-blue-50 text-blue-800 border border-blue-200"
                             }`}
                           >
-                            {isNotice ? "Official Civic Notice" : "Complaint Update"}
+                            {isNotice ? t("Official Civic Notice") : t("Complaint Update")}
                           </span>
                           {!n.isRead && (
                             <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">
                               <span className="h-1.5 w-1.5 rounded-full bg-blue-600" />
-                              Unread
+                              {t("Unread")}
                             </span>
                           )}
                         </div>
@@ -348,14 +348,14 @@ export function Notifications() {
                         <span className="text-xs text-slate-400 font-medium flex items-center gap-1.5">
                           <Clock className="h-3.5 w-3.5" />
                           {n.createdAt
-                            ? new Date(n.createdAt).toLocaleDateString("en-IN", {
+                            ? formatDateTime(n.createdAt, {
                                 weekday: "short",
                                 day: "numeric",
                                 month: "short",
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })
-                            : "Just now"}
+                            : t("Just now")}
                         </span>
                       </div>
 
@@ -376,7 +376,7 @@ export function Notifications() {
                             to={`/citizen/track?search=${encodeURIComponent(grvNumber)}`}
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline transition"
                           >
-                            <span>Track Status of #{grvNumber}</span>
+                            <span>{t("Track Status of #{{id}}", { id: grvNumber })}</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
                         ) : (
@@ -384,7 +384,7 @@ export function Notifications() {
                             to="/citizen/complaints"
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 hover:underline transition"
                           >
-                            <span>View All Grievances</span>
+                            <span>{t("View All Grievances")}</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </Link>
                         )}
@@ -396,7 +396,7 @@ export function Notifications() {
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-blue-700 bg-slate-100 hover:bg-blue-50 px-3 py-1 rounded-xl transition cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5" />
-                            <span>Mark as read</span>
+                            <span>{t("Mark as read")}</span>
                           </button>
                         )}
                       </div>

@@ -3,7 +3,7 @@ import { Globe, ChevronDown, Check } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 
 export function LanguageSelector({ variant = "default", isCompact: isCompactProp = false, className = "" }) {
-  const { language, setLanguage, languages, currentLanguage } = useLanguage();
+  const { language, setLanguage, languages, currentLanguage, t } = useLanguage();
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -38,7 +38,7 @@ export function LanguageSelector({ variant = "default", isCompact: isCompactProp
         }`}
         aria-haspopup="true"
         aria-expanded={isOpen}
-        title="Select Language / भाषा चुनें"
+        title={t("Select Language")}
       >
         <Globe className={`h-3.5 w-3.5 ${isDark ? "text-purple-300" : "text-primary"}`} />
         <span className="font-medium notranslate" translate="no">{currentLanguage.flag}</span>
@@ -58,7 +58,7 @@ export function LanguageSelector({ variant = "default", isCompact: isCompactProp
         >
           <div className="px-3 py-1.5 border-b border-slate-100 mb-1">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-600">
-              Select Language / भाषा
+              {t("Select Language")}
             </p>
           </div>
           <div className="max-h-72 overflow-y-auto py-0.5 space-y-0.5">

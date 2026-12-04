@@ -120,7 +120,7 @@ export function CitizenSettings() {
       updateUser(saved);
       toast.success(t("msg_settings_saved", "Notification preferences saved"));
     } catch {
-      toast.error("Saved locally, failed to sync notification settings to server");
+      toast.error(t("Saved locally, failed to sync notification settings to server"));
     }
   };
 
@@ -133,7 +133,7 @@ export function CitizenSettings() {
       updateUser(saved);
       toast.success(t("msg_settings_saved", "Privacy settings updated"));
     } catch {
-      toast.error("Saved locally, failed to sync privacy settings to server");
+      toast.error(t("Saved locally, failed to sync privacy settings to server"));
     }
   };
 
@@ -208,7 +208,7 @@ export function CitizenSettings() {
       downloadAnchor.remove();
       toast.success(t("msg_export_success", "Account & grievance archive exported successfully"));
     } catch {
-      toast.error("Failed to export live account archive");
+      toast.error(t("Failed to export live account archive"));
     }
   };
 

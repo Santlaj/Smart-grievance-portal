@@ -5,8 +5,10 @@ import { Button } from "../ui/Button";
 import { Input, Label } from "../ui/Input";
 import adminService from "../../services/adminService";
 import departmentService from "../../services/departmentService";
+import { useLanguage } from "../../context/LanguageContext";
 
 export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onCreated }) {
+  const { t } = useLanguage();
   const [departments, setDepartments] = useState([]);
   const [deptError, setDeptError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -49,7 +51,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
       })
       .catch((err) => {
         if (!active) return;
-        setDeptError(err.response?.data?.message || "Could not load departments from server.");
+        setDeptError(err.response?.data?.message || t("err_load_depts_server", "Could not load departments from server."));
       });
 
     return () => {
@@ -67,11 +69,11 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
     e.preventDefault();
 
     if (!form.name.trim() || !form.email.trim() || !form.password) {
-      toast.error("Please enter officer name, email, and password.");
+      toast.error(t("err_officer_fields_required", "Please enter officer name, email, and password."));
       return;
     }
     if (form.password.length < 6) {
-      toast.error("Password must be at least 6 characters.");
+      toast.error(t("err_pw_min_len", "Password must be at least 6 characters."));
       return;
     }
 
@@ -86,7 +88,13 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         address: form.address.trim(),
       });
 
-      toast.success(`Officer ${form.name.trim()} added to ${form.department}.`);
+      toast.success(
+        t(
+          "msg_officer_added",
+          { name: form.name.trim(), dept: t(form.department) },
+          "Officer {{name}} added to {{dept}}."
+        )
+      );
       setForm({
         name: "",
         email: "",
@@ -99,7 +107,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
       if (onCreated) await onCreated();
       if (onClose) onClose();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Could not add officer.");
+      toast.error(err.response?.data?.message || err.message || t("err_add_officer_fail", "Could not add officer."));
     } finally {
       setSaving(false);
     }
@@ -114,10 +122,10 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
           </span>
           <div>
             <h2 className="text-sm font-bold text-slate-900">
-              Add Officer
+              {t("Add Officer")}
             </h2>
             <p className="text-xs text-slate-500">
-              Create an officer account and assign a department.
+              {t("add_officer_desc", "Create an officer account and assign a department.")}
             </p>
           </div>
         </div>
@@ -127,7 +135,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             type="button"
             onClick={onClose}
             className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
-            aria-label="Close add officer form"
+            aria-label={t("Close add officer form")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -136,20 +144,20 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
 
       <form autoComplete="off" onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
         <div>
-          <Label className="text-slate-700">Full Name *</Label>
+          <Label className="text-slate-700">{t("label_full_name", "Full Name")} *</Label>
           <Input
             required
             name="officer_full_name"
             autoComplete="off"
             value={form.name}
             onChange={updateField("name")}
-            placeholder="Officer name"
+            placeholder={t("Officer name")}
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
 
         <div>
-          <Label className="text-slate-700">Official Email *</Label>
+          <Label className="text-slate-700">{t("Official Email")} *</Label>
           <Input
             required
             type="email"
@@ -163,7 +171,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         </div>
 
         <div>
-          <Label className="text-slate-700">Password *</Label>
+          <Label className="text-slate-700">{t("auth_password", "Password")} *</Label>
           <Input
             required
             type="password"
@@ -172,13 +180,13 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             minLength={6}
             value={form.password}
             onChange={updateField("password")}
-            placeholder="Minimum 6 characters"
+            placeholder={t("Minimum 6 characters")}
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
 
         <div>
-          <Label className="text-slate-700">Department *</Label>
+          <Label className="text-slate-700">{t("Department")} *</Label>
           <select
             required
             disabled={departments.length === 0}
@@ -187,11 +195,11 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             className="mt-1 h-10 w-full rounded-xl border border-input bg-card px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-blue-600 disabled:opacity-60"
           >
             {departments.length === 0 ? (
-              <option value="">{deptError ? "Failed to load departments" : "Loading departments…"}</option>
+              <option value="">{deptError ? t("Failed to load departments") : t("Loading departments…")}</option>
             ) : (
               departments.map((deptName) => (
                 <option key={deptName} value={deptName}>
-                  {deptName}
+                  {t(deptName)}
                 </option>
               ))
             )}
@@ -200,25 +208,25 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
         </div>
 
         <div>
-          <Label className="text-slate-700">Phone Number</Label>
+          <Label className="text-slate-700">{t("label_phone_number", "Phone Number")}</Label>
           <Input
             name="officer_contact_phone"
             autoComplete="off"
             value={form.phone}
             onChange={updateField("phone")}
-            placeholder="Contact number"
+            placeholder={t("Contact number")}
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
 
         <div>
-          <Label className="text-slate-700">Office Location / Ward</Label>
+          <Label className="text-slate-700">{t("Office Location / Ward")}</Label>
           <Input
             name="officer_office_ward"
             autoComplete="off"
             value={form.address}
             onChange={updateField("address")}
-            placeholder="Office address or ward"
+            placeholder={t("Office address or ward")}
             className="mt-1 h-10 rounded-xl text-xs"
           />
         </div>
@@ -232,7 +240,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
               onClick={onClose}
               className="rounded-xl text-xs font-bold"
             >
-              Cancel
+              {t("btn_cancel", "Cancel")}
             </Button>
           )}
           <Button
@@ -241,7 +249,7 @@ export function AddOfficerSection({ isOpen, initialDepartment = "", onClose, onC
             disabled={saving}
             className="bg-[#0E1B38] hover:bg-[#162544] text-white rounded-xl text-xs font-bold px-5"
           >
-            {saving ? "Adding Officer..." : "Add Officer"}
+            {saving ? t("Adding Officer...") : t("Add Officer")}
           </Button>
         </div>
       </form>

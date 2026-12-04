@@ -1,13 +1,13 @@
 [
   {
-    "_id": "comp_1796235278784",
-    "complaintNumber": "GRV712",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
+    "_id": "comp_1796376965835",
+    "complaintNumber": "GRV577",
+    "title": "Big pothole on main road",
+    "description": "Deep pothole causing traffic jam.",
     "originalLanguage": "en",
     "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
+    "translatedTitle": "Big pothole on main road",
+    "translatedDescription": "Deep pothole causing traffic jam.",
     "translations": {},
     "translationStatus": "original",
     "remarksTranslations": {},
@@ -17,205 +17,442 @@
       "departmentName": "Roads & Infrastructure"
     },
     "citizen": {
-      "_id": "660000000000000000000001",
-      "name": "Ramesh Sharma",
-      "email": "citizen@example.com"
+      "_id": "cit_merge_b_1796376965788",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
     },
-    "assignedOfficer": {
-      "_id": "660000000000000000000002",
-      "name": "Rajesh Sharma",
-      "email": "officer.roads@example.com"
+    "assignedOfficer": null,
+    "location": "Campus Link Road, Law Gate-1796376965831, Phagwara, Punjab, 144411",
+    "coordinates": {
+      "lat": 31.272,
+      "lng": 75.725
     },
-    "location": "Sector 14 Crossroad",
     "priority": "Medium",
-    "status": "Needs More Information",
+    "status": "Submitted — Awaiting Validation",
     "isClosed": false,
     "image": "",
     "evidenceAnalysis": {
       "imageIntegrity": "Missing Photo",
       "confidence": "Medium",
       "duplicateRisk": "Low",
-      "dHash": ""
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
     },
-    "aiFlag": "Needs More Information from Citizen",
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
     "authenticityScore": 50,
     "aiValidation": {
-      "isValidCivic": false,
+      "isValidCivic": true,
       "classificationConfidence": 95,
       "detectedCategory": "Roads & Infrastructure",
       "recommendedDepartment": "Roads Department",
       "imageRelevance": "Missing Photo",
       "authenticityScore": 50,
+      "imageClassification": null,
       "evidenceAnalysis": {
         "imageIntegrity": "Missing Photo",
         "confidence": "Medium",
         "duplicateRisk": "Low",
-        "dHash": ""
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
       },
       "duplicateProbability": 0,
       "isPossibleDuplicate": false,
       "matchingComplaints": [],
       "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
         "No photographic evidence provided; on-site physical verification required."
       ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-12-02T18:14:38.783Z"
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-04T09:36:05.835Z"
     },
     "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
       "No photographic evidence provided; on-site physical verification required."
     ],
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-12-02T18:14:38.784Z",
+        "timestamp": "2026-12-04T09:36:05.835Z",
         "description": "Citizen submitted grievance. Initial AI triage completed.",
         "completed": true
       },
       {
         "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-12-02T18:14:38.784Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
+        "timestamp": "2026-12-04T09:36:05.835Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
         "completed": true
       },
       {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-12-02T18:14:38.784Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T18:14:38.789Z",
-        "description": "done",
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-04T09:36:05.835Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
         "completed": false
       }
     ],
-    "createdAt": "2026-12-02T18:14:38.784Z",
-    "updatedAt": "2026-12-02T18:14:38.784Z",
-    "remarks": "done",
-    "moreInfoRequested": {
-      "requested": true,
-      "requestedAt": "2026-12-02T18:14:38.789Z",
-      "reason": "done"
-    }
+    "createdAt": "2026-12-04T09:36:05.835Z",
+    "updatedAt": "2026-12-04T09:36:05.835Z"
   },
   {
-    "_id": "comp_1796220874536",
-    "complaintNumber": "GRV702",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
+    "_id": "comp_1796376965828",
+    "complaintNumber": "GRV177",
+    "title": "water leakage",
+    "description": "Water leaking heavily from broken main line.",
     "originalLanguage": "en",
     "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
+    "translatedTitle": "water leakage",
+    "translatedDescription": "Water leaking heavily from broken main line.",
     "translations": {},
     "translationStatus": "original",
     "remarksTranslations": {},
-    "category": "Roads & Infrastructure",
+    "category": "Water Supply & Drainage",
     "department": {
-      "_id": "dept_roads___infrastructure",
-      "departmentName": "Roads & Infrastructure"
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
     },
     "citizen": {
-      "_id": "660000000000000000000001",
-      "name": "Ramesh Sharma",
-      "email": "citizen@example.com"
+      "_id": "cit_merge_a_1796376965788",
+      "name": "Citizen Alpha",
+      "email": "alpha.merge@example.com"
     },
-    "assignedOfficer": {
-      "_id": "660000000000000000000002",
-      "name": "Rajesh Sharma",
-      "email": "officer.roads@example.com"
-    },
-    "location": "Sector 14 Crossroad",
+    "assignedOfficer": null,
+    "location": "AutoMerge Gate-1796376965828, Phagwara",
     "priority": "Medium",
-    "status": "Needs More Information",
+    "status": "Submitted — Awaiting Validation",
     "isClosed": false,
     "image": "",
     "evidenceAnalysis": {
       "imageIntegrity": "Missing Photo",
       "confidence": "Medium",
       "duplicateRisk": "Low",
-      "dHash": ""
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
     },
-    "aiFlag": "Needs More Information from Citizen",
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
     "authenticityScore": 50,
     "aiValidation": {
-      "isValidCivic": false,
+      "isValidCivic": true,
       "classificationConfidence": 95,
-      "detectedCategory": "Roads & Infrastructure",
-      "recommendedDepartment": "Roads Department",
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
       "imageRelevance": "Missing Photo",
       "authenticityScore": 50,
+      "imageClassification": null,
       "evidenceAnalysis": {
         "imageIntegrity": "Missing Photo",
         "confidence": "Medium",
         "duplicateRisk": "Low",
-        "dHash": ""
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
       },
       "duplicateProbability": 0,
       "isPossibleDuplicate": false,
       "matchingComplaints": [],
       "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
         "No photographic evidence provided; on-site physical verification required."
       ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-12-02T14:14:34.536Z"
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-04T09:36:05.828Z"
     },
     "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
       "No photographic evidence provided; on-site physical verification required."
     ],
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-12-02T14:14:34.536Z",
+        "timestamp": "2026-12-04T09:36:05.828Z",
         "description": "Citizen submitted grievance. Initial AI triage completed.",
         "completed": true
       },
       {
         "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-12-02T14:14:34.536Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
+        "timestamp": "2026-12-04T09:36:05.828Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
         "completed": true
       },
       {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-12-02T14:14:34.536Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T14:14:34.539Z",
-        "description": "done",
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-04T09:36:05.828Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
         "completed": false
+      },
+      {
+        "title": "Auto-Merged GRV293 with GRV177",
+        "timestamp": "2026-12-04T09:36:05.830Z",
+        "description": "Citizen Beta submitted matching grievance GRV293 (\"Water pipeline broken\"). Auto-merged with GRV177.",
+        "completed": true
       }
     ],
-    "createdAt": "2026-12-02T14:14:34.536Z",
-    "updatedAt": "2026-12-02T14:14:34.536Z",
-    "remarks": "done",
-    "moreInfoRequested": {
-      "requested": true,
-      "requestedAt": "2026-12-02T14:14:34.539Z",
-      "reason": "done"
-    }
+    "createdAt": "2026-12-04T09:36:05.828Z",
+    "updatedAt": "2026-12-04T09:36:05.828Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796376965788",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV293",
+        "citizen": "cit_merge_b_1796376965788",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Water pipeline broken",
+        "description": "Pipeline burst and water leaking on the street.",
+        "submittedAt": "2026-12-04T09:36:05.830Z"
+      }
+    ]
   },
   {
-    "_id": "comp_1796218187987",
-    "complaintNumber": "GRV974",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
+    "_id": "comp_1796376965820",
+    "complaintNumber": "GRV964",
+    "title": "Water pipeline broken",
+    "description": "Main water pipeline broken near hostel gate causing flooding.",
     "originalLanguage": "en",
     "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
+    "translatedTitle": "Water pipeline broken",
+    "translatedDescription": "Main water pipeline broken near hostel gate causing flooding.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Water Supply & Drainage",
+    "department": {
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
+    },
+    "citizen": {
+      "_id": "cit_merge_b_1796376965788",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Law Gate Block-1796376965788, Phagwara",
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": true,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-04T09:36:05.819Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-04T09:36:05.820Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-04T09:36:05.820Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-04T09:36:05.820Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Merged into GRV964",
+        "timestamp": "2026-12-04T09:36:05.824Z",
+        "description": "Consolidated with primary grievance GRV964.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-04T09:36:05.820Z",
+    "updatedAt": "2026-12-04T09:36:05.820Z",
+    "isMerged": true,
+    "mergedInto": "comp_1796376965791",
+    "closedAt": "2026-12-04T09:36:05.824Z"
+  },
+  {
+    "_id": "comp_1796376965791",
+    "complaintNumber": "GRV964",
+    "title": "water leakage",
+    "description": "Continuous water leakage flooding the main road near hostel gate.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "water leakage",
+    "translatedDescription": "Continuous water leakage flooding the main road near hostel gate.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Water Supply & Drainage",
+    "department": {
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
+    },
+    "citizen": {
+      "_id": "cit_merge_a_1796376965788",
+      "name": "Citizen Alpha",
+      "email": "alpha.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Law Gate Block-1796376965788, Phagwara",
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-04T09:36:05.791Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-04T09:36:05.791Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-04T09:36:05.791Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-04T09:36:05.791Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Merged Duplicate Complaint (GRV865 → GRV964)",
+        "timestamp": "2026-12-04T09:36:05.824Z",
+        "description": "Admin merged duplicate grievance GRV865 (\"Water pipeline broken\") into GRV964. Both citizens can now track updates under GRV964.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-04T09:36:05.791Z",
+    "updatedAt": "2026-12-04T09:36:05.791Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796376965788",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV865",
+        "citizen": "cit_merge_b_1796376965788",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Water pipeline broken",
+        "description": "Main water pipeline broken near hostel gate causing flooding.",
+        "submittedAt": "2026-12-04T09:36:05.820Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796376965737",
+    "complaintNumber": "GRV932",
+    "title": "Bridge Approach Road Potholes 1796376965731",
+    "description": "Large deep potholes near the new bridge approach crossroad",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Bridge Approach Road Potholes 1796376965731",
+    "translatedDescription": "Large deep potholes near the new bridge approach crossroad",
     "translations": {},
     "translationStatus": "original",
     "remarksTranslations": {},
@@ -234,92 +471,965 @@
       "name": "Rajesh Sharma",
       "email": "officer.roads@example.com"
     },
-    "location": "Sector 14 Crossroad",
-    "priority": "High",
-    "status": "Needs More Information",
+    "location": "Sector 89 Bridge Crossroad 1796376965731",
+    "priority": "Medium",
+    "status": "Rejected",
+    "isClosed": true,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "Rejected: Uploaded photo is an unrelated lantern illustration.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Roads & Infrastructure",
+      "recommendedDepartment": "Roads Department",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-04T09:36:05.737Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-04T09:36:05.737Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-04T09:36:05.737Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-04T09:36:05.737Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Officer Requested More Information",
+        "timestamp": "2026-12-04T09:36:05.742Z",
+        "description": "done",
+        "completed": false
+      },
+      {
+        "title": "Complaint Rejected & Closed",
+        "timestamp": "2026-12-04T09:36:05.744Z",
+        "description": "Uploaded photo is an unrelated lantern illustration.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-04T09:36:05.737Z",
+    "updatedAt": "2026-12-04T09:36:05.737Z",
+    "remarks": "Uploaded photo is an unrelated lantern illustration.",
+    "moreInfoRequested": {
+      "requested": true,
+      "requestedAt": "2026-12-04T09:36:05.742Z",
+      "reason": "done"
+    },
+    "closedAt": "2026-12-04T09:36:05.744Z",
+    "rejectionReason": "Uploaded photo is an unrelated lantern illustration."
+  },
+  {
+    "_id": "comp_1796322034440",
+    "complaintNumber": "GRV602",
+    "title": "Big pothole on main road",
+    "description": "Deep pothole causing traffic jam.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Big pothole on main road",
+    "translatedDescription": "Deep pothole causing traffic jam.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Roads & Infrastructure",
+    "department": {
+      "_id": "dept_roads___infrastructure",
+      "departmentName": "Roads & Infrastructure"
+    },
+    "citizen": {
+      "_id": "cit_merge_b_1796322034359",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Campus Link Road, Law Gate-1796322034427, Phagwara, Punjab, 144411",
+    "coordinates": {
+      "lat": 31.272,
+      "lng": 75.725
+    },
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
     "isClosed": false,
     "image": "",
     "evidenceAnalysis": {
       "imageIntegrity": "Missing Photo",
       "confidence": "Medium",
       "duplicateRisk": "Low",
-      "dHash": ""
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
     },
-    "aiFlag": "Needs More Information from Citizen",
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
     "authenticityScore": 50,
     "aiValidation": {
-      "isValidCivic": false,
+      "isValidCivic": true,
       "classificationConfidence": 95,
       "detectedCategory": "Roads & Infrastructure",
       "recommendedDepartment": "Roads Department",
       "imageRelevance": "Missing Photo",
       "authenticityScore": 50,
+      "imageClassification": null,
       "evidenceAnalysis": {
         "imageIntegrity": "Missing Photo",
         "confidence": "Medium",
         "duplicateRisk": "Low",
-        "dHash": ""
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
       },
       "duplicateProbability": 0,
       "isPossibleDuplicate": false,
       "matchingComplaints": [],
       "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
         "No photographic evidence provided; on-site physical verification required."
       ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-12-02T13:29:47.987Z"
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.440Z"
     },
     "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
       "No photographic evidence provided; on-site physical verification required."
     ],
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-12-02T13:29:47.988Z",
+        "timestamp": "2026-12-03T18:20:34.440Z",
         "description": "Citizen submitted grievance. Initial AI triage completed.",
         "completed": true
       },
       {
         "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-12-02T13:29:47.988Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
+        "timestamp": "2026-12-03T18:20:34.440Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
         "completed": true
       },
       {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-12-02T13:29:47.988Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T13:29:47.990Z",
-        "description": "done",
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-03T18:20:34.440Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
         "completed": false
       }
     ],
-    "createdAt": "2026-12-02T13:29:47.988Z",
-    "updatedAt": "2026-12-02T13:29:47.988Z",
-    "remarks": "done",
-    "moreInfoRequested": {
-      "requested": true,
-      "requestedAt": "2026-12-02T13:29:47.990Z",
-      "reason": "done"
-    }
+    "createdAt": "2026-12-03T18:20:34.440Z",
+    "updatedAt": "2026-12-03T18:20:34.440Z"
   },
   {
-    "_id": "comp_1794834513067",
-    "complaintNumber": "GRV869",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
+    "_id": "comp_1796322034437",
+    "complaintNumber": "GRV917",
+    "title": "Deep pothole near gate 3",
+    "description": "Large pothole blocking vehicles.",
     "originalLanguage": "en",
     "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
+    "translatedTitle": "Deep pothole near gate 3",
+    "translatedDescription": "Large pothole blocking vehicles.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Roads & Infrastructure",
+    "department": {
+      "_id": "dept_roads___infrastructure",
+      "departmentName": "Roads & Infrastructure"
+    },
+    "citizen": {
+      "_id": "cit_merge_b_1796322034359",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Campus Link Road, Law Gate-1796322034427, Phagwara, Punjab, 144411 — Near Gate 3",
+    "coordinates": {
+      "lat": 31.25641,
+      "lng": 75.70496
+    },
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 78,
+      "detectedCategory": "Roads & Infrastructure",
+      "recommendedDepartment": "Roads Department",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Roads Department with 78% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.436Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.437Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (78% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.437Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 78% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-03T18:20:34.437Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Auto-Merged GRV100 with GRV917",
+        "timestamp": "2026-12-04T09:36:05.834Z",
+        "description": "Citizen Beta submitted matching grievance GRV100 (\"Deep pothole near gate 3\"). Auto-merged with GRV917.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.437Z",
+    "updatedAt": "2026-12-03T18:20:34.437Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796376965788",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV100",
+        "citizen": "cit_merge_b_1796376965788",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Deep pothole near gate 3",
+        "description": "Large pothole blocking vehicles.",
+        "submittedAt": "2026-12-04T09:36:05.834Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796322034432",
+    "complaintNumber": "GRV987",
+    "title": "Broken footpath pavement",
+    "description": "Pedestrian footpath tiles are damaged near hostel gate.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Broken footpath pavement",
+    "translatedDescription": "Pedestrian footpath tiles are damaged near hostel gate.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Roads & Infrastructure",
+    "department": {
+      "_id": "dept_roads___infrastructure",
+      "departmentName": "Roads & Infrastructure"
+    },
+    "citizen": {
+      "_id": "cit_merge_b_1796322034359",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Campus Link Road, Law Gate-1796322034427, Phagwara, Punjab, 144411 — Near Gate 1",
+    "coordinates": {
+      "lat": 31.25641,
+      "lng": 75.70496
+    },
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Roads & Infrastructure",
+      "recommendedDepartment": "Roads Department",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.432Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.432Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.432Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-03T18:20:34.432Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Auto-Merged GRV659 with GRV987",
+        "timestamp": "2026-12-04T09:36:05.833Z",
+        "description": "Citizen Beta submitted matching grievance GRV659 (\"Broken footpath pavement\"). Auto-merged with GRV987.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.432Z",
+    "updatedAt": "2026-12-03T18:20:34.432Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796376965788",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV659",
+        "citizen": "cit_merge_b_1796376965788",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Broken footpath pavement",
+        "description": "Pedestrian footpath tiles are damaged near hostel gate.",
+        "submittedAt": "2026-12-04T09:36:05.833Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796322034428",
+    "complaintNumber": "GRV925",
+    "title": "Deep pothole on main road",
+    "description": "Dangerous deep pothole near hostel gate causing accidents.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Deep pothole on main road",
+    "translatedDescription": "Dangerous deep pothole near hostel gate causing accidents.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Roads & Infrastructure",
+    "department": {
+      "_id": "dept_roads___infrastructure",
+      "departmentName": "Roads & Infrastructure"
+    },
+    "citizen": {
+      "_id": "cit_merge_a_1796322034359",
+      "name": "Citizen Alpha",
+      "email": "alpha.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Campus Link Road, Law Gate-1796322034427, Phagwara, Punjab, 144411 — Near Gate 1",
+    "coordinates": {
+      "lat": 31.25641,
+      "lng": 75.70496
+    },
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Roads & Infrastructure",
+      "recommendedDepartment": "Roads Department",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.428Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.428Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.429Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-03T18:20:34.429Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Auto-Merged GRV125 with GRV925",
+        "timestamp": "2026-12-03T18:20:34.450Z",
+        "description": "Citizen Beta submitted matching grievance GRV125 (\"Huge pothole crater near Gate 1\"). Auto-merged with GRV925.",
+        "completed": true
+      },
+      {
+        "title": "Auto-Merged GRV910 with GRV925",
+        "timestamp": "2026-12-04T09:36:05.832Z",
+        "description": "Citizen Alpha submitted matching grievance GRV910 (\"Deep pothole on main road\"). Auto-merged with GRV925.",
+        "completed": true
+      },
+      {
+        "title": "Auto-Merged GRV770 with GRV925",
+        "timestamp": "2026-12-04T09:36:05.837Z",
+        "description": "Citizen Beta submitted matching grievance GRV770 (\"Huge pothole crater near Gate 1\"). Auto-merged with GRV925.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.429Z",
+    "updatedAt": "2026-12-03T18:20:34.429Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796322034359",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      },
+      {
+        "_id": "cit_merge_a_1796376965788",
+        "name": "Citizen Alpha",
+        "email": "alpha.merge@example.com"
+      },
+      {
+        "_id": "cit_merge_b_1796376965788",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV125",
+        "citizen": "cit_merge_b_1796322034359",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Huge pothole crater near Gate 1",
+        "description": "Deep pothole on road needs urgent filling.",
+        "submittedAt": "2026-12-03T18:20:34.450Z"
+      },
+      {
+        "originalComplaintNumber": "GRV910",
+        "citizen": "cit_merge_a_1796376965788",
+        "citizenName": "Citizen Alpha",
+        "citizenEmail": "alpha.merge@example.com",
+        "title": "Deep pothole on main road",
+        "description": "Dangerous deep pothole near hostel gate causing accidents.",
+        "submittedAt": "2026-12-04T09:36:05.832Z"
+      },
+      {
+        "originalComplaintNumber": "GRV770",
+        "citizen": "cit_merge_b_1796376965788",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Huge pothole crater near Gate 1",
+        "description": "Deep pothole on road needs urgent filling.",
+        "submittedAt": "2026-12-04T09:36:05.837Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796322034418",
+    "complaintNumber": "GRV208",
+    "title": "water leakage",
+    "description": "Water leaking heavily from broken main line.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "water leakage",
+    "translatedDescription": "Water leaking heavily from broken main line.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Water Supply & Drainage",
+    "department": {
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
+    },
+    "citizen": {
+      "_id": "cit_merge_a_1796322034359",
+      "name": "Citizen Alpha",
+      "email": "alpha.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "AutoMerge Gate-1796322034417, Phagwara",
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.418Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.418Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.418Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-03T18:20:34.418Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Auto-Merged GRV930 with GRV208",
+        "timestamp": "2026-12-03T18:20:34.423Z",
+        "description": "Citizen Beta submitted matching grievance GRV930 (\"Water pipeline broken\"). Auto-merged with GRV208.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.418Z",
+    "updatedAt": "2026-12-03T18:20:34.418Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796322034359",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV930",
+        "citizen": "cit_merge_b_1796322034359",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Water pipeline broken",
+        "description": "Pipeline burst and water leaking on the street.",
+        "submittedAt": "2026-12-03T18:20:34.423Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796322034391",
+    "complaintNumber": "GRV823",
+    "title": "Water pipeline broken",
+    "description": "Main water pipeline broken near hostel gate causing flooding.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Water pipeline broken",
+    "translatedDescription": "Main water pipeline broken near hostel gate causing flooding.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Water Supply & Drainage",
+    "department": {
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
+    },
+    "citizen": {
+      "_id": "cit_merge_b_1796322034359",
+      "name": "Citizen Beta",
+      "email": "beta.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Law Gate Block-1796322034360, Phagwara",
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": true,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.391Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.392Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.392Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-03T18:20:34.392Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Merged into GRV823",
+        "timestamp": "2026-12-03T18:20:34.407Z",
+        "description": "Consolidated with primary grievance GRV823.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.392Z",
+    "updatedAt": "2026-12-03T18:20:34.392Z",
+    "isMerged": true,
+    "mergedInto": "comp_1796322034369",
+    "closedAt": "2026-12-03T18:20:34.407Z"
+  },
+  {
+    "_id": "comp_1796322034369",
+    "complaintNumber": "GRV823",
+    "title": "water leakage",
+    "description": "Continuous water leakage flooding the main road near hostel gate.",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "water leakage",
+    "translatedDescription": "Continuous water leakage flooding the main road near hostel gate.",
+    "translations": {},
+    "translationStatus": "original",
+    "remarksTranslations": {},
+    "category": "Water Supply & Drainage",
+    "department": {
+      "_id": "dept_water_supply_department",
+      "departmentName": "Water Supply Department"
+    },
+    "citizen": {
+      "_id": "cit_merge_a_1796322034359",
+      "name": "Citizen Alpha",
+      "email": "alpha.merge@example.com"
+    },
+    "assignedOfficer": null,
+    "location": "Law Gate Block-1796322034360, Phagwara",
+    "priority": "Medium",
+    "status": "Submitted — Awaiting Validation",
+    "isClosed": false,
+    "image": "",
+    "evidenceAnalysis": {
+      "imageIntegrity": "Missing Photo",
+      "confidence": "Medium",
+      "duplicateRisk": "Low",
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
+    },
+    "imageClassification": null,
+    "aiFlag": "No photographic evidence provided; on-site physical verification required.",
+    "authenticityScore": 50,
+    "aiValidation": {
+      "isValidCivic": true,
+      "classificationConfidence": 95,
+      "detectedCategory": "Water Supply & Drainage",
+      "recommendedDepartment": "Water Supply",
+      "imageRelevance": "Missing Photo",
+      "authenticityScore": 50,
+      "imageClassification": null,
+      "evidenceAnalysis": {
+        "imageIntegrity": "Missing Photo",
+        "confidence": "Medium",
+        "duplicateRisk": "Low",
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
+      },
+      "duplicateProbability": 0,
+      "isPossibleDuplicate": false,
+      "matchingComplaints": [],
+      "warnings": [
+        "No photographic evidence provided; on-site physical verification required."
+      ],
+      "explanation": "Grievance classified under Water Supply with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:34.368Z"
+    },
+    "analysisReasons": [
+      "No photographic evidence provided; on-site physical verification required."
+    ],
+    "timeline": [
+      {
+        "title": "Complaint Submitted",
+        "timestamp": "2026-12-03T18:20:34.369Z",
+        "description": "Citizen submitted grievance. Initial AI triage completed.",
+        "completed": true
+      },
+      {
+        "title": "AI Classification & Validation (95% Confidence)",
+        "timestamp": "2026-12-03T18:20:34.369Z",
+        "description": "Categorized under \"Water Supply & Drainage\". Recommended department: \"Water Supply Department\". Grievance classified under Water Supply with 95% confidence and routed for field action.",
+        "completed": true
+      },
+      {
+        "title": "Queued in Water Supply Department",
+        "timestamp": "2026-12-03T18:20:34.369Z",
+        "description": "Sent to Water Supply Department queue for officer acceptance.",
+        "completed": false
+      },
+      {
+        "title": "Merged Duplicate Complaint (GRV500 → GRV823)",
+        "timestamp": "2026-12-03T18:20:34.407Z",
+        "description": "Admin merged duplicate grievance GRV500 (\"Water pipeline broken\") into GRV823. Both citizens can now track updates under GRV823.",
+        "completed": true
+      }
+    ],
+    "createdAt": "2026-12-03T18:20:34.369Z",
+    "updatedAt": "2026-12-03T18:20:34.369Z",
+    "coCitizens": [
+      {
+        "_id": "cit_merge_b_1796322034359",
+        "name": "Citizen Beta",
+        "email": "beta.merge@example.com"
+      }
+    ],
+    "mergedReports": [
+      {
+        "originalComplaintNumber": "GRV500",
+        "citizen": "cit_merge_b_1796322034359",
+        "citizenName": "Citizen Beta",
+        "citizenEmail": "beta.merge@example.com",
+        "title": "Water pipeline broken",
+        "description": "Main water pipeline broken near hostel gate causing flooding.",
+        "submittedAt": "2026-12-03T18:20:34.392Z"
+      }
+    ]
+  },
+  {
+    "_id": "comp_1796322033302",
+    "complaintNumber": "GRV964",
+    "title": "Bridge Approach Road Potholes 1796322033225",
+    "description": "Large deep potholes near the new bridge approach crossroad",
+    "originalLanguage": "en",
+    "citizenPreferredLanguage": "en",
+    "translatedTitle": "Bridge Approach Road Potholes 1796322033225",
+    "translatedDescription": "Large deep potholes near the new bridge approach crossroad",
     "translations": {},
     "translationStatus": "original",
     "remarksTranslations": {},
@@ -338,290 +1448,98 @@
       "name": "Rajesh Sharma",
       "email": "officer.roads@example.com"
     },
-    "location": "Sector 14 Crossroad",
-    "priority": "High",
-    "status": "Needs More Information",
-    "isClosed": false,
+    "location": "Sector 89 Bridge Crossroad 1796322033225",
+    "priority": "Medium",
+    "status": "Rejected",
+    "isClosed": true,
     "image": "",
     "evidenceAnalysis": {
       "imageIntegrity": "Missing Photo",
       "confidence": "Medium",
       "duplicateRisk": "Low",
-      "dHash": ""
+      "dHash": "",
+      "visualCategory": "",
+      "detectedObjects": [],
+      "visionConfidence": null,
+      "visionDescription": ""
     },
-    "aiFlag": "Needs More Information from Citizen",
+    "imageClassification": null,
+    "aiFlag": "Rejected: Uploaded photo is an unrelated lantern illustration.",
     "authenticityScore": 50,
     "aiValidation": {
-      "isValidCivic": false,
+      "isValidCivic": true,
       "classificationConfidence": 95,
       "detectedCategory": "Roads & Infrastructure",
       "recommendedDepartment": "Roads Department",
       "imageRelevance": "Missing Photo",
       "authenticityScore": 50,
+      "imageClassification": null,
       "evidenceAnalysis": {
         "imageIntegrity": "Missing Photo",
         "confidence": "Medium",
         "duplicateRisk": "Low",
-        "dHash": ""
+        "dHash": "",
+        "visualCategory": "",
+        "detectedObjects": [],
+        "visionConfidence": null,
+        "visionDescription": ""
       },
       "duplicateProbability": 0,
       "isPossibleDuplicate": false,
       "matchingComplaints": [],
       "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
         "No photographic evidence provided; on-site physical verification required."
       ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-11-16T13:08:33.067Z"
+      "explanation": "Grievance classified under Roads Department with 95% confidence and routed for field action.",
+      "recommendedAction": "Auto-Route & Assign",
+      "status": "Accepted and Assigned",
+      "analyzedAt": "2026-12-03T18:20:33.301Z"
     },
     "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
       "No photographic evidence provided; on-site physical verification required."
     ],
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T13:08:33.067Z",
+        "timestamp": "2026-12-03T18:20:33.302Z",
         "description": "Citizen submitted grievance. Initial AI triage completed.",
         "completed": true
       },
       {
         "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-11-16T13:08:33.067Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
+        "timestamp": "2026-12-03T18:20:33.302Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Grievance classified under Roads Department with 95% confidence and routed for field action.",
         "completed": true
       },
       {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-11-16T13:08:33.067Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
+        "title": "Queued in Roads & Infrastructure",
+        "timestamp": "2026-12-03T18:20:33.302Z",
+        "description": "Sent to Roads & Infrastructure queue for officer acceptance.",
+        "completed": false
       },
       {
         "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:08:33.072Z",
+        "timestamp": "2026-12-03T18:20:33.496Z",
         "description": "done",
         "completed": false
+      },
+      {
+        "title": "Complaint Rejected & Closed",
+        "timestamp": "2026-12-03T18:20:33.528Z",
+        "description": "Uploaded photo is an unrelated lantern illustration.",
+        "completed": true
       }
     ],
-    "createdAt": "2026-11-16T13:08:33.067Z",
-    "updatedAt": "2026-11-16T13:08:33.067Z",
-    "remarks": "done",
+    "createdAt": "2026-12-03T18:20:33.302Z",
+    "updatedAt": "2026-12-03T18:20:33.302Z",
+    "remarks": "Uploaded photo is an unrelated lantern illustration.",
     "moreInfoRequested": {
       "requested": true,
-      "requestedAt": "2026-11-16T13:08:33.072Z",
+      "requestedAt": "2026-12-03T18:20:33.496Z",
       "reason": "done"
-    }
-  },
-  {
-    "_id": "comp_1794834197163",
-    "complaintNumber": "GRV267",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
-    "originalLanguage": "en",
-    "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
-    "translations": {},
-    "translationStatus": "original",
-    "remarksTranslations": {},
-    "category": "Roads & Infrastructure",
-    "department": {
-      "_id": "dept_roads___infrastructure",
-      "departmentName": "Roads & Infrastructure"
     },
-    "citizen": {
-      "_id": "660000000000000000000001",
-      "name": "Ramesh Sharma",
-      "email": "citizen@example.com"
-    },
-    "assignedOfficer": {
-      "_id": "660000000000000000000002",
-      "name": "Rajesh Sharma",
-      "email": "officer.roads@example.com"
-    },
-    "location": "Sector 14 Crossroad",
-    "priority": "High",
-    "status": "Needs More Information",
-    "isClosed": false,
-    "image": "",
-    "evidenceAnalysis": {
-      "imageIntegrity": "Missing Photo",
-      "confidence": "Medium",
-      "duplicateRisk": "Low",
-      "dHash": ""
-    },
-    "aiFlag": "Needs More Information from Citizen",
-    "authenticityScore": 50,
-    "aiValidation": {
-      "isValidCivic": false,
-      "classificationConfidence": 95,
-      "detectedCategory": "Roads & Infrastructure",
-      "recommendedDepartment": "Roads Department",
-      "imageRelevance": "Missing Photo",
-      "authenticityScore": 50,
-      "evidenceAnalysis": {
-        "imageIntegrity": "Missing Photo",
-        "confidence": "Medium",
-        "duplicateRisk": "Low",
-        "dHash": ""
-      },
-      "duplicateProbability": 0,
-      "isPossibleDuplicate": false,
-      "matchingComplaints": [],
-      "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
-        "No photographic evidence provided; on-site physical verification required."
-      ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-11-16T13:03:17.163Z"
-    },
-    "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
-      "No photographic evidence provided; on-site physical verification required."
-    ],
-    "timeline": [
-      {
-        "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T13:03:17.164Z",
-        "description": "Citizen submitted grievance. Initial AI triage completed.",
-        "completed": true
-      },
-      {
-        "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-11-16T13:03:17.164Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
-        "completed": true
-      },
-      {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-11-16T13:03:17.164Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:03:17.169Z",
-        "description": "done",
-        "completed": false
-      }
-    ],
-    "createdAt": "2026-11-16T13:03:17.164Z",
-    "updatedAt": "2026-11-16T13:03:17.164Z",
-    "remarks": "done",
-    "moreInfoRequested": {
-      "requested": true,
-      "requestedAt": "2026-11-16T13:03:17.169Z",
-      "reason": "done"
-    }
-  },
-  {
-    "_id": "comp_1794834147704",
-    "complaintNumber": "GRV528",
-    "title": "Test Potholes on Main Road",
-    "description": "Large deep potholes near the crossroad",
-    "originalLanguage": "en",
-    "citizenPreferredLanguage": "en",
-    "translatedTitle": "Test Potholes on Main Road",
-    "translatedDescription": "Large deep potholes near the crossroad",
-    "translations": {},
-    "translationStatus": "original",
-    "remarksTranslations": {},
-    "category": "Roads & Infrastructure",
-    "department": {
-      "_id": "dept_roads___infrastructure",
-      "departmentName": "Roads & Infrastructure"
-    },
-    "citizen": {
-      "_id": "660000000000000000000001",
-      "name": "Ramesh Sharma",
-      "email": "citizen@example.com"
-    },
-    "assignedOfficer": {
-      "_id": "660000000000000000000002",
-      "name": "Rajesh Sharma",
-      "email": "officer.roads@example.com"
-    },
-    "location": "Sector 14 Crossroad",
-    "priority": "High",
-    "status": "Needs More Information",
-    "isClosed": false,
-    "image": "",
-    "evidenceAnalysis": {
-      "imageIntegrity": "Missing Photo",
-      "confidence": "Medium",
-      "duplicateRisk": "Low",
-      "dHash": ""
-    },
-    "aiFlag": "Needs More Information from Citizen",
-    "authenticityScore": 50,
-    "aiValidation": {
-      "isValidCivic": false,
-      "classificationConfidence": 95,
-      "detectedCategory": "Roads & Infrastructure",
-      "recommendedDepartment": "Roads Department",
-      "imageRelevance": "Missing Photo",
-      "authenticityScore": 50,
-      "evidenceAnalysis": {
-        "imageIntegrity": "Missing Photo",
-        "confidence": "Medium",
-        "duplicateRisk": "Low",
-        "dHash": ""
-      },
-      "duplicateProbability": 0,
-      "isPossibleDuplicate": false,
-      "matchingComplaints": [],
-      "warnings": [
-        "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
-        "No photographic evidence provided; on-site physical verification required."
-      ],
-      "explanation": "Complaint description is incomplete or lacks actionable civic details.",
-      "recommendedAction": "Request More Information",
-      "status": "Needs More Information",
-      "analyzedAt": "2026-11-16T13:02:27.703Z"
-    },
-    "analysisReasons": [
-      "Complaint text matches placeholder or test pattern (\"Test Potholes on Mai\").",
-      "No photographic evidence provided; on-site physical verification required."
-    ],
-    "timeline": [
-      {
-        "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T13:02:27.704Z",
-        "description": "Citizen submitted grievance. Initial AI triage completed.",
-        "completed": true
-      },
-      {
-        "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-11-16T13:02:27.704Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Complaint description is incomplete or lacks actionable civic details.",
-        "completed": true
-      },
-      {
-        "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-11-16T13:02:27.704Z",
-        "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
-        "completed": true
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:02:27.711Z",
-        "description": "done",
-        "completed": false
-      }
-    ],
-    "createdAt": "2026-11-16T13:02:27.704Z",
-    "updatedAt": "2026-11-16T13:02:27.704Z",
-    "remarks": "done",
-    "moreInfoRequested": {
-      "requested": true,
-      "requestedAt": "2026-11-16T13:02:27.711Z",
-      "reason": "done"
-    }
+    "closedAt": "2026-12-03T18:20:33.528Z",
+    "rejectionReason": "Uploaded photo is an unrelated lantern illustration."
   },
   {
     "_id": "comp_1794833375043",
@@ -648,59 +1566,35 @@
     "status": "Needs More Information",
     "isClosed": false,
     "image": "",
-    "createdAt": "2026-11-16T13:01:14.095Z",
+    "createdAt": "2026-12-03T18:20:32.681Z",
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T13:01:14.098Z",
+        "timestamp": "2026-12-03T18:20:32.688Z",
         "description": "Citizen submitted grievance. Initial AI triage completed.",
         "completed": true
       },
       {
         "title": "AI Classification & Validation (95% Confidence)",
-        "timestamp": "2026-11-16T13:01:14.098Z",
-        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\". Evidence image flagged for inspection.",
+        "timestamp": "2026-12-03T18:20:32.688Z",
+        "description": "Categorized under \"Roads & Infrastructure\". Recommended department: \"Roads & Infrastructure\".",
         "completed": true
       },
       {
         "title": "Accepted & Assigned to Rajesh Sharma",
-        "timestamp": "2026-11-16T13:01:14.098Z",
+        "timestamp": "2026-12-03T18:20:32.688Z",
         "description": "Routed to Roads & Infrastructure queue. Assigned officer: Rajesh Sharma (officer.roads@example.com).",
         "completed": true
       },
       {
         "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:02:27.713Z",
+        "timestamp": "2026-12-03T18:20:33.510Z",
         "description": "done",
         "completed": false
       },
       {
         "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:03:17.171Z",
-        "description": "done",
-        "completed": false
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-11-16T13:08:33.074Z",
-        "description": "done",
-        "completed": false
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T13:29:47.991Z",
-        "description": "done",
-        "completed": false
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T14:14:34.539Z",
-        "description": "done",
-        "completed": false
-      },
-      {
-        "title": "Officer Requested More Information",
-        "timestamp": "2026-12-02T18:14:38.790Z",
+        "timestamp": "2026-12-04T09:36:05.743Z",
         "description": "done",
         "completed": false
       }
@@ -709,7 +1603,7 @@
     "aiFlag": "Needs More Information from Citizen",
     "moreInfoRequested": {
       "requested": true,
-      "requestedAt": "2026-12-02T18:14:38.790Z",
+      "requestedAt": "2026-12-04T09:36:05.743Z",
       "reason": "done"
     }
   },
@@ -738,17 +1632,17 @@
     "status": "In Progress",
     "isClosed": false,
     "image": "",
-    "createdAt": "2026-11-16T12:01:14.098Z",
+    "createdAt": "2026-12-03T17:20:32.688Z",
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T12:01:14.098Z",
+        "timestamp": "2026-12-03T17:20:32.688Z",
         "description": "Citizen submitted grievance.",
         "completed": true
       },
       {
         "title": "Accepted & Assigned to Priya Verma",
-        "timestamp": "2026-11-16T12:02:54.098Z",
+        "timestamp": "2026-12-03T17:22:12.688Z",
         "description": "Assigned to Priya Verma.",
         "completed": true
       }
@@ -779,11 +1673,11 @@
     "status": "Accepted and Assigned",
     "isClosed": false,
     "image": "",
-    "createdAt": "2026-11-16T11:01:14.098Z",
+    "createdAt": "2026-12-03T16:20:32.688Z",
     "timeline": [
       {
         "title": "Complaint Submitted",
-        "timestamp": "2026-11-16T11:01:14.098Z",
+        "timestamp": "2026-12-03T16:20:32.688Z",
         "description": "Citizen submitted grievance.",
         "completed": true
       }

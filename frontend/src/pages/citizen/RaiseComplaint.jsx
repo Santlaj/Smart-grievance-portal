@@ -26,6 +26,7 @@ import departmentService from "../../services/departmentService";
 import aiReviewService from "../../services/aiReviewService";
 import { uploadEvidence } from "../../services/uploadService";
 import { useAuth } from "../../context/AuthContext";
+import { useLanguage } from "../../context/LanguageContext";
 import { reverseGeocodeCoords } from "../../utils/location";
 import LocationPinMap from "../../components/citizen/LocationPinMap";
 
@@ -44,6 +45,7 @@ export function RaiseComplaint() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { setSelectedLocation } = useAuth();
+  const { t, formatNumber } = useLanguage();
   const fileInputRef = useRef(null);
 
   const hasPrefillParams = Boolean(
@@ -160,7 +162,7 @@ export function RaiseComplaint() {
       category: catName,
       department: catName,
     }));
-    toast.success(`Category set to "${catName}"`);
+    toast.success(t('Category set to "{{category}}"', { category: t(catName) }));
   };
 
   const downscaleDataUrl = (dataUrl) =>
@@ -200,7 +202,7 @@ export function RaiseComplaint() {
       });
       setVisionResult(res);
       if (res?.detected && res?.matchesComplaint === false) {
-        toast.warning("Photo may not match your reported complaint category. Review the AI Vision note below.");
+        toast.warning(t("Photo may not match your reported complaint category. Review the AI Vision note below."));
       }
     } catch {
       setVisionResult(null);
@@ -213,12 +215,12 @@ export function RaiseComplaint() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image file (JPEG, PNG, or WebP)");
+      toast.error(t("Please upload an image file (JPEG, PNG, or WebP)"));
       return;
     }
 
     if (file.size > 15 * 1024 * 1024) {
-      toast.error("File size must be under 15MB");
+      toast.error(t("File size must be under 15MB"));
       return;
     }
 
@@ -231,7 +233,7 @@ export function RaiseComplaint() {
         size: (file.size / (1024 * 1024)).toFixed(2) + " MB",
       });
       setVisionResult(null);
-      toast.success("Photo evidence loaded successfully");
+      toast.success(t("Photo evidence loaded successfully"));
       runVisionCheck(reader.result);
     };
     reader.readAsDataURL(file);
@@ -264,7 +266,7 @@ export function RaiseComplaint() {
 
   const fetchGpsLocation = (silent = false, fromRetryButton = false) => {
     if (!navigator.geolocation) {
-      if (!silent) toast.error("Geolocation is not supported by your browser.");
+      if (!silent) toast.error(t("Geolocation is not supported by your browser."));
       return;
     }
     setDetectingLoc(true);
@@ -292,8 +294,8 @@ export function RaiseComplaint() {
         if (!silent) {
           toast.success(
             resolvedAddress
-              ? `Pinned GPS location: ${resolvedAddress}`
-              : "GPS coordinates pinned! Drag the pin on the map if needed."
+              ? t("Pinned GPS location: {{address}}", { address: resolvedAddress })
+              : t("GPS coordinates pinned! Drag the pin on the map if needed.")
           );
         }
       },
@@ -307,7 +309,7 @@ export function RaiseComplaint() {
           return;
         }
         if (!silent) {
-          toast.error("Unable to retrieve your GPS location. Please enable device location and try again.");
+          toast.error(t("Unable to retrieve your GPS location. Please enable device location and try again."));
         }
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -365,19 +367,19 @@ export function RaiseComplaint() {
   const handleSaveDraft = () => {
     try {
       localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(formData));
-      toast.success("Draft saved! Your details will stay ready when you return.");
+      toast.success(t("Draft saved! Your details will stay ready when you return."));
     } catch {
-      toast.error("Could not save draft locally.");
+      toast.error(t("Could not save draft locally."));
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.title.trim()) return toast.error("Please enter a title for the grievance");
-    if (!formData.description.trim()) return toast.error("Please provide a detailed description");
+    if (!formData.title.trim()) return toast.error(t("Please enter a title for the grievance"));
+    if (!formData.description.trim()) return toast.error(t("Please provide a detailed description"));
     if (!formData.location.trim()) {
       setShowLocationPermissionModal(true);
-      return toast.error("Please allow location access to detect your current GPS coordinates.");
+      return toast.error(t("Please allow location access to detect your current GPS coordinates."));
     }
 
     const fullLocation = formData.landmark.trim()
@@ -408,14 +410,14 @@ export function RaiseComplaint() {
       } catch {
         // ignore
       }
-      toast.success("Grievance submitted and auto-routed successfully!");
+      toast.success(t("Grievance submitted and auto-routed successfully!"));
       setCreatedComplaint(result);
     } catch (err) {
       const data = err.response?.data;
       if (err.response?.status === 409 && data?.code === "DUPLICATE_ACTIVE_COMPLAINT") {
         setDuplicateBlockError(data);
       }
-      const msg = data?.message || err.message || "Failed to submit grievance";
+      const msg = data?.message || err.message || t("Failed to submit grievance");
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -445,18 +447,18 @@ export function RaiseComplaint() {
                 : "bg-blue-50 text-blue-700"
             }`}>
               {createdComplaint.autoMergedInto
-                ? `Auto-Merged with ${createdComplaint.autoMergedInto}`
-                : "Complaint Registered"}
+                ? t("Auto-Merged with {{id}}", { id: createdComplaint.autoMergedInto })
+                : t("Complaint Registered")}
             </span>
             <h1 className="text-2xl sm:text-3xl font-black text-[#0B1736]">
               {createdComplaint.autoMergedInto
-                ? `Merged with Existing Grievance ${createdComplaint.autoMergedInto}`
-                : "Grievance Successfully Filed!"}
+                ? t("Merged with Existing Grievance {{id}}", { id: createdComplaint.autoMergedInto })
+                : t("Grievance Successfully Filed!")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
               {createdComplaint.autoMergedInto
-                ? `Your complaint (${createdComplaint.autoMergedFrom}) matches an existing active report in the same area (${createdComplaint.autoMergedInto}), so both are merged under shared ID ${createdComplaint.autoMergedInto}.`
-                : "Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department queue for officer acceptance."}
+                ? t("Your complaint ({{from}}) matches an existing active report in the same area ({{into}}), so both are merged under shared ID {{into}}.", { from: createdComplaint.autoMergedFrom, into: createdComplaint.autoMergedInto })
+                : t("Your issue has been recorded in the civic registry, automatically categorized, and routed to the responsible department queue for officer acceptance.")}
             </p>
           </div>
 
@@ -464,30 +466,30 @@ export function RaiseComplaint() {
             {createdComplaint.autoMergedInto ? (
               <>
                 <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                  <span className="font-semibold text-slate-500">Merged Into / Shared ID:</span>
+                  <span className="font-semibold text-slate-500">{t("Merged Into / Shared ID:")}</span>
                   <span className="font-black text-purple-700 text-sm">{createdComplaint.autoMergedInto}</span>
                 </div>
                 {createdComplaint.autoMergedFrom && (
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-500">Your Report ID:</span>
+                    <span className="font-semibold text-slate-500">{t("Your Report ID:")}</span>
                     <span className="font-bold text-blue-700">{createdComplaint.autoMergedFrom}</span>
                   </div>
                 )}
               </>
             ) : (
               <div className="flex items-center justify-between border-b border-slate-200 pb-2">
-                <span className="font-semibold text-slate-500">Tracking Reference ID:</span>
+                <span className="font-semibold text-slate-500">{t("Tracking Reference ID:")}</span>
                 <span className="font-black text-blue-700 text-sm">{code}</span>
               </div>
             )}
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-500">Subject:</span>
+              <span className="font-semibold text-slate-500">{t("Subject:")}</span>
               <span className="font-bold text-[#0B1736]">{createdComplaint.title}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-slate-500">Assigned Department:</span>
+              <span className="font-semibold text-slate-500">{t("Assigned Department:")}</span>
               <span className="font-bold text-slate-700">
-                {createdComplaint.department?.departmentName || createdComplaint.category}
+                {t(createdComplaint.department?.departmentName || createdComplaint.category)}
               </span>
             </div>
             {createdComplaint.imageClassification?.detected && (
@@ -500,19 +502,19 @@ export function RaiseComplaint() {
               >
                 <div className="flex items-center justify-between gap-2 font-bold">
                   <span>
-                    AI Vision:{" "}
+                    {t("AI Vision:")}{" "}
                     {createdComplaint.imageClassification.matchesComplaint === false
-                      ? "Image Mismatch Flagged (Manual Review)"
-                      : "Photo Verified"}
+                      ? t("Image Mismatch Flagged (Manual Review)")
+                      : t("Photo Verified")}
                   </span>
                   {createdComplaint.imageClassification.confidence ? (
-                    <span>{Math.round(createdComplaint.imageClassification.confidence * 100)}%</span>
+                    <span>{formatNumber(Math.round(createdComplaint.imageClassification.confidence * 100))}%</span>
                   ) : null}
                 </div>
                 {createdComplaint.imageClassification.objects?.length > 0 && (
                   <p>
-                    <strong>Detected:</strong> {createdComplaint.imageClassification.objects.join(", ")} (
-                    {createdComplaint.imageClassification.category})
+                    <strong>{t("Detected:")}</strong> {createdComplaint.imageClassification.objects.join(", ")} (
+                    {t(createdComplaint.imageClassification.category)})
                   </p>
                 )}
                 {createdComplaint.imageClassification.description && (
@@ -525,7 +527,7 @@ export function RaiseComplaint() {
           <div className="flex flex-col sm:flex-row gap-3 pt-2">
             <Button asChild variant="hero" size="lg" className="flex-1">
               <Link to={`/citizen/complaints/${createdComplaint._id}`}>
-                View Timeline & Details <ArrowRight className="h-4 w-4" />
+                {t("View Timeline & Details")} <ArrowRight className="h-4 w-4" />
               </Link>
             </Button>
             <Button
@@ -551,7 +553,7 @@ export function RaiseComplaint() {
               }}
               className="flex-1"
             >
-              Report Another Problem
+              {t("Report Another Problem")}
             </Button>
           </div>
         </div>
@@ -567,14 +569,14 @@ export function RaiseComplaint() {
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 className="text-2xl sm:text-3xl font-extrabold text-[#0B1736] tracking-tight">
-                Report a Civic Grievance
+                {t("Report a Civic Grievance")}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Provide details, photographic evidence, and location. Our AI categorizes the problem and routes it to the designated department.
+                {t("Provide details, photographic evidence, and location. Our AI categorizes the problem and routes it to the designated department.")}
               </p>
             </div>
             <span className="self-start sm:self-center rounded-full bg-blue-50 border border-blue-200 px-3.5 py-1 text-xs font-bold text-blue-700 shrink-0">
-              Step {currentStep} of 3
+              {t("Step {{current}} of 3", { current: formatNumber(currentStep) })}
             </span>
           </div>
 
@@ -582,9 +584,9 @@ export function RaiseComplaint() {
           <div className="rounded-2xl border border-slate-200/80 bg-white px-5 py-3.5 shadow-2xs">
             <div className="grid grid-cols-3 gap-2 items-center">
               {[
-                { num: 1, label: "Problem Details", done: step1Done },
-                { num: 2, label: "Photographic Evidence", done: step2Done },
-                { num: 3, label: "Location & Submit", done: step3Done && step1Done },
+                { num: 1, label: t("Problem Details"), done: step1Done },
+                { num: 2, label: t("Photographic Evidence"), done: step2Done },
+                { num: 3, label: t("Location & Submit"), done: step3Done && step1Done },
               ].map((s, idx) => {
                 const isActive = currentStep === s.num;
                 return (
@@ -637,10 +639,10 @@ export function RaiseComplaint() {
                   </span>
                   <div>
                     <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
-                      1. Problem Details
+                      {t("1. Problem Details")}
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Describe the civic issue clearly for automated triage.
+                      {t("Describe the civic issue clearly for automated triage.")}
                     </p>
                   </div>
                 </div>
@@ -649,15 +651,15 @@ export function RaiseComplaint() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      Grievance Title *
+                      {t("Grievance Title *")}
                     </Label>
                     <span className="text-[11px] font-medium text-slate-400">
-                      {formData.title.length}/150
+                      {formatNumber(formData.title.length)}/{formatNumber(150)}
                     </span>
                   </div>
                   <Input
                     maxLength={150}
-                    placeholder="e.g. Large pothole near Sector 14 signal"
+                    placeholder={t("e.g. Large pothole near Sector 14 signal")}
                     value={formData.title}
                     onChange={(e) => setFormData({ ...formData, title: e.target.value })}
                     required
@@ -668,16 +670,16 @@ export function RaiseComplaint() {
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      Detailed Description *
+                      {t("Detailed Description *")}
                     </Label>
                     <span className="text-[11px] font-medium text-slate-400">
-                      {formData.description.length}/1000
+                      {formatNumber(formData.description.length)}/{formatNumber(1000)}
                     </span>
                   </div>
                   <Textarea
                     rows={4}
                     maxLength={1000}
-                    placeholder="Describe the severity, duration, hazards caused, or any nearby landmarks..."
+                    placeholder={t("Describe the severity, duration, hazards caused, or any nearby landmarks...")}
                     value={formData.description}
                     onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                     required
@@ -687,7 +689,7 @@ export function RaiseComplaint() {
                 {/* Category Select */}
                 <div className="space-y-1.5">
                   <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                    Department / Category *
+                    {t("Department / Category *")}
                   </Label>
                   <select
                     value={formData.category}
@@ -701,15 +703,15 @@ export function RaiseComplaint() {
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-blue-600"
                     required
                   >
-                    <option value="">Select civic category</option>
+                    <option value="">{t("Select civic category")}</option>
                     {categoryOptions.map((cat) => (
                       <option key={cat} value={cat}>
-                        {cat}
+                        {t(cat)}
                       </option>
                     ))}
                   </select>
                   <p className="text-[11px] text-slate-400">
-                    Priority level is automatically assigned from issue severity during triage.
+                    {t("Priority level is automatically assigned from issue severity during triage.")}
                   </p>
                 </div>
               </div>
@@ -720,12 +722,12 @@ export function RaiseComplaint() {
                   <Sparkles className="h-4 w-4 text-blue-600 shrink-0" />
                   {aiCategory ? (
                     <span>
-                      Suggested route: <strong className="text-slate-900">{aiCategory.suggestedCategory}</strong>{" "}
-                      <span className="text-slate-500">({aiCategory.confidence}%)</span>
+                      {t("Suggested route:")} <strong className="text-slate-900">{t(aiCategory.suggestedCategory)}</strong>{" "}
+                      <span className="text-slate-500">({formatNumber(aiCategory.confidence)}%)</span>
                     </span>
                   ) : (
                     <span className="text-[11px] text-slate-500">
-                      AI department recommendation activates as you describe the issue.
+                      {t("AI department recommendation activates as you describe the issue.")}
                     </span>
                   )}
                 </div>
@@ -736,7 +738,7 @@ export function RaiseComplaint() {
                     className="inline-flex items-center gap-1 rounded-lg bg-white border border-blue-200 px-2.5 py-1 text-[11px] font-bold text-blue-700 hover:bg-blue-600 hover:text-white transition-colors cursor-pointer"
                   >
                     <Building2 className="h-3 w-3" />
-                    <span>Apply</span>
+                    <span>{t("Apply")}</span>
                   </button>
                 )}
               </div>
@@ -751,15 +753,15 @@ export function RaiseComplaint() {
                   </span>
                   <div>
                     <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
-                      2. Photographic Evidence
+                      {t("2. Photographic Evidence")}
                     </h2>
                     <p className="text-xs text-slate-400 mt-0.5">
-                      Upload a clear photo for faster verification.
+                      {t("Upload a clear photo for faster verification.")}
                     </p>
                   </div>
                 </div>
                 <span className="text-[11px] font-medium text-slate-400 shrink-0">
-                  Max 15MB
+                  {t("Max 15MB")}
                 </span>
               </div>
 
@@ -787,17 +789,17 @@ export function RaiseComplaint() {
                     <Upload className="h-5 w-5" />
                   </div>
                   <div className="flex flex-col items-center gap-1.5 text-xs font-semibold text-slate-700">
-                    <span>Drag &amp; drop an image here</span>
+                    <span>{t("Drag & drop an image here")}</span>
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       className="rounded-lg bg-blue-600 hover:bg-blue-700 text-white px-3.5 py-1.5 text-xs font-bold shadow-2xs transition cursor-pointer"
                     >
-                      Browse Files
+                      {t("Browse Files")}
                     </button>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    JPG, PNG, WebP • Up to 15 MB
+                    {t("JPG, PNG, WebP • Up to 15 MB")}
                   </p>
                 </div>
               </div>
@@ -810,7 +812,7 @@ export function RaiseComplaint() {
                       <div className="relative h-12 w-16 rounded-xl overflow-hidden border border-slate-200 bg-slate-900 shrink-0">
                         <img
                           src={imagePreview}
-                          alt="Uploaded evidence preview"
+                          alt={t("Uploaded evidence preview")}
                           className="h-full w-full object-cover"
                         />
                         <button
@@ -822,7 +824,7 @@ export function RaiseComplaint() {
                             setVisionResult(null);
                           }}
                           className="absolute top-0.5 right-0.5 rounded-full bg-black/75 p-0.5 text-white hover:bg-black cursor-pointer"
-                          title="Remove photo"
+                          title={t("Remove photo")}
                         >
                           <X className="h-3 w-3" />
                         </button>
@@ -833,7 +835,7 @@ export function RaiseComplaint() {
                         className="h-12 px-2.5 rounded-xl border border-dashed border-slate-300 hover:border-blue-400 bg-slate-50 text-[11px] font-semibold text-slate-600 hover:text-blue-600 transition cursor-pointer flex items-center gap-1"
                       >
                         <Plus className="h-3 w-3" />
-                        <span>Replace</span>
+                        <span>{t("Replace")}</span>
                       </button>
                     </div>
 
@@ -841,7 +843,7 @@ export function RaiseComplaint() {
                       <div className="flex items-center gap-2 min-w-0">
                         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                         <div className="min-w-0">
-                          <p className="font-bold text-emerald-900 leading-tight">Attached</p>
+                          <p className="font-bold text-emerald-900 leading-tight">{t("Attached")}</p>
                           <p className="text-[10px] text-emerald-700 truncate">
                             {imageFileMeta?.size}
                           </p>
@@ -853,7 +855,7 @@ export function RaiseComplaint() {
                         onClick={() => runVisionCheck(imagePreview)}
                         className="shrink-0 rounded-lg bg-white border border-emerald-200 px-2 py-1 text-[10px] font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 cursor-pointer"
                       >
-                        {checkingVision ? "Checking..." : "Re-check"}
+                        {checkingVision ? t("Checking...") : t("Re-check")}
                       </button>
                     </div>
                   </div>
@@ -861,7 +863,7 @@ export function RaiseComplaint() {
                   {checkingVision && (
                     <div className="rounded-xl border border-blue-200 bg-blue-50/70 px-3 py-2 text-[11px] font-medium text-blue-800 flex items-center gap-2">
                       <Sparkles className="h-3.5 w-3.5 text-blue-600 animate-pulse shrink-0" />
-                      <span>Verifying photo contents with Gemini Vision AI...</span>
+                      <span>{t("Verifying photo contents with Gemini Vision AI...")}</span>
                     </div>
                   )}
 
@@ -882,17 +884,17 @@ export function RaiseComplaint() {
                           )}
                           <span>
                             {visionResult.matchesComplaint === false
-                              ? "Wrong / Mismatched Photo Detected"
-                              : `Photo Verified (${Math.round((visionResult.confidence || 0.85) * 100)}%)`}
+                              ? t("Wrong / Mismatched Photo Detected")
+                              : t("Photo Verified ({{pct}}%)", { pct: formatNumber(Math.round((visionResult.confidence || 0.85) * 100)) })}
                           </span>
                         </span>
                         {visionResult.category && visionResult.category !== "Unverified" && (
-                          <span className="text-[10px] font-bold opacity-80">{visionResult.category}</span>
+                          <span className="text-[10px] font-bold opacity-80">{t(visionResult.category)}</span>
                         )}
                       </div>
                       {visionResult.objects?.length > 0 && (
                         <p>
-                          <strong>Detected in Photo:</strong> {visionResult.objects.join(", ")}
+                          <strong>{t("Detected in Photo:")}</strong> {visionResult.objects.join(", ")}
                         </p>
                       )}
                       {(visionResult.description || visionResult.forensicReasons?.[0]) && (
@@ -902,7 +904,7 @@ export function RaiseComplaint() {
                       )}
                       {visionResult.matchesComplaint === false && (
                         <p className="font-semibold text-rose-700 pt-0.5">
-                          This photo does not appear to match your &ldquo;{formData.category || formData.title || "reported"}&rdquo; issue. Please upload the correct photo or it will be flagged for Manual Review.
+                          {t('This photo does not appear to match your "{{category}}" issue. Please upload the correct photo or it will be flagged for Manual Review.', { category: t(formData.category || formData.title || "reported") })}
                         </p>
                       )}
                     </div>
@@ -910,7 +912,7 @@ export function RaiseComplaint() {
                 </div>
               ) : (
                 <p className="text-[11px] text-slate-400 text-center">
-                  Optional, but recommended for instant AI authenticity check.
+                  {t("Optional, but recommended for instant AI authenticity check.")}
                 </p>
               )}
             </div>
@@ -925,10 +927,10 @@ export function RaiseComplaint() {
                 </span>
                 <div>
                   <h2 className="text-base font-extrabold text-[#0B1736] leading-tight">
-                    3. Incident Location
+                    {t("3. Incident Location")}
                   </h2>
                   <p className="text-xs text-slate-400 mt-0.5">
-                    Auto-detected via GPS; adjust pin anywhere within the 100m blue radius.
+                    {t("Auto-detected via GPS; adjust pin anywhere within the 100m blue radius.")}
                   </p>
                 </div>
               </div>
@@ -941,17 +943,17 @@ export function RaiseComplaint() {
                 className="gap-1.5 text-xs text-blue-700 h-9 shrink-0"
               >
                 <Compass className={`h-3.5 w-3.5 ${detectingLoc ? "animate-spin" : ""}`} />
-                <span>{detectingLoc ? "Detecting GPS…" : "Use GPS Coordinates"}</span>
+                <span>{detectingLoc ? t("Detecting GPS…") : t("Use GPS Coordinates")}</span>
               </Button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-8 space-y-1">
                 <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                  Fetched Address *
+                  {t("Fetched Address *")}
                 </Label>
                 <Input
-                  placeholder="Allow location access or click 'Use GPS Coordinates' to detect…"
+                  placeholder={t("Allow location access or click 'Use GPS Coordinates' to detect…")}
                   value={formData.location}
                   readOnly
                   className="h-10 text-xs bg-slate-50 text-slate-800 cursor-default focus-visible:ring-0"
@@ -960,10 +962,10 @@ export function RaiseComplaint() {
               </div>
               <div className="sm:col-span-4 space-y-1">
                 <Label className="text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                  Landmark (Optional)
+                  {t("Landmark (Optional)")}
                 </Label>
                 <Input
-                  placeholder="e.g. Near Pillar 128"
+                  placeholder={t("e.g. Near Pillar 128")}
                   value={formData.landmark}
                   onChange={(e) => setFormData({ ...formData, landmark: e.target.value })}
                   className="h-10 text-xs"
@@ -989,7 +991,7 @@ export function RaiseComplaint() {
                   <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                   <div className="space-y-1">
                     <p className="font-extrabold text-sm text-rose-900">
-                      Duplicate Unresolved Complaint Blocked ({duplicateBlockError.existingComplaint.complaintNumber})
+                      {t("Duplicate Unresolved Complaint Blocked ({{id}})", { id: duplicateBlockError.existingComplaint.complaintNumber })}
                     </p>
                     <p className="leading-relaxed text-rose-800">
                       {duplicateBlockError.message}
@@ -999,7 +1001,7 @@ export function RaiseComplaint() {
                 <button
                   type="button"
                   onClick={() => setDuplicateBlockError(null)}
-                  aria-label="Dismiss duplicate complaint alert"
+                  aria-label={t("Dismiss duplicate complaint alert")}
                   className="rounded-full p-1 text-rose-500 hover:bg-rose-100 cursor-pointer shrink-0"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1011,7 +1013,7 @@ export function RaiseComplaint() {
                     {duplicateBlockError.existingComplaint.title}
                   </span>
                   <span className="rounded-full bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                    {duplicateBlockError.existingComplaint.status}
+                    {t(duplicateBlockError.existingComplaint.status)}
                   </span>
                 </div>
                 {duplicateBlockError.existingComplaint._id && (
@@ -1019,7 +1021,7 @@ export function RaiseComplaint() {
                     to={`/citizen/complaints/${duplicateBlockError.existingComplaint._id}`}
                     className="inline-flex items-center gap-1 font-extrabold text-rose-700 hover:text-rose-900 underline"
                   >
-                    <span>Track Existing Complaint</span>
+                    <span>{t("Track Existing Complaint")}</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 )}
@@ -1030,8 +1032,8 @@ export function RaiseComplaint() {
           <div className="rounded-2xl border border-amber-200 bg-amber-50/70 px-5 py-3.5 text-xs text-amber-950 flex items-start gap-2.5 shadow-2xs">
             <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0 mt-0.5" />
             <p className="leading-relaxed">
-              <strong className="font-bold">Disclaimer:</strong> Submitting a false, misleading, or wrong grievance or providing an inaccurate location is strictly prohibited and may result in{" "}
-              <strong className="font-bold">account suspension or a permanent ban</strong>.
+              <strong className="font-bold">{t("Disclaimer:")}</strong> {t("Submitting a false, misleading, or wrong grievance or providing an inaccurate location is strictly prohibited and may result in")}{" "}
+              <strong className="font-bold">{t("account suspension or a permanent ban")}</strong>.
             </p>
           </div>
 
@@ -1043,7 +1045,7 @@ export function RaiseComplaint() {
                 onClick={() => navigate("/citizen/dashboard")}
                 className="h-9 px-4 text-xs"
               >
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button
                 type="button"
@@ -1052,7 +1054,7 @@ export function RaiseComplaint() {
                 className="h-9 px-4 text-xs gap-1.5"
               >
                 <Save className="h-3.5 w-3.5" />
-                <span>Save as Draft</span>
+                <span>{t("Save as Draft")}</span>
               </Button>
             </div>
 
@@ -1061,7 +1063,7 @@ export function RaiseComplaint() {
               disabled={submitting}
               className="h-9 px-5 bg-[#0E1B38] hover:bg-[#162544] text-white text-xs font-bold rounded-xl shadow-xs gap-1.5 cursor-pointer self-start sm:self-auto"
             >
-              <span>{submitting ? "Submitting & Auto-Routing…" : "Submit Complaint"}</span>
+              <span>{submitting ? t("Submitting & Auto-Routing…") : t("Submit Complaint")}</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -1081,7 +1083,7 @@ export function RaiseComplaint() {
               type="button"
               onClick={() => setShowLocationPermissionModal(false)}
               className="absolute right-4 top-4 rounded-full p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
-              aria-label="Close location permission dialog"
+              aria-label={t("Close location permission dialog")}
             >
               <X className="h-4 w-4" />
             </button>
@@ -1092,31 +1094,30 @@ export function RaiseComplaint() {
               </div>
               <div>
                 <h3 id="allow-location-title" className="text-base font-extrabold text-[#0B1736]">
-                  Allow Location Access
+                  {t("Allow Location Access")}
                 </h3>
                 <p className="mt-1 text-xs text-slate-600 leading-relaxed">
-                  Location permission is blocked in your browser. Please allow location access so we can detect your position and lock the incident pin within 100 meters.
+                  {t("Location permission is blocked in your browser. Please allow location access so we can detect your position and lock the incident pin within 100 meters.")}
                 </p>
               </div>
             </div>
 
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 space-y-1.5">
-              <p className="font-bold text-slate-900">How to allow location:</p>
+              <p className="font-bold text-slate-900">{t("How to allow location:")}</p>
               <ol className="list-decimal pl-4 space-y-1">
-                <li>Click the site settings / lock icon in your browser&apos;s address bar.</li>
+                <li>{t("Click the site settings / lock icon in your browser's address bar.")}</li>
                 <li>
-                  Set <strong className="font-semibold">Location</strong> permission to{" "}
-                  <strong className="font-semibold">Allow</strong>.
+                  {t("Set Location permission to Allow.")}
                 </li>
                 <li>
-                  Click <strong className="font-semibold">Retry Location Access</strong> below.
+                  {t("Click Retry Location Access below.")}
                 </li>
               </ol>
             </div>
 
             {locationBlockedMessage && (
               <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
-                Location is still blocked by your browser. Please enable Location in the address bar settings first, then click Retry.
+                {t("Location is still blocked by your browser. Please enable Location in the address bar settings first, then click Retry.")}
               </p>
             )}
 
@@ -1127,7 +1128,7 @@ export function RaiseComplaint() {
                 size="sm"
                 onClick={() => setShowLocationPermissionModal(false)}
               >
-                Dismiss
+                {t("Dismiss")}
               </Button>
               <Button
                 type="button"
@@ -1138,7 +1139,7 @@ export function RaiseComplaint() {
                 className="gap-1.5"
               >
                 <Compass className={`h-3.5 w-3.5 ${detectingLoc ? "animate-spin" : ""}`} />
-                <span>{detectingLoc ? "Checking Location…" : "Retry Location Access"}</span>
+                <span>{detectingLoc ? t("Checking Location…") : t("Retry Location Access")}</span>
               </Button>
             </div>
           </div>

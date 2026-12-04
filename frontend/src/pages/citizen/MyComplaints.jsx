@@ -57,7 +57,7 @@ const formatStatusLabel = (status = "") => {
 };
 
 export function MyComplaints() {
-  const { t } = useLanguage();
+  const { t, formatDate, formatNumber } = useLanguage();
   const [searchParams] = useSearchParams();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -217,13 +217,13 @@ export function MyComplaints() {
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  <span>{tab.id === "All" ? t("status_all", "All") : tab.label}</span>
+                  <span>{tab.id === "All" ? t("status_all", "All") : t(tab.label)}</span>
                   <span
                     className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none ${
                       active ? "bg-blue-600 text-white" : "bg-slate-200/80 text-slate-700"
                     }`}
                   >
-                    {count}
+                    {formatNumber(count)}
                   </span>
                 </button>
               );
@@ -244,10 +244,10 @@ export function MyComplaints() {
             </h3>
             <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
               {search || statusFilter !== "All" || priorityFilter !== "All"
-                ? "No complaints match your active filters. Try clearing search keyword or reset status filters."
+                ? t("No complaints match your active filters. Try clearing search keyword or reset status filters.")
                 : viewMode === "history"
-                ? "When your resolved grievances are confirmed satisfied, they will appear here in your permanent archive."
-                : "You have no pending or active grievances currently undergoing redressal."}
+                ? t("When your resolved grievances are confirmed satisfied, they will appear here in your permanent archive.")
+                : t("You have no pending or active grievances currently undergoing redressal.")}
             </p>
             {search || statusFilter !== "All" || priorityFilter !== "All" ? (
               <Button
@@ -260,12 +260,12 @@ export function MyComplaints() {
                 }}
                 className="mt-5"
               >
-                Clear All Filters
+                {t("Clear All Filters")}
               </Button>
             ) : viewMode === "active" ? (
               <Button asChild variant="hero" size="sm" className="mt-5">
                 <Link to="/citizen/raise">
-                  <Plus className="h-4 w-4" /> Report an Issue
+                  <Plus className="h-4 w-4" /> {t("Report an Issue")}
                 </Link>
               </Button>
             ) : null}
@@ -324,24 +324,24 @@ export function MyComplaints() {
                               );
                             })()}
                           </div>
-                          <Badge variant={c.status}>{formatStatusLabel(c.status)}</Badge>
+                          <Badge variant={c.status}>{t(formatStatusLabel(c.status))}</Badge>
                         </div>
                         <h3 className="font-extrabold text-sm text-[#0B1736] truncate leading-snug">
                           {c.title}
                         </h3>
                         <p className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
                           <MapPin className="h-3 w-3 shrink-0 text-slate-400" />
-                          <span>{c.location || "Location recorded"}</span>
+                          <span>{c.location || t("Location recorded")}</span>
                         </p>
                       </div>
                     </div>
 
                     {/* Department & Submission Date */}
                     <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                      <span className="font-semibold text-slate-700">{deptName}</span>
+                      <span className="font-semibold text-slate-700">{t(deptName)}</span>
                       <span className="flex items-center gap-1 text-slate-400">
                         <Calendar className="h-3 w-3" />
-                        {new Date(c.createdAt).toLocaleDateString("en-IN", {
+                        {formatDate(c.createdAt, {
                           day: "numeric",
                           month: "short",
                           year: "numeric",
@@ -354,11 +354,11 @@ export function MyComplaints() {
                       <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs space-y-0.5">
                         <div className="flex items-center gap-1.5 font-bold text-rose-800">
                           <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
-                          <span>Closed (Rejected)</span>
+                          <span>{t("Closed (Rejected)")}</span>
                         </div>
                         {(c.rejectionReason || c.remarks) && (
                           <p className="text-[11px] text-rose-700 line-clamp-2">
-                            <strong>Reason:</strong> {c.rejectionReason || c.remarks}
+                            <strong>{t("Reason")}:</strong> {c.rejectionReason || c.remarks}
                           </p>
                         )}
                       </div>
@@ -367,12 +367,12 @@ export function MyComplaints() {
                         <div className="flex items-center justify-between p-2 rounded-xl bg-emerald-100/60 text-emerald-900 text-xs">
                           <div className="flex items-center gap-1.5 font-bold">
                             <FileCheck className="h-4 w-4 text-emerald-700" />
-                            <span>Satisfied &amp; Closed</span>
+                            <span>{t("Satisfied & Closed")}</span>
                           </div>
                           {c.citizenSatisfaction?.feedbackRating && (
                             <div className="flex items-center gap-1 text-amber-500 font-bold text-[11px]">
                               <Star className="h-3.5 w-3.5 fill-amber-500" />
-                              <span>{c.citizenSatisfaction.feedbackRating}/5 Stars</span>
+                              <span>{t("{{rating}}/5 Stars", { rating: formatNumber(c.citizenSatisfaction.feedbackRating) })}</span>
                             </div>
                           )}
                         </div>
@@ -388,11 +388,11 @@ export function MyComplaints() {
                       className="text-xs font-bold text-slate-600 hover:text-navy flex items-center gap-1 transition cursor-pointer"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      <span>Receipt</span>
+                      <span>{t("Receipt")}</span>
                     </button>
                     <Button asChild variant="outline" size="sm" className="h-8 text-xs font-bold gap-1">
                       <Link to={`/citizen/complaints/${c._id}`}>
-                        <span>View Details</span>
+                        <span>{t("View Details")}</span>
                         <ArrowRight className="h-3.5 w-3.5" />
                       </Link>
                     </Button>

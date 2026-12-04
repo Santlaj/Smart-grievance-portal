@@ -21,6 +21,7 @@ import {
 import { toast } from "sonner";
 import AdminLayout from "../../components/admin/AdminLayout";
 import { Button } from "../../components/ui/Button";
+import { useLanguage } from "../../context/LanguageContext";
 import adminService from "../../services/adminService";
 import { buildAppealChatMessages, formatChatTime } from "../../utils/appealChat";
 
@@ -52,6 +53,7 @@ const CATEGORY_STYLES = {
 };
 
 export function AdminUsers() {
+  const { t, language, formatDate, formatNumber } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [users, setUsers] = useState([]);
   const [summary, setSummary] = useState({
@@ -105,7 +107,7 @@ export function AdminUsers() {
       }
     } catch (err) {
       if (!silent) {
-        toast.error(err.response?.data?.message || "Failed to load citizen users.");
+        toast.error(err.response?.data?.message || t("Failed to load citizen users."));
       }
     } finally {
       if (!silent) setLoading(false);
@@ -134,12 +136,12 @@ export function AdminUsers() {
       toast.success(
         res?.message ||
           (nextValue
-            ? `Auto-Block enabled for >=${fakeThreshold} fake complaints.`
-            : "Auto-Block disabled. Switched to manual admin review.")
+            ? t("Auto-Block enabled for >={count} fake complaints.", { count: formatNumber(fakeThreshold) })
+            : t("Auto-Block disabled. Switched to manual admin review."))
       );
       await loadCitizens();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not update Auto-Block setting.");
+      toast.error(err.response?.data?.message || t("Could not update Auto-Block setting."));
     } finally {
       setSavingAutoBlock(false);
     }
@@ -148,8 +150,10 @@ export function AdminUsers() {
   const openBlockModal = (citizen) => {
     const defaultReason =
       citizen.fakeComplaints > 0
-        ? `Repeated fake/invalid complaint submissions (${citizen.fakeComplaints} flagged/rejected).`
-        : "Blocked by Central Administrator for policy violation.";
+        ? t("Repeated fake/invalid complaint submissions ({count} flagged/rejected).", {
+            count: formatNumber(citizen.fakeComplaints),
+          })
+        : t("Blocked by Central Administrator for policy violation.");
     setBlockReasonInput(defaultReason);
     setBlockModalUser(citizen);
   };
@@ -163,12 +167,12 @@ export function AdminUsers() {
         block: true,
         reason: blockReasonInput.trim(),
       });
-      toast.success(res?.message || `Blocked ${blockModalUser.name}.`);
+      toast.success(res?.message || t("Blocked {name}.", { name: blockModalUser.name }));
       setBlockModalUser(null);
       setBlockReasonInput("");
       await loadCitizens();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not block user.");
+      toast.error(err.response?.data?.message || t("Could not block user."));
     } finally {
       setProcessingUserId(null);
     }
@@ -180,10 +184,10 @@ export function AdminUsers() {
       const res = await adminService.toggleCitizenBlock(citizen._id, {
         block: false,
       });
-      toast.success(res?.message || `Unblocked ${citizen.name}.`);
+      toast.success(res?.message || t("Unblocked {name}.", { name: citizen.name }));
       await loadCitizens();
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not unblock user.");
+      toast.error(err.response?.data?.message || t("Could not unblock user."));
     } finally {
       setProcessingUserId(null);
     }
@@ -195,7 +199,7 @@ export function AdminUsers() {
     const rawDraft = (chatDrafts[cid] || "").trim();
     const messageText =
       approveAndUnblock && !rawDraft
-        ? "Appeal approved by administrator. Your citizen account has been unblocked."
+        ? t("Appeal approved by administrator. Your citizen account has been unblocked.")
         : rawDraft;
 
     if (!messageText) return;
@@ -214,13 +218,17 @@ export function AdminUsers() {
 
       if (approveAndUnblock && activeChatUser.isSuspended) {
         await adminService.toggleCitizenBlock(cid, { block: false });
-        toast.success(`Appeal approved & ${activeChatUser.name || "citizen"} unblocked.`);
+        toast.success(
+          t("Appeal approved & {name} unblocked.", {
+            name: activeChatUser.name || t("citizen"),
+          })
+        );
       }
 
       setChatDrafts((prev) => ({ ...prev, [cid]: "" }));
       await loadCitizens(true);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not send message.");
+      toast.error(err.response?.data?.message || t("Could not send message."));
     } finally {
       setSendingChat(false);
     }
@@ -295,10 +303,12 @@ export function AdminUsers() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              Registered Citizen Users
+              {t("Registered Citizen Users")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500">
-              {summary.totalCitizens ?? users.length} registered citizens categorized by complaint activity &bull; Staff officers are managed separately under Officers.
+              {formatNumber(summary.totalCitizens ?? users.length)}{" "}
+              {t("registered citizens categorized by complaint activity")} &bull;{" "}
+              {t("Staff officers are managed separately under Officers.")}
             </p>
           </div>
 
@@ -310,7 +320,7 @@ export function AdminUsers() {
             className="font-semibold rounded-xl text-xs shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+            <span>{t("Refresh")}</span>
           </Button>
         </div>
 
@@ -328,12 +338,14 @@ export function AdminUsers() {
             </span>
             <div>
               <p className="text-xs sm:text-sm font-extrabold text-slate-900">
-                Auto-Block Citizens with Fake Complaints (&ge; {fakeThreshold})
+                {t("Auto-Block Citizens with Fake Complaints")} (&ge; {formatNumber(fakeThreshold)})
               </p>
               <p className="text-[11px] text-slate-500">
                 {autoBlockEnabled
-                  ? `ON — Citizens whose fake/rejected complaints are ${fakeThreshold} or more are automatically blocked from logging in or filing new complaints.`
-                  : `OFF (Manual Mode) — Admin manually reviews flagged citizens below and chooses whom to block.`}
+                  ? t("ON — Citizens whose fake/rejected complaints are {count} or more are automatically blocked from logging in or filing new complaints.", {
+                      count: formatNumber(fakeThreshold),
+                    })
+                  : t("OFF (Manual Mode) — Admin manually reviews flagged citizens below and chooses whom to block.")}
               </p>
             </div>
           </div>
@@ -345,16 +357,18 @@ export function AdminUsers() {
               }`}
             >
               {savingAutoBlock
-                ? "Updating..."
+                ? t("Updating...")
                 : autoBlockEnabled
-                ? "Auto-Block ON"
-                : "Manual (OFF)"}
+                ? t("Auto-Block ON")
+                : t("Manual (OFF)")}
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={autoBlockEnabled}
-              aria-label={`Toggle Auto-Block Citizens with Fake Complaints ${fakeThreshold} or more`}
+              aria-label={t("Toggle Auto-Block Citizens with Fake Complaints {count} or more", {
+                count: fakeThreshold,
+              })}
               disabled={savingAutoBlock}
               onClick={handleToggleAutoBlock}
               className={`relative inline-flex h-7 w-13 shrink-0 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-rose-500 focus:ring-offset-2 ${
@@ -375,46 +389,49 @@ export function AdminUsers() {
         <div className="grid grid-cols-2 lg:grid-cols-5 gap-3.5 sm:gap-4">
           <div className="rounded-2xl border border-indigo-200 bg-indigo-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-indigo-700 uppercase tracking-wider block">
-              Total Citizens
+              {t("Total Citizens")}
             </span>
-            <p className="text-2xl font-black text-indigo-950">{categoryCounts.all}</p>
-            <p className="text-[11px] text-indigo-700 font-medium">Registered accounts</p>
+            <p className="text-2xl font-black text-indigo-950">{formatNumber(categoryCounts.all)}</p>
+            <p className="text-[11px] text-indigo-700 font-medium">{t("Registered accounts")}</p>
           </div>
 
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider block">
-              Active &amp; Valid
+              {t("Active & Valid")}
             </span>
-            <p className="text-2xl font-black text-emerald-950">{activeTotal}</p>
+            <p className="text-2xl font-black text-emerald-950">{formatNumber(activeTotal)}</p>
             <p className="text-[11px] text-emerald-700 font-medium">
-              {categoryCounts.highly_active} Highly Active
+              {formatNumber(categoryCounts.highly_active)} {t("Highly Active")}
             </p>
           </div>
 
           <div className="rounded-2xl border border-amber-200 bg-amber-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-amber-700 uppercase tracking-wider block">
-              Watchlist (1–2 Fake)
+              {t("Watchlist (1–2 Fake)")}
             </span>
-            <p className="text-2xl font-black text-amber-950">{categoryCounts.watchlist}</p>
-            <p className="text-[11px] text-amber-700 font-medium">Flagged / rejected once or twice</p>
+            <p className="text-2xl font-black text-amber-950">{formatNumber(categoryCounts.watchlist)}</p>
+            <p className="text-[11px] text-amber-700 font-medium">{t("Flagged / rejected once or twice")}</p>
           </div>
 
           <div className="rounded-2xl border border-red-200 bg-red-50/50 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-red-700 uppercase tracking-wider block">
-              High Risk (&ge;3 Fake)
+              {t("High Risk (>=3 Fake)")}
             </span>
-            <p className="text-2xl font-black text-red-950">{categoryCounts.high_risk}</p>
+            <p className="text-2xl font-black text-red-950">{formatNumber(categoryCounts.high_risk)}</p>
             <p className="text-[11px] text-red-700 font-semibold">
-              {summary.thresholdExceededCount || 0} at &ge;{fakeThreshold} fake limit
+              {t("{count} at >={limit} fake limit", {
+                count: formatNumber(summary.thresholdExceededCount || 0),
+                limit: formatNumber(fakeThreshold),
+              })}
             </p>
           </div>
 
           <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-4 shadow-sm space-y-1">
             <span className="text-[11px] font-bold text-rose-800 uppercase tracking-wider block">
-              Blocked Citizens
+              {t("Blocked Citizens")}
             </span>
-            <p className="text-2xl font-black text-rose-950">{categoryCounts.blocked}</p>
-            <p className="text-[11px] text-rose-700 font-medium">Login &amp; filing restricted</p>
+            <p className="text-2xl font-black text-rose-950">{formatNumber(categoryCounts.blocked)}</p>
+            <p className="text-[11px] text-rose-700 font-medium">{t("Login & filing restricted")}</p>
           </div>
         </div>
 
@@ -427,11 +444,12 @@ export function AdminUsers() {
               </span>
               <div>
                 <p className="text-xs sm:text-sm font-extrabold text-indigo-950">
-                  {summary.pendingAppealsCount} Blocked Citizen Appeal
-                  {summary.pendingAppealsCount === 1 ? "" : "s"} Awaiting Admin Review
+                  {t("{count} Blocked Citizen Appeals Awaiting Admin Review", {
+                    count: formatNumber(summary.pendingAppealsCount),
+                  })}
                 </p>
                 <p className="text-[11px] text-indigo-800">
-                  Review citizen explanations below to reply directly or unblock verified accounts.
+                  {t("Review citizen explanations below to reply directly or unblock verified accounts.")}
                 </p>
               </div>
             </div>
@@ -441,7 +459,7 @@ export function AdminUsers() {
               onClick={() => setCategoryFilter("appeals")}
               className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-xl shrink-0 cursor-pointer"
             >
-              Review Appeals ({summary.usersWithAppealsCount || summary.pendingAppealsCount})
+              {t("Review Appeals")} ({formatNumber(summary.usersWithAppealsCount || summary.pendingAppealsCount)})
             </Button>
           </div>
         )}
@@ -455,7 +473,7 @@ export function AdminUsers() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search citizens by name, email, or phone…"
+                placeholder={t("Search citizens by name, email, or phone…")}
                 className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
               />
             </div>
@@ -465,25 +483,27 @@ export function AdminUsers() {
               onChange={(e) => setSortBy(e.target.value)}
               className="h-9 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 focus:outline-none focus:border-blue-500"
             >
-              <option value="priority">Sort: Vigilance Priority (Appeals &amp; Risk)</option>
-              <option value="fake_desc">Sort: Fake Complaints (High → Low)</option>
-              <option value="total_desc">Sort: Total Filed (High → Low)</option>
-              <option value="newest">Sort: Newest Registered</option>
+              <option value="priority">{t("Sort: Vigilance Priority (Appeals & Risk)")}</option>
+              <option value="fake_desc">{t("Sort: Fake Complaints (High to Low)")}</option>
+              <option value="total_desc">{t("Sort: Total Filed (High to Low)")}</option>
+              <option value="newest">{t("Sort: Newest Registered")}</option>
             </select>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             {[
-              { id: "all", label: `All (${categoryCounts.all})` },
-              { id: "high_risk", label: `High Risk / Fake (${categoryCounts.high_risk})` },
-              { id: "watchlist", label: `Watchlist (${categoryCounts.watchlist})` },
-              { id: "highly_active", label: `Highly Active (${categoryCounts.highly_active})` },
-              { id: "active", label: `Active (${categoryCounts.active})` },
-              { id: "inactive", label: `Inactive / New (${categoryCounts.inactive})` },
-              { id: "blocked", label: `Blocked (${categoryCounts.blocked})` },
+              { id: "all", label: `${t("All")} (${formatNumber(categoryCounts.all)})` },
+              { id: "high_risk", label: `${t("High Risk / Fake")} (${formatNumber(categoryCounts.high_risk)})` },
+              { id: "watchlist", label: `${t("Watchlist")} (${formatNumber(categoryCounts.watchlist)})` },
+              { id: "highly_active", label: `${t("Highly Active")} (${formatNumber(categoryCounts.highly_active)})` },
+              { id: "active", label: `${t("Active")} (${formatNumber(categoryCounts.active)})` },
+              { id: "inactive", label: `${t("Inactive / New")} (${formatNumber(categoryCounts.inactive)})` },
+              { id: "blocked", label: `${t("Blocked")} (${formatNumber(categoryCounts.blocked)})` },
               {
                 id: "appeals",
-                label: `Contact / Appeals (${summary.usersWithAppealsCount ?? users.filter((u) => u.blockedAppeals?.length > 0).length})`,
+                label: `${t("Contact / Appeals")} (${formatNumber(
+                  summary.usersWithAppealsCount ?? users.filter((u) => u.blockedAppeals?.length > 0).length
+                )})`,
               },
             ].map((tab) => (
               <button
@@ -504,19 +524,19 @@ export function AdminUsers() {
           </div>
 
           <div className="text-xs text-slate-500">
-            Showing <strong className="text-slate-900">{filteredUsers.length}</strong> of{" "}
-            {users.length} citizens
+            {t("Showing")} <strong className="text-slate-900">{formatNumber(filteredUsers.length)}</strong> {t("of")}{" "}
+            {formatNumber(users.length)} {t("citizens")}
           </div>
         </div>
 
         {/* Citizen Activity List */}
         {loading && users.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-400">
-            Loading registered citizens &amp; activity metrics…
+            {t("Loading registered citizens & activity metrics…")}
           </div>
         ) : filteredUsers.length === 0 ? (
           <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-xs text-slate-400">
-            No citizens match this activity category or search filter.
+            {t("No citizens match this activity category or search filter.")}
           </div>
         ) : (
           <div className="space-y-3">
@@ -548,7 +568,7 @@ export function AdminUsers() {
                         )}
                       </span>
                       <span className="font-extrabold text-sm text-slate-900">
-                        {u.name || "Registered Citizen"}
+                        {u.name || t("Registered Citizen")}
                       </span>
                       <button
                         type="button"
@@ -557,10 +577,12 @@ export function AdminUsers() {
                         }
                         title={
                           (u.pendingAppealsCount || 0) > 0
-                            ? `${u.pendingAppealsCount} pending citizen message(s) — Open WhatsApp-style chat`
-                            : "Open message chat with citizen"
+                            ? t("{count} pending citizen messages — Open appeal chat", {
+                                count: formatNumber(u.pendingAppealsCount),
+                              })
+                            : t("Open message chat with citizen")
                         }
-                        aria-label={`Open chat with ${u.name || "citizen"}`}
+                        aria-label={t("Open chat with {name}", { name: u.name || t("citizen") })}
                         className={`relative inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold transition cursor-pointer ${
                           String(activeChatUserId) === String(u._id)
                             ? "border-[#00A884] bg-[#00A884] text-white shadow-xs"
@@ -574,28 +596,30 @@ export function AdminUsers() {
                         <MessageSquare className="h-3.5 w-3.5" />
                         {(u.pendingAppealsCount || 0) > 0 ? (
                           <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-black text-white">
-                            {u.pendingAppealsCount}
+                            {formatNumber(u.pendingAppealsCount)}
                           </span>
                         ) : (u.blockedAppeals?.length || 0) > 0 ? (
                           <span className="text-[10px] font-extrabold">
-                            {u.blockedAppeals.length}
+                            {formatNumber(u.blockedAppeals.length)}
                           </span>
                         ) : null}
                       </button>
                       <span
                         className={`px-2.5 py-0.5 rounded-full border text-[10px] font-extrabold uppercase ${style.pill}`}
                       >
-                        {u.activityLabel}
+                        {t(u.activityLabel)}
                       </span>
                       {u.exceedsFakeThreshold && !u.isSuspended && (
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-red-300 bg-red-100 text-red-900 text-[10px] font-black">
                           <AlertTriangle className="h-3 w-3" />
-                          <span>Reached &ge;{fakeThreshold} Fake Limit</span>
+                          <span>
+                            {t("Reached >={count} Fake Limit", { count: formatNumber(fakeThreshold) })}
+                          </span>
                         </span>
                       )}
                       {u.isSuspended && u.blockedBy && (
                         <span className="px-2 py-0.5 rounded-full border border-slate-300 bg-white text-slate-700 text-[10px] font-bold">
-                          {u.blockedBy === "auto" ? "Auto-Blocked" : "Blocked by Admin"}
+                          {u.blockedBy === "auto" ? t("Auto-Blocked") : t("Blocked by Admin")}
                         </span>
                       )}
                     </div>
@@ -613,7 +637,7 @@ export function AdminUsers() {
                       )}
                       {u.createdAt && (
                         <span>
-                          Joined {new Date(u.createdAt).toLocaleDateString("en-IN")}
+                          {t("Joined")} {formatDate(u.createdAt)}
                         </span>
                       )}
                     </div>
@@ -621,13 +645,13 @@ export function AdminUsers() {
                     {/* Per-User Complaint Activity Breakdown */}
                     <div className="flex flex-wrap items-center gap-2 pt-0.5 text-[11px]">
                       <span className="rounded-lg bg-slate-100 text-slate-700 font-bold px-2.5 py-1">
-                        Total Filed: {u.totalComplaints ?? 0}
+                        {t("Total Filed:")} {formatNumber(u.totalComplaints ?? 0)}
                       </span>
                       <span className="rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-2.5 py-1">
-                        Valid: {u.legitimateComplaints ?? 0}
+                        {t("Valid:")} {formatNumber(u.legitimateComplaints ?? 0)}
                       </span>
                       <span className="rounded-lg bg-blue-50 text-blue-700 border border-blue-200 font-bold px-2.5 py-1">
-                        Resolved: {u.resolvedComplaints ?? 0}
+                        {t("Resolved:")} {formatNumber(u.resolvedComplaints ?? 0)}
                       </span>
                       <span
                         className={`rounded-lg border font-extrabold px-2.5 py-1 ${
@@ -638,7 +662,7 @@ export function AdminUsers() {
                             : "bg-slate-50 text-slate-500 border-slate-200"
                         }`}
                       >
-                        Fake / Invalid: {u.fakeComplaints ?? 0} / {fakeThreshold} Limit
+                        {t("Fake / Invalid:")} {formatNumber(u.fakeComplaints ?? 0)} / {formatNumber(fakeThreshold)} {t("Limit")}
                       </span>
                     </div>
 
@@ -665,10 +689,8 @@ export function AdminUsers() {
 
                     {u.isSuspended && u.blockedReason && (
                       <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-900">
-                        <strong>Block Reason:</strong> {u.blockedReason}
-                        {u.blockedAt
-                          ? ` (${new Date(u.blockedAt).toLocaleDateString("en-IN")})`
-                          : ""}
+                        <strong>{t("Block Reason:")}</strong> {u.blockedReason}
+                        {u.blockedAt ? ` (${formatDate(u.blockedAt)})` : ""}
                       </p>
                     )}
                   </div>
@@ -684,7 +706,7 @@ export function AdminUsers() {
                         className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />
-                        <span>{isBusy ? "Unblocking..." : "Unblock Citizen"}</span>
+                        <span>{isBusy ? t("Unblocking...") : t("Unblock Citizen")}</span>
                       </Button>
                     ) : (
                       <Button
@@ -699,7 +721,7 @@ export function AdminUsers() {
                         }`}
                       >
                         <ShieldBan className="h-3.5 w-3.5 mr-1.5" />
-                        <span>{isBusy ? "Blocking..." : "Block Citizen"}</span>
+                        <span>{isBusy ? t("Blocking...") : t("Block Citizen")}</span>
                       </Button>
                     )}
                   </div>
@@ -717,7 +739,7 @@ export function AdminUsers() {
                 <div className="flex items-center gap-2">
                   <ShieldBan className="h-5 w-5 text-rose-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
-                    Block Citizen Account
+                    {t("Block Citizen Account")}
                   </h3>
                 </div>
                 <button
@@ -733,15 +755,15 @@ export function AdminUsers() {
                 <p className="font-extrabold text-slate-900">{blockModalUser.name}</p>
                 <p className="text-slate-500">{blockModalUser.email}</p>
                 <p className="text-rose-700 font-bold pt-0.5">
-                  Fake / Invalid Complaints: {blockModalUser.fakeComplaints ?? 0} of{" "}
-                  {blockModalUser.totalComplaints ?? 0} total filed
+                  {t("Fake / Invalid Complaints:")} {formatNumber(blockModalUser.fakeComplaints ?? 0)} {t("of")}{" "}
+                  {formatNumber(blockModalUser.totalComplaints ?? 0)} {t("total filed")}
                 </p>
               </div>
 
               <form onSubmit={handleConfirmBlock} className="space-y-3 text-xs">
                 <div className="space-y-1">
                   <label className="font-bold text-slate-700 block">
-                    Block Reason (shown to citizen on login)
+                    {t("Block Reason (shown to citizen on login)")}
                   </label>
                   <textarea
                     rows={3}
@@ -749,7 +771,7 @@ export function AdminUsers() {
                     onChange={(e) => setBlockReasonInput(e.target.value)}
                     required
                     className="w-full rounded-xl border border-slate-200 bg-white p-2.5 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500"
-                    placeholder="Explain why this citizen account is being blocked..."
+                    placeholder={t("Explain why this citizen account is being blocked...")}
                   />
                 </div>
 
@@ -761,7 +783,7 @@ export function AdminUsers() {
                     onClick={() => setBlockModalUser(null)}
                     className="font-bold rounded-xl"
                   >
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button
                     type="submit"
@@ -769,7 +791,7 @@ export function AdminUsers() {
                     disabled={processingUserId === blockModalUser._id || !blockReasonInput.trim()}
                     className="bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl"
                   >
-                    {processingUserId === blockModalUser._id ? "Blocking..." : "Confirm Block"}
+                    {processingUserId === blockModalUser._id ? t("Blocking...") : t("Confirm Block")}
                   </Button>
                 </div>
               </form>
@@ -788,16 +810,16 @@ export function AdminUsers() {
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5">
                     <h3 className="truncate font-bold text-sm text-white">
-                      {activeChatUser.name || "Registered Citizen"}
+                      {activeChatUser.name || t("Registered Citizen")}
                     </h3>
                     {activeChatUser.isSuspended && (
                       <span className="shrink-0 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] font-black uppercase text-white">
-                        Blocked
+                        {t("Blocked")}
                       </span>
                     )}
                   </div>
                   <p className="truncate text-[10px] text-emerald-100/90">
-                    {activeChatUser.email} &bull; {activeChatUser.fakeComplaints ?? 0}/{fakeThreshold} fake
+                    {activeChatUser.email} &bull; {formatNumber(activeChatUser.fakeComplaints ?? 0)}/{formatNumber(fakeThreshold)} {t("fake")}
                   </p>
                 </div>
               </div>
@@ -808,17 +830,17 @@ export function AdminUsers() {
                     type="button"
                     disabled={sendingChat}
                     onClick={() => handleSendChatMessage({ approveAndUnblock: true })}
-                    title="Approve Appeal & Unblock Citizen"
+                    title={t("Approve Appeal & Unblock Citizen")}
                     className="inline-flex items-center gap-1 rounded-full bg-[#25D366] hover:bg-[#1ebe5d] px-2.5 py-1 text-[10px] font-extrabold text-slate-950 transition cursor-pointer disabled:opacity-60"
                   >
                     <CheckCircle2 className="h-3 w-3" />
-                    <span>Unblock</span>
+                    <span>{t("Unblock")}</span>
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => loadCitizens(true)}
-                  title="Refresh chat"
+                  title={t("Refresh chat")}
                   className="rounded-full p-1.5 text-emerald-100 hover:bg-white/15 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -826,7 +848,7 @@ export function AdminUsers() {
                 <button
                   type="button"
                   onClick={() => setActiveChatUserId(null)}
-                  aria-label="Close chat"
+                  aria-label={t("Close chat")}
                   className="rounded-full p-1.5 text-emerald-100 hover:bg-white/15 cursor-pointer"
                 >
                   <X className="h-4 w-4" />
@@ -837,7 +859,7 @@ export function AdminUsers() {
             {/* Subtle Block Context Strip */}
             {activeChatUser.isSuspended && activeChatUser.blockedReason && (
               <div className="bg-amber-50 border-b border-amber-200 px-3.5 py-1.5 text-[10px] text-amber-950 shrink-0">
-                <strong className="font-bold">Block Reason:</strong> {activeChatUser.blockedReason}
+                <strong className="font-bold">{t("Block Reason:")}</strong> {activeChatUser.blockedReason}
               </div>
             )}
 
@@ -845,16 +867,18 @@ export function AdminUsers() {
             <div className="flex-1 overflow-y-auto px-3.5 py-3 space-y-2">
               <div className="flex justify-center pb-1">
                 <span className="rounded-full bg-white/80 px-3 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs">
-                  Direct Admin &harr; Citizen Appeal Chat
+                  {t("Direct Admin ↔ Citizen Appeal Chat")}
                 </span>
               </div>
 
               {activeChatMessages.length === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center px-6 text-xs text-slate-500 space-y-2">
                   <div className="rounded-2xl bg-white/85 px-4 py-3 shadow-xs space-y-1">
-                    <p className="font-bold text-slate-700">No messages yet</p>
+                    <p className="font-bold text-slate-700">{t("No messages yet")}</p>
                     <p className="text-[11px] text-slate-500">
-                      Messages sent by {activeChatUser.name || "this citizen"} or sent by you below will appear here in real time.
+                      {t("Messages sent by {name} or sent by you below will appear here in real time.", {
+                        name: activeChatUser.name || t("this citizen"),
+                      })}
                     </p>
                   </div>
                 </div>
@@ -883,11 +907,11 @@ export function AdminUsers() {
                         </p>
                         {msg.phone && (
                           <p className="mt-1 text-[10px] text-slate-500">
-                            Phone: {msg.phone}
+                            {t("Phone:")} {msg.phone}
                           </p>
                         )}
                         <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-slate-500">
-                          <span>{formatChatTime(msg.time)}</span>
+                          <span>{formatChatTime(msg.time, language)}</span>
                           {isAdminBubble && (
                             <CheckCheck className="h-3 w-3 text-[#53BDEB]" />
                           )}
@@ -903,9 +927,9 @@ export function AdminUsers() {
             {/* Quick Reply Chips */}
             <div className="flex items-center gap-1.5 overflow-x-auto bg-[#F0F2F5] border-t border-slate-200 px-3 pt-2 pb-1 shrink-0">
               {[
-                { label: "+ Provide valid evidence", text: "Please provide valid civic evidence going forward." },
-                { label: "+ Remains blocked", text: "Account remains blocked due to repeated fake/rejected submissions." },
-                { label: "+ Unblocking account", text: "Appeal verified — unblocking your citizen account." },
+                { label: t("+ Provide valid evidence"), text: t("Please provide valid civic evidence going forward.") },
+                { label: t("+ Remains blocked"), text: t("Account remains blocked due to repeated fake/rejected submissions.") },
+                { label: t("+ Unblocking account"), text: t("Appeal verified — unblocking your citizen account.") },
               ].map((chip) => (
                 <button
                   key={chip.label}
@@ -940,14 +964,14 @@ export function AdminUsers() {
                     [activeChatUser._id]: e.target.value,
                   }))
                 }
-                placeholder={`Message ${activeChatUser.name || "citizen"}...`}
+                placeholder={t("Message {name}...", { name: activeChatUser.name || t("citizen") })}
                 maxLength={800}
                 className="h-10 flex-1 rounded-full border border-slate-200 bg-white px-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#00A884]"
               />
               <button
                 type="submit"
                 disabled={sendingChat || !(chatDrafts[activeChatUser._id] || "").trim()}
-                aria-label="Send message"
+                aria-label={t("Send message")}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#00A884] hover:bg-[#008f6f] text-white shadow-sm transition cursor-pointer disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />

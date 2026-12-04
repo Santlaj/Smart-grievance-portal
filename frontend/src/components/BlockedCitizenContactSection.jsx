@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import authService from "../services/authService";
+import { useLanguage } from "../context/LanguageContext";
 import {
   BLOCKED_CITIZEN_EVENT,
   clearBlockedCitizenContext,
@@ -27,6 +28,7 @@ const APPEAL_SUBJECTS = [
 ];
 
 export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
+  const { t, language } = useLanguage();
   const [blockedContext, setBlockedContextState] = useState(() => getBlockedCitizenContext());
   const [subject, setSubject] = useState(APPEAL_SUBJECTS[0]);
   const [contactPhone, setContactPhone] = useState("");
@@ -54,7 +56,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
           }
         } else if (res && res.isBlocked === false) {
           clearBlockedCitizenContext();
-          toast.success("Good news! Your account has been unblocked by the administrator. You can now log in.");
+          toast.success(t("msg_account_unblocked_login", "Good news! Your account has been unblocked by the administrator. You can now log in."));
           if (onUnblocked) onUnblocked();
           if (onClose) onClose();
         }
@@ -64,7 +66,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
         if (!silent) setRefreshing(false);
       }
     },
-    [onClose, onUnblocked]
+    [onClose, onUnblocked, t]
   );
 
   useEffect(() => {
@@ -120,7 +122,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
     e.preventDefault();
     const clean = message.trim();
     if (clean.length < 2) {
-      toast.error("Please type a message (at least 2 characters).");
+      toast.error(t("err_appeal_msg_short", "Please type a message (at least 2 characters)."));
       return;
     }
 
@@ -145,7 +147,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
       setBlockedContextState(updatedCtx);
       setMessage("");
     } catch (err) {
-      toast.error(err.response?.data?.message || "Could not send message.");
+      toast.error(err.response?.data?.message || t("err_send_msg_fail", "Could not send message."));
     } finally {
       setSubmitting(false);
     }
@@ -163,10 +165,10 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
                 <h2 className="truncate font-bold text-sm sm:text-base text-white">
-                  Central Administrator
+                  {t("Central Administrator")}
                 </h2>
                 <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase text-emerald-100">
-                  Support Chat
+                  {t("Support Chat")}
                 </span>
               </div>
               <p className="truncate text-[11px] text-emerald-100/90">
@@ -180,7 +182,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
               type="button"
               onClick={() => syncFromServer(false)}
               disabled={refreshing}
-              title="Refresh messages & admin replies"
+              title={t("Refresh messages & admin replies")}
               className="rounded-full p-2 text-emerald-100 hover:bg-white/15 cursor-pointer"
             >
               <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
@@ -188,7 +190,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
+              aria-label={t("btn_close", "Close")}
               className="rounded-full p-2 text-emerald-100 hover:bg-white/15 cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -200,7 +202,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
         {citizen.blockedReason && (
           <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-[11px] text-amber-950 shrink-0">
             <strong className="font-bold">
-              {citizen.blockedBy === "auto" ? "Auto-Block Reason:" : "Admin Block Reason:"}
+              {citizen.blockedBy === "auto" ? t("Auto-Block Reason:") : t("Admin Block Reason:")}
             </strong>{" "}
             {citizen.blockedReason}
           </div>
@@ -210,16 +212,16 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-2.5">
           <div className="flex justify-center pb-1">
             <span className="rounded-full bg-white/85 px-3 py-0.5 text-[10px] font-semibold text-slate-500 shadow-2xs">
-              Messages sync live between Citizen &amp; Admin
+              {t("Messages sync live between Citizen & Admin")}
             </span>
           </div>
 
           {chatMessages.length === 0 ? (
             <div className="flex flex-col items-center justify-center h-full text-center px-6">
               <div className="rounded-2xl bg-white/90 px-4 py-3.5 text-xs text-slate-600 shadow-xs space-y-1 max-w-xs">
-                <p className="font-bold text-slate-800">Start an Unblock Chat</p>
+                <p className="font-bold text-slate-800">{t("Start an Unblock Chat")}</p>
                 <p className="text-[11px] text-slate-500">
-                  Explain why your citizen account should be unblocked. Your messages appear immediately in the Administrator&apos;s Users chat panel.
+                  {t("appeal_empty_desc", "Explain why your citizen account should be unblocked. Your messages appear immediately in the Administrator's Users chat panel.")}
                 </p>
               </div>
             </div>
@@ -240,11 +242,11 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
                   >
                     {!isCitizenBubble ? (
                       <span className="mb-1 inline-flex items-center gap-1 text-[10px] font-extrabold text-[#075E54]">
-                        <ShieldCheck className="h-3 w-3" /> Central Administrator
+                        <ShieldCheck className="h-3 w-3" /> {t("Central Administrator")}
                       </span>
                     ) : msg.subject ? (
                       <span className="mb-1 inline-block rounded-md bg-emerald-900/10 px-1.5 py-0.5 text-[9px] font-bold text-emerald-950">
-                        {msg.subject}
+                        {t(msg.subject)}
                       </span>
                     ) : null}
 
@@ -254,12 +256,12 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
 
                     {msg.phone && (
                       <p className="mt-1 text-[10px] text-slate-500">
-                        Callback: {msg.phone}
+                        {t("Callback:")} {msg.phone}
                       </p>
                     )}
 
                     <div className="mt-1 flex items-center justify-end gap-1 text-[9px] text-slate-500">
-                      <span>{formatChatTime(msg.time)}</span>
+                      <span>{formatChatTime(msg.time, language)}</span>
                       {isCitizenBubble && (
                         <CheckCheck
                           className={`h-3 w-3 ${
@@ -284,12 +286,12 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
             <select
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              aria-label="Appeal topic"
+              aria-label={t("Appeal topic")}
               className="h-8 rounded-xl border border-slate-200 bg-white px-2.5 font-semibold text-slate-700 focus:outline-none focus:border-[#00A884]"
             >
               {APPEAL_SUBJECTS.map((opt) => (
                 <option key={opt} value={opt}>
-                  {opt}
+                  {t(opt)}
                 </option>
               ))}
             </select>
@@ -299,7 +301,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
                 type="text"
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
-                placeholder="Callback phone (optional)"
+                placeholder={t("Callback phone (optional)")}
                 maxLength={30}
                 className="h-8 w-full rounded-xl border border-slate-200 bg-white pl-7 pr-2.5 text-[11px] text-slate-700 focus:outline-none focus:border-[#00A884]"
               />
@@ -309,7 +311,7 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
           {reachedCap ? (
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-2 text-xs text-amber-900 flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-              <span>15 unread appeal messages sent. Please wait for an administrator reply.</span>
+              <span>{t("appeal_cap_reached", "15 unread appeal messages sent. Please wait for an administrator reply.")}</span>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="flex items-center gap-2">
@@ -319,13 +321,13 @@ export function BlockedCitizenContactModal({ isOpen, onClose, onUnblocked }) {
                 onChange={(e) => setMessage(e.target.value)}
                 maxLength={1000}
                 disabled={submitting}
-                placeholder="Type your unblock message to administrator..."
+                placeholder={t("Type your unblock message to administrator...")}
                 className="h-10 flex-1 rounded-full border border-slate-200 bg-white px-4 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#00A884]"
               />
               <button
                 type="submit"
                 disabled={submitting || message.trim().length < 2}
-                aria-label="Send message"
+                aria-label={t("Send message")}
                 className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#00A884] hover:bg-[#008f6f] text-white shadow-sm transition cursor-pointer disabled:opacity-50"
               >
                 <Send className="h-4 w-4" />

@@ -26,7 +26,7 @@ export function NotificationCenterModal({
   onNotificationsChange,
 }) {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, formatDateTime, formatNumber } = useLanguage();
   const [activeTab, setActiveTab] = useState("all"); // "all" | "unread" | "complaint" | "announcement"
   const [searchQuery, setSearchQuery] = useState("");
   const [loadingAction, setLoadingAction] = useState(false);
@@ -86,9 +86,9 @@ export function NotificationCenterModal({
       const updated = notifications.map((n) => ({ ...n, isRead: true }));
       if (onNotificationsChange) onNotificationsChange(updated);
       window.dispatchEvent(new Event("notifications_updated"));
-      toast.success("All notifications marked as read");
+      toast.success(t("All notifications marked as read"));
     } catch (err) {
-      toast.error("Failed to mark all as read");
+      toast.error(t("Failed to mark all as read"));
     } finally {
       setLoadingAction(false);
     }
@@ -150,16 +150,16 @@ export function NotificationCenterModal({
             <div>
               <div className="flex items-center gap-2">
                 <h3 className="text-base sm:text-lg font-black text-slate-900 tracking-tight">
-                  Notification Center
+                  {t("Notification Center")}
                 </h3>
                 {unreadCount > 0 && (
                   <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-[11px] font-bold text-blue-700">
-                    {unreadCount} Unread
+                    {t("n_unread", { count: formatNumber(unreadCount) }, "{{count}} Unread")}
                   </span>
                 )}
               </div>
               <p className="text-xs text-slate-500">
-                Official municipal updates, status changes & civic alerts
+                {t("notif_modal_sub", "Official municipal updates, status changes & civic alerts")}
               </p>
             </div>
           </div>
@@ -173,14 +173,14 @@ export function NotificationCenterModal({
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-blue-600 hover:bg-blue-50 transition cursor-pointer"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                <span>Mark all as read</span>
+                <span>{t("Mark all as read")}</span>
               </button>
             )}
             <button
               type="button"
               onClick={onClose}
               className="grid h-8 w-8 place-items-center rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-              aria-label="Close notifications window"
+              aria-label={t("Close notifications window")}
             >
               <X className="h-5 w-5" />
             </button>
@@ -196,7 +196,7 @@ export function NotificationCenterModal({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search notifications by keyword or grievance number…"
+              placeholder={t("Search notifications by keyword or grievance number…")}
               className="h-8 w-full pl-9 pr-8 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
             />
             {searchQuery && (
@@ -221,7 +221,7 @@ export function NotificationCenterModal({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              All ({notifications.length})
+              {t("status_all", "All")} ({formatNumber(notifications.length)})
             </button>
 
             <button
@@ -233,7 +233,7 @@ export function NotificationCenterModal({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Unread ({unreadCount})
+              {t("Unread")} ({formatNumber(unreadCount)})
             </button>
 
             <button
@@ -245,7 +245,7 @@ export function NotificationCenterModal({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Grievance Updates
+              {t("Grievance Updates")}
             </button>
 
             <button
@@ -257,7 +257,7 @@ export function NotificationCenterModal({
                   : "bg-slate-100 text-slate-600 hover:bg-slate-200"
               }`}
             >
-              Civic Notices
+              {t("Civic Notices")}
             </button>
           </div>
         </div>
@@ -270,13 +270,13 @@ export function NotificationCenterModal({
                 <Inbox className="h-7 w-7" />
               </span>
               <div>
-                <p className="text-sm font-bold text-slate-700">No notifications found</p>
+                <p className="text-sm font-bold text-slate-700">{t("No notifications found")}</p>
                 <p className="text-xs text-slate-400 max-w-xs mx-auto mt-1 leading-relaxed">
                   {searchQuery
-                    ? `No notifications matching "${searchQuery}". Try a different keyword.`
+                    ? t("notif_empty_search", { query: searchQuery }, "No notifications matching \"{{query}}\". Try a different keyword.")
                     : activeTab === "unread"
-                    ? "You have read all recent notifications. You're all caught up!"
-                    : "You will receive real-time updates as your grievances progress or municipal notices are broadcasted."}
+                    ? t("notif_empty_unread", "You have read all recent notifications. You're all caught up!")
+                    : t("notif_empty_default", "You will receive real-time updates as your grievances progress or municipal notices are broadcasted.")}
                 </p>
               </div>
             </div>
@@ -322,25 +322,25 @@ export function NotificationCenterModal({
                               : "bg-blue-50 text-blue-800 border border-blue-200"
                           }`}
                         >
-                          {isNotice ? "Official Civic Notice" : "Grievance Progress"}
+                          {isNotice ? t("Official Civic Notice") : t("Grievance Progress")}
                         </span>
 
                         <div className="flex items-center gap-2">
                           <span className="text-[11px] text-slate-400 flex items-center gap-1 font-medium">
                             <Clock className="h-3 w-3" />
                             {n.createdAt
-                              ? new Date(n.createdAt).toLocaleDateString("en-IN", {
+                              ? formatDateTime(n.createdAt, {
                                   day: "numeric",
                                   month: "short",
                                   hour: "2-digit",
                                   minute: "2-digit",
                                 })
-                              : "Just now"}
+                              : t("Just now")}
                           </span>
                           {!n.isRead && (
                             <span
                               className="h-2 w-2 rounded-full bg-blue-600 shrink-0"
-                              title="Unread notification"
+                              title={t("Unread notification")}
                             />
                           )}
                         </div>
@@ -362,7 +362,7 @@ export function NotificationCenterModal({
                             onClick={() => handleNavigateToGrievance(grvId)}
                             className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:text-blue-800 transition cursor-pointer"
                           >
-                            <span>Track #{grvId}</span>
+                            <span>{t("Track")} #{grvId}</span>
                             <ExternalLink className="h-3 w-3" />
                           </button>
                         ) : (
@@ -376,7 +376,7 @@ export function NotificationCenterModal({
                             className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 hover:text-blue-700 px-2 py-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
                           >
                             <Check className="h-3.5 w-3.5 text-slate-400" />
-                            <span>Mark read</span>
+                            <span>{t("Mark read")}</span>
                           </button>
                         )}
                       </div>
@@ -391,8 +391,11 @@ export function NotificationCenterModal({
         {/* ================= MODAL FOOTER ================= */}
         <div className="px-6 py-3.5 border-t border-slate-100 bg-white flex items-center justify-between shrink-0 text-xs text-slate-500">
           <span>
-            Showing <strong className="text-slate-800">{filteredNotifications.length}</strong> of{" "}
-            {notifications.length} notifications
+            {t(
+              "notif_showing_count",
+              { shown: formatNumber(filteredNotifications.length), total: formatNumber(notifications.length) },
+              "Showing {{shown}} of {{total}} notifications"
+            )}
           </span>
 
           <div className="flex items-center gap-2">
@@ -402,7 +405,7 @@ export function NotificationCenterModal({
                 onClick={handleMarkAllRead}
                 className="sm:hidden font-bold text-blue-600 hover:underline cursor-pointer"
               >
-                Mark all read
+                {t("Mark all read")}
               </button>
             )}
             <button
@@ -410,7 +413,7 @@ export function NotificationCenterModal({
               onClick={onClose}
               className="px-4 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition cursor-pointer"
             >
-              Close
+              {t("btn_close", "Close")}
             </button>
           </div>
         </div>

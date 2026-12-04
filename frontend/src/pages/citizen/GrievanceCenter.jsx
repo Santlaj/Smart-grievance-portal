@@ -44,7 +44,7 @@ export function GrievanceCenter() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { user, selectedLocation } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatDate, formatNumber } = useLanguage();
 
   const [departments, setDepartments] = useState([]);
 
@@ -125,18 +125,18 @@ export function GrievanceCenter() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast.error("Please upload an image file (PNG, JPG, WEBP)");
+      toast.error(t("Please upload an image file (PNG, JPG, WEBP)"));
       return;
     }
     if (file.size > 15 * 1024 * 1024) {
-      toast.error("Image size must be 15 MB or less.");
+      toast.error(t("Image size must be 15 MB or less."));
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
       setImagePreview(reader.result);
       setImageFile(file);
-      toast.success("Photographic evidence attached.");
+      toast.success(t("Photographic evidence attached."));
     };
     reader.readAsDataURL(file);
   };
@@ -162,12 +162,12 @@ export function GrievanceCenter() {
   const handleUseMyLocation = () => {
     if (selectedLocation && selectedLocation !== "Select Location" && selectedLocation !== "Indiranagar, Bengaluru") {
       setLocation(selectedLocation);
-      toast.success(`Location set to your active area: ${selectedLocation}`);
+      toast.success(t("Location set to your active area: {{location}}", { location: selectedLocation }));
       return;
     }
 
     if (navigator.geolocation) {
-      toast.info("Detecting current GPS location…");
+      toast.info(t("Detecting current GPS location…"));
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           const { latitude, longitude } = pos.coords;
@@ -201,49 +201,49 @@ export function GrievanceCenter() {
           }
 
           setLocation(locString);
-          toast.success(`Location set to: ${locString}`);
+          toast.success(t("Location set to: {{location}}", { location: locString }));
         },
         () => {
-          toast.error("Unable to access GPS location. Please enter your location manually.");
+          toast.error(t("Unable to access GPS location. Please enter your location manually."));
         },
         { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
       );
     } else {
-      toast.error("Geolocation is not supported by your browser.");
+      toast.error(t("Geolocation is not supported by your browser."));
     }
   };
 
   // Save as Draft
   const handleSaveDraft = () => {
     if (!title && !description) {
-      toast.error("Please enter a title or description before saving draft.");
+      toast.error(t("Please enter a title or description before saving draft."));
       return;
     }
     localStorage.setItem(
       "grievance_draft",
       JSON.stringify({ title, description, category, priority, location })
     );
-    toast.success("Draft saved successfully to local device.");
+    toast.success(t("Draft saved successfully to local device."));
   };
 
   // Submit Complaint
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim()) {
-      toast.error("Please enter a grievance title.");
+      toast.error(t("Please enter a grievance title."));
       return;
     }
     if (!description.trim()) {
-      toast.error("Please provide a detailed description.");
+      toast.error(t("Please provide a detailed description."));
       return;
     }
 
     if (!location.trim()) {
-      toast.error("Please enter or detect the incident location.");
+      toast.error(t("Please enter or detect the incident location."));
       return;
     }
     if (!category || category === "Select civic category") {
-      toast.error("Please select a civic department/category.");
+      toast.error(t("Please select a civic department/category."));
       return;
     }
 
@@ -263,7 +263,7 @@ export function GrievanceCenter() {
       }
 
       const res = await complaintService.submitComplaint(payload);
-      toast.success("Grievance submitted and auto-routed to municipal department!");
+      toast.success(t("Grievance submitted and auto-routed to municipal department!"));
 
       // Prepend newly created complaint to state
       const createdItem = {
@@ -279,7 +279,7 @@ export function GrievanceCenter() {
       setImageFile(null);
       localStorage.removeItem("grievance_draft");
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to submit grievance");
+      toast.error(err.response?.data?.message || err.message || t("Failed to submit grievance"));
     } finally {
       setIsSubmitting(false);
     }
@@ -327,10 +327,10 @@ export function GrievanceCenter() {
           <div className="relative z-10 space-y-4 max-w-xl">
             <div className="space-y-1">
               <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
-                Grievance Center
+                {t("Grievance Center")}
               </h1>
               <p className="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed">
-                Report a civic issue and track the status of your complaints, all in one place.
+                {t("Report a civic issue and track the status of your complaints, all in one place.")}
               </p>
             </div>
 
@@ -357,7 +357,7 @@ export function GrievanceCenter() {
                     : "border-slate-200 text-slate-600 bg-white hover:bg-slate-50"
                 }`}
               >
-                {t("btn_my_complaints")} ({complaints.length})
+                {t("btn_my_complaints")} ({formatNumber(complaints.length)})
               </button>
             </div>
           </div>
@@ -433,7 +433,7 @@ export function GrievanceCenter() {
                     required
                   />
                   <span className="absolute bottom-2 right-3 text-[10px] font-bold text-slate-400">
-                    {description.length}/500
+                    {formatNumber(description.length)}/{formatNumber(500)}
                   </span>
                 </div>
               </div>
@@ -481,10 +481,10 @@ export function GrievanceCenter() {
                 <div className="flex items-center justify-between">
                   <label className="font-extrabold text-slate-800 flex items-center gap-1.5 text-xs">
                     <ImageIcon className="h-3.5 w-3.5 text-blue-600" />
-                    <span>Photographic Evidence</span>
+                    <span>{t("Photographic Evidence")}</span>
                   </label>
                   <span className="text-[10px] text-slate-400 font-medium">
-                    JPG, PNG, WEBP up to 15MB (Single evidence photo)
+                    {t("JPG, PNG, WEBP up to 15MB (Single evidence photo)")}
                   </span>
                 </div>
 
@@ -492,7 +492,7 @@ export function GrievanceCenter() {
                   <div className="relative rounded-2xl overflow-hidden border border-blue-200 bg-slate-900 h-40 flex items-center justify-center group">
                     <img
                       src={imagePreview}
-                      alt="Uploaded preview"
+                      alt={t("Uploaded preview")}
                       className="h-full w-full object-contain"
                     />
                     <button
@@ -502,7 +502,7 @@ export function GrievanceCenter() {
                         setImageFile(null);
                       }}
                       className="absolute top-2 right-2 p-1.5 rounded-full bg-slate-900/80 text-white hover:bg-rose-600 transition"
-                      title="Remove image"
+                      title={t("Remove image")}
                     >
                       <X className="h-4 w-4" />
                     </button>
@@ -523,10 +523,10 @@ export function GrievanceCenter() {
                       <Upload className="h-5 w-5" />
                     </div>
                     <p className="text-xs font-bold text-slate-700">
-                      Drag and drop images here
+                      {t("Drag and drop images here")}
                     </p>
                     <p className="text-[11px] text-slate-400 mt-0.5">
-                      or click to browse files
+                      {t("or click to browse files")}
                     </p>
                     <label className="mt-3 inline-block">
                       <input
@@ -536,7 +536,7 @@ export function GrievanceCenter() {
                         className="hidden"
                       />
                       <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-blue-50 text-blue-700 border border-blue-200 font-bold text-xs hover:bg-blue-100 transition cursor-pointer">
-                        Choose Images
+                        {t("Choose Images")}
                       </span>
                     </label>
                   </div>
@@ -607,10 +607,10 @@ export function GrievanceCenter() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-base font-extrabold text-slate-900">
-                    My Complaints ({complaints.length})
+                    {t("My Complaints")} ({formatNumber(complaints.length)})
                   </h2>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Track the status of your reported issues in real time.
+                    {t("Track the status of your reported issues in real time.")}
                   </p>
                 </div>
 
@@ -625,7 +625,7 @@ export function GrievanceCenter() {
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    Active
+                    {t("Active")}
                   </button>
                   <button
                     type="button"
@@ -636,7 +636,7 @@ export function GrievanceCenter() {
                         : "text-slate-600 hover:text-slate-900"
                     }`}
                   >
-                    Closed History
+                    {t("Closed History")}
                   </button>
                 </div>
               </div>
@@ -650,7 +650,7 @@ export function GrievanceCenter() {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search by complaint ID, title, or location..."
+                  placeholder={t("Search by complaint ID, title, or location...")}
                   className="w-full h-9.5 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
                 />
               </div>
@@ -661,20 +661,20 @@ export function GrievanceCenter() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="h-9.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  <option value="All">All Statuses</option>
+                  <option value="All">{t("All Statuses")}</option>
                   {historyMode === "history" ? (
-                    <option value="Closed">Closed</option>
+                    <option value="Closed">{t("Closed")}</option>
                   ) : (
                     <>
-                      <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
-                      <option value="Under Manual Review">Under Manual Review</option>
-                      <option value="Needs More Information">Needs More Information</option>
-                      <option value="Accepted and Assigned">Accepted and Assigned</option>
-                      <option value="In Progress">In Progress</option>
-                      <option value="Reopened">Reopened</option>
-                      <option value="Resolved">Resolved</option>
-                      <option value="RESOLVED_AWAITING_FEEDBACK">Needs Feedback</option>
-                      <option value="Rejected">Rejected</option>
+                      <option value="Submitted — Awaiting Validation">{t("Awaiting Validation")}</option>
+                      <option value="Under Manual Review">{t("Under Manual Review")}</option>
+                      <option value="Needs More Information">{t("Needs More Information")}</option>
+                      <option value="Accepted and Assigned">{t("Accepted and Assigned")}</option>
+                      <option value="In Progress">{t("In Progress")}</option>
+                      <option value="Reopened">{t("Reopened")}</option>
+                      <option value="Resolved">{t("Resolved")}</option>
+                      <option value="RESOLVED_AWAITING_FEEDBACK">{t("Needs Feedback")}</option>
+                      <option value="Rejected">{t("Rejected")}</option>
                     </>
                   )}
                 </select>
@@ -684,8 +684,8 @@ export function GrievanceCenter() {
                   onChange={(e) => setSortOrder(e.target.value)}
                   className="h-9.5 rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
                 >
-                  <option value="latest">Latest First</option>
-                  <option value="oldest">Oldest First</option>
+                  <option value="latest">{t("Latest First")}</option>
+                  <option value="oldest">{t("Oldest First")}</option>
                 </select>
               </div>
             </div>
@@ -694,25 +694,25 @@ export function GrievanceCenter() {
             <div className="space-y-3 max-h-[620px] overflow-y-auto pr-1">
               {loading ? (
                 <div className="py-20 text-center text-xs text-slate-400">
-                  Loading complaints…
+                  {t("Loading complaints…")}
                 </div>
               ) : complaints.length === 0 ? (
                 <div className="py-14 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl bg-slate-50/70 p-6">
                   <FileText className="h-8 w-8 text-slate-300 mx-auto" />
                   <p className="font-extrabold text-xs text-slate-800">
-                    {historyMode === "history" ? "No closed complaints in archive" : "No active complaints reported yet"}
+                    {historyMode === "history" ? t("No closed complaints in archive") : t("No active complaints reported yet")}
                   </p>
                   <p className="text-[11px] text-slate-500 max-w-xs mx-auto leading-relaxed">
                     {historyMode === "history"
-                      ? "Complaints you mark as Satisfied will be permanently stored here."
-                      : "Submit your first civic grievance using the form on the left. It will be verified by AI and routed immediately."}
+                      ? t("Complaints you mark as Satisfied will be permanently stored here.")
+                      : t("Submit your first civic grievance using the form on the left. It will be verified by AI and routed immediately.")}
                   </p>
                 </div>
               ) : filteredComplaints.length === 0 ? (
                 <div className="py-14 text-center space-y-2 border border-dashed border-slate-200 rounded-2xl bg-slate-50 p-6">
                   <AlertCircle className="h-8 w-8 text-slate-300 mx-auto" />
-                  <p className="font-extrabold text-xs text-slate-800">No matching complaints found</p>
-                  <p className="text-[11px] text-slate-500">Try adjusting your search query or status filter.</p>
+                  <p className="font-extrabold text-xs text-slate-800">{t("No matching complaints found")}</p>
+                  <p className="text-[11px] text-slate-500">{t("Try adjusting your search query or status filter.")}</p>
                 </div>
               ) : (
                 filteredComplaints.map((c) => {
@@ -730,7 +730,7 @@ export function GrievanceCenter() {
                         {c.image ? (
                           <img
                             src={c.image}
-                            alt="Evidence"
+                            alt={t("Evidence")}
                             className="h-full w-full object-cover"
                           />
                         ) : (
@@ -746,7 +746,7 @@ export function GrievanceCenter() {
                           </span>
                           {deptDisplay && (
                             <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md border border-slate-200 truncate max-w-[140px]">
-                              {deptDisplay}
+                              {t(deptDisplay)}
                             </span>
                           )}
                         </div>
@@ -765,42 +765,42 @@ export function GrievanceCenter() {
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
                         {c.isClosed || c.status === "Closed" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 text-emerald-800 border-emerald-300">
-                            Closed ✓
+                            {t("Closed ✓")}
                           </span>
                         ) : c.status === "RESOLVED_AWAITING_FEEDBACK" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 text-amber-900 border-amber-300 animate-pulse">
-                            Feedback Needed
+                            {t("Feedback Needed")}
                           </span>
                         ) : c.status === "Resolved" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-emerald-50 text-emerald-700 border-emerald-200">
-                            Resolved
+                            {t("Resolved")}
                           </span>
                         ) : c.status === "In Progress" || c.status === "Accepted and Assigned" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-blue-50 text-blue-700 border-blue-200">
-                            In Progress
+                            {t("In Progress")}
                           </span>
                         ) : c.status === "Under Manual Review" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-orange-50 text-orange-700 border-orange-200">
-                            Manual Review
+                            {t("Manual Review")}
                           </span>
                         ) : c.status === "Needs More Information" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-amber-50 text-amber-700 border-amber-200">
-                            Info Needed
+                            {t("Info Needed")}
                           </span>
                         ) : c.status === "Rejected" ? (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-rose-50 text-rose-700 border-rose-200">
-                            Rejected
+                            {t("Rejected")}
                           </span>
                         ) : (
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-black border bg-slate-100 text-slate-700 border-slate-200">
-                            {c.status}
+                            {t(c.status)}
                           </span>
                         )}
 
                         <span className="text-[10px] text-slate-400 flex items-center gap-1">
                           <Calendar className="h-2.5 w-2.5" />
                           <span>
-                            {new Date(c.createdAt).toLocaleDateString("en-US", {
+                            {formatDate(c.createdAt, {
                               month: "short",
                               day: "numeric",
                               year: "numeric",
@@ -812,7 +812,7 @@ export function GrievanceCenter() {
                           to={`/citizen/complaints/${c._id}`}
                           className="text-[11px] font-bold text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-0.5"
                         >
-                          <span>View Details</span>
+                          <span>{t("View Details")}</span>
                           <ChevronDown className="h-3 w-3 -rotate-90" />
                         </Link>
                       </div>

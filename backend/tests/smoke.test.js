@@ -12,9 +12,14 @@ const {
 } = require("../lib/redisCache");
 
 test("CORS origin headers resolver", () => {
-  const origin = "https://example.gov.in";
+  const origin = "http://localhost:8080";
   const headers = getCorsHeaders(origin);
-  assert.ok(headers["Access-Control-Allow-Methods"]);
+  assert.equal(headers["Access-Control-Allow-Origin"], origin);
+  assert.ok(headers["Access-Control-Allow-Methods"].includes("POST"));
+  assert.ok(headers["Access-Control-Allow-Methods"].includes("OPTIONS"));
+  assert.ok(headers["Access-Control-Allow-Headers"].includes("Content-Type"));
+  assert.ok(headers["Access-Control-Allow-Headers"].includes("Authorization"));
+  assert.ok(headers["Access-Control-Allow-Headers"].includes("X-App-Language"));
   assert.equal(headers["Access-Control-Allow-Credentials"], "true");
 });
 

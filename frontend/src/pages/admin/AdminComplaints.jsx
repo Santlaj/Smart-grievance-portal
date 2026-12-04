@@ -37,7 +37,7 @@ import departmentService from "../../services/departmentService";
 import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 
 export function AdminComplaints() {
-  const { t } = useLanguage();
+  const { t, formatDate, formatDateTime, formatNumber } = useLanguage();
   const [searchParams] = useSearchParams();
   const queryDept = searchParams.get("dept") || "All";
   const queryOfficer = searchParams.get("officer") || "";
@@ -89,7 +89,7 @@ export function AdminComplaints() {
         setDepartments(deptData);
       }
     } catch {
-      toast.error("Failed to load grievances.");
+      toast.error(t("Failed to load grievances."));
     } finally {
       setLoading(false);
     }
@@ -151,12 +151,12 @@ export function AdminComplaints() {
         complaintId: reassignModal._id,
         officerId: targetOfficerId,
       });
-      toast.success("Officer reassigned successfully!");
+      toast.success(t("Officer reassigned successfully!"));
       setReassignModal(null);
       setTargetOfficerId("");
       await loadAll();
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Failed to reassign officer.");
+      toast.error(err.response?.data?.message || err.message || t("Failed to reassign officer."));
     } finally {
       setReassigning(false);
     }
@@ -169,10 +169,10 @@ export function AdminComplaints() {
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
-              All Complaints
+              {t("All Complaints")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 max-w-xl">
-              View grievances across all departments and assign or reassign officers.
+              {t("View grievances across all departments and assign or reassign officers.")}
             </p>
           </div>
 
@@ -184,7 +184,7 @@ export function AdminComplaints() {
             className="font-semibold rounded-xl text-xs shrink-0"
           >
             <RefreshCw className={`h-3.5 w-3.5 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
+            <span>{t("Refresh")}</span>
           </Button>
         </div>
 
@@ -197,7 +197,7 @@ export function AdminComplaints() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search #GRV code, issue title, citizen name, locality, or officer…"
+                placeholder={t("Search #GRV code, issue title, citizen name, locality, or officer…")}
                 className="h-9 w-full pl-9 pr-3 text-xs rounded-xl border border-slate-200 bg-slate-50 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 focus:bg-white transition"
               />
             </div>
@@ -208,10 +208,10 @@ export function AdminComplaints() {
                 onChange={(e) => setSelectedDept(e.target.value)}
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
-                <option value="All">All Departments</option>
+                <option value="All">{t("All Departments")}</option>
                 {departments.map((dept) => (
                   <option key={dept._id} value={dept.departmentName}>
-                    {dept.departmentName}
+                    {t(dept.departmentName)}
                   </option>
                 ))}
               </select>
@@ -221,17 +221,17 @@ export function AdminComplaints() {
                 onChange={(e) => setSelectedStatus(e.target.value)}
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
-                <option value="All">All Statuses</option>
-                <option value="Submitted — Awaiting Validation">Awaiting Validation</option>
-                <option value="Accepted and Assigned">Accepted &amp; Assigned</option>
-                <option value="In Progress">In Progress</option>
-                <option value="Under Manual Review">Under Manual Review</option>
-                <option value="Needs More Information">Needs More Information</option>
-                <option value="Resolved">Resolved</option>
-                <option value="RESOLVED_AWAITING_FEEDBACK">Awaiting Confirmation</option>
-                <option value="Closed">Closed</option>
-                <option value="Reopened">Reopened</option>
-                <option value="Rejected">Rejected</option>
+                <option value="All">{t("All Statuses")}</option>
+                <option value="Submitted — Awaiting Validation">{t("Awaiting Validation")}</option>
+                <option value="Accepted and Assigned">{t("Accepted & Assigned")}</option>
+                <option value="In Progress">{t("In Progress")}</option>
+                <option value="Under Manual Review">{t("Under Manual Review")}</option>
+                <option value="Needs More Information">{t("Needs More Information")}</option>
+                <option value="Resolved">{t("Resolved")}</option>
+                <option value="RESOLVED_AWAITING_FEEDBACK">{t("Awaiting Confirmation")}</option>
+                <option value="Closed">{t("Closed")}</option>
+                <option value="Reopened">{t("Reopened")}</option>
+                <option value="Rejected">{t("Rejected")}</option>
               </select>
 
               <select
@@ -239,19 +239,19 @@ export function AdminComplaints() {
                 onChange={(e) => setSelectedPriority(e.target.value)}
                 className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-blue-600"
               >
-                <option value="All">All Priorities</option>
-                <option value="Critical">Critical</option>
-                <option value="High">High</option>
-                <option value="Medium">Medium</option>
-                <option value="Low">Low</option>
+                <option value="All">{t("All Priorities")}</option>
+                <option value="Critical">{t("Critical")}</option>
+                <option value="High">{t("High")}</option>
+                <option value="Medium">{t("Medium")}</option>
+                <option value="Low">{t("Low")}</option>
               </select>
             </div>
           </div>
 
           <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
             <span>
-              Showing <strong className="text-slate-900">{filteredComplaints.length}</strong> of{" "}
-              {complaints.length} grievances
+              {t("Showing")} <strong className="text-slate-900">{formatNumber(filteredComplaints.length)}</strong> {t("of")}{" "}
+              {formatNumber(complaints.length)} {t("grievances")}
             </span>
             {(selectedDept !== "All" || selectedStatus !== "All" || selectedPriority !== "All" || search) && (
               <button
@@ -264,7 +264,7 @@ export function AdminComplaints() {
                 }}
                 className="text-purple-600 font-bold hover:underline"
               >
-                Reset Filters
+                {t("Reset Filters")}
               </button>
             )}
           </div>
@@ -273,7 +273,7 @@ export function AdminComplaints() {
         {/* Complaints Cards Grid */}
         {filteredComplaints.length === 0 ? (
           <div className="rounded-3xl border border-slate-200 bg-white py-12 px-6 text-center text-xs text-slate-400 shadow-xs">
-            No complaints match the specified filter criteria.
+            {t("No complaints match the specified filter criteria.")}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -300,8 +300,8 @@ export function AdminComplaints() {
                         )}
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <Badge variant={c.priority}>{c.priority}</Badge>
-                        <Badge variant={c.status}>{c.status}</Badge>
+                        <Badge variant={c.priority}>{t(c.priority)}</Badge>
+                        <Badge variant={c.status}>{t(c.status)}</Badge>
                       </div>
                     </div>
 
@@ -319,7 +319,7 @@ export function AdminComplaints() {
 
                     <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 space-y-1.5 text-[11px] text-slate-600">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-slate-800">{deptName}</span>
+                        <span className="font-bold text-slate-800">{t(deptName)}</span>
                         <span>
                           {officerName ? (
                             <span className="font-bold text-slate-800 inline-flex items-center gap-1">
@@ -328,13 +328,13 @@ export function AdminComplaints() {
                             </span>
                           ) : (
                             <span className="text-amber-600 font-bold bg-amber-50 px-2 py-0.5 rounded-md text-[10px] border border-amber-200">
-                              Queue Unassigned
+                              {t("Queue Unassigned")}
                             </span>
                           )}
                         </span>
                       </div>
                       <p className="text-slate-500 truncate">
-                        Citizen: <strong className="text-slate-800">{c.citizen?.name || "Citizen"}</strong>
+                        {t("Citizen:")} <strong className="text-slate-800">{c.citizen?.name || t("Citizen")}</strong>
                         {c.citizen?.email ? <span className="text-slate-400"> ({c.citizen.email})</span> : null}
                       </p>
                     </div>
@@ -353,8 +353,8 @@ export function AdminComplaints() {
                       <Printer className="h-3.5 w-3.5" />
                       <span>
                         {["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(c.status) || (c.isClosed && c.status !== "Rejected")
-                          ? "Citizen Report"
-                          : "Receipt"}
+                          ? t("Citizen Report")
+                          : t("Receipt")}
                       </span>
                     </button>
                     <button
@@ -362,7 +362,7 @@ export function AdminComplaints() {
                       onClick={() => setInspectModal(c)}
                       className="font-semibold text-xs text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-3 py-1.5 rounded-lg transition cursor-pointer"
                     >
-                      Inspect
+                      {t("Inspect")}
                     </button>
                     <button
                       type="button"
@@ -372,7 +372,7 @@ export function AdminComplaints() {
                       }}
                       className="font-semibold text-xs text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition cursor-pointer"
                     >
-                      Reassign
+                      {t("Reassign")}
                     </button>
                   </div>
                 </div>
@@ -391,8 +391,8 @@ export function AdminComplaints() {
                     <span className="font-mono text-xs font-bold text-blue-700">
                       {inspectModal.complaintNumber || `#GRV-${String(inspectModal._id).slice(-5).toUpperCase()}`}
                     </span>
-                    <Badge variant={inspectModal.priority}>{inspectModal.priority}</Badge>
-                    <Badge variant={inspectModal.status}>{inspectModal.status}</Badge>
+                    <Badge variant={inspectModal.priority}>{t(inspectModal.priority)}</Badge>
+                    <Badge variant={inspectModal.status}>{t(inspectModal.status)}</Badge>
                   </div>
                   <h3 className="font-extrabold text-slate-900 text-base leading-snug">
                     {inspectModal.title}
@@ -413,19 +413,21 @@ export function AdminComplaints() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-0.5">
-                  <span className="text-[10px] font-bold uppercase text-slate-400">Citizen</span>
-                  <p className="font-bold text-slate-900">{inspectModal.citizen?.name || "Citizen"}</p>
+                  <span className="text-[10px] font-bold uppercase text-slate-400">{t("Citizen")}</span>
+                  <p className="font-bold text-slate-900">{inspectModal.citizen?.name || t("Citizen")}</p>
                   <p className="text-slate-500">{inspectModal.citizen?.email || ""}</p>
                 </div>
                 <div className="p-3 rounded-xl border border-slate-200 bg-white space-y-0.5">
-                  <span className="text-[10px] font-bold uppercase text-slate-400">Department &amp; Officer</span>
+                  <span className="text-[10px] font-bold uppercase text-slate-400">{t("Department & Officer")}</span>
                   <p className="font-bold text-slate-900">
-                    {typeof inspectModal.department === "object"
-                      ? inspectModal.department?.departmentName
-                      : inspectModal.department || "General"}
+                    {t(
+                      typeof inspectModal.department === "object"
+                        ? inspectModal.department?.departmentName
+                        : inspectModal.department || "General"
+                    )}
                   </p>
                   <p className="text-slate-500">
-                    {inspectModal.assignedOfficer?.name || "Unassigned"}
+                    {inspectModal.assignedOfficer?.name || t("Unassigned")}
                   </p>
                 </div>
               </div>
@@ -447,7 +449,7 @@ export function AdminComplaints() {
                         <span>{inspectMerge.badgeLabel}</span>
                       </span>
                       <span className="text-[10px] font-bold text-purple-700">
-                        Shared ID: {inspectMerge.primaryId}
+                        {t("Shared ID:")} {inspectMerge.primaryId}
                       </span>
                     </div>
                     <div className="space-y-1.5">
@@ -460,7 +462,7 @@ export function AdminComplaints() {
                             {" — "}
                             {entry.citizenName}
                             <span className="ml-1.5 text-[10px] font-semibold text-slate-500">
-                              ({entry.isPrimary ? "Primary" : `Merged into ${inspectMerge.primaryId}`})
+                              ({entry.isPrimary ? t("Primary") : `${t("Merged into")} ${inspectMerge.primaryId}`})
                             </span>
                           </p>
                           <p className="text-slate-500">
@@ -506,17 +508,17 @@ export function AdminComplaints() {
                           <span className="font-extrabold text-emerald-950 flex items-center gap-1.5">
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             <span>
-                              Citizen Resolution Report —{" "}
+                              {t("Citizen Resolution Report")} —{" "}
                               {isClosed
-                                ? "Closed & Confirmed"
+                                ? t("Closed & Confirmed")
                                 : inspectModal.status === "RESOLVED_AWAITING_FEEDBACK"
-                                ? "Resolved (Awaiting Citizen Confirmation)"
-                                : "Resolved"}
+                                ? t("Resolved (Awaiting Citizen Confirmation)")
+                                : t("Resolved")}
                             </span>
                           </span>
                           {resolvedAt && (
                             <span className="text-[11px] font-semibold text-emerald-800">
-                              {new Date(resolvedAt).toLocaleString("en-IN")}
+                              {formatDateTime(resolvedAt)}
                             </span>
                           )}
                         </div>
@@ -524,12 +526,12 @@ export function AdminComplaints() {
                         {feedbackRating > 0 && (
                           <div className="rounded-xl bg-white border border-emerald-100 p-2.5 space-y-1">
                             <div className="flex items-center gap-1.5 font-bold text-amber-700">
-                              <span>Citizen Satisfaction:</span>
+                              <span>{t("Citizen Satisfaction:")}</span>
                               <span>
                                 {"★".repeat(feedbackRating)}
                                 {"☆".repeat(Math.max(0, 5 - feedbackRating))}
                               </span>
-                              <span>({feedbackRating}/5)</span>
+                              <span>({formatNumber(feedbackRating)}/{formatNumber(5)})</span>
                             </div>
                             {feedbackComment && (
                               <p className="text-slate-600 italic">&ldquo;{feedbackComment}&rdquo;</p>
@@ -542,12 +544,12 @@ export function AdminComplaints() {
                     {/* Rejection Banner */}
                     {isRejected && (
                       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-3.5 text-xs space-y-1">
-                        <p className="font-extrabold text-rose-900">Rejected &amp; Closed Notice Shown to Citizen</p>
+                        <p className="font-extrabold text-rose-900">{t("Rejected & Closed Notice Shown to Citizen")}</p>
                         <p className="text-rose-800">
-                          <strong>Reason:</strong>{" "}
+                          <strong>{t("Reason:")}</strong>{" "}
                           {inspectModal.rejectionReason ||
                             officialRemarks ||
-                            "Complaint rejected by municipal authority."}
+                            t("Complaint rejected by municipal authority.")}
                         </p>
                       </div>
                     )}
@@ -556,18 +558,18 @@ export function AdminComplaints() {
                     {(inspectModal.image || resolutionPhoto || isResolved) && (
                       <div className="space-y-2">
                         <p className="text-[11px] font-extrabold uppercase tracking-wider text-slate-600">
-                          Before &amp; After Redressal Proof (Citizen View)
+                          {t("Before & After Redressal Proof (Citizen View)")}
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-slate-50 p-3">
                             <span className="text-[10px] font-black uppercase text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200 inline-block">
-                              Before Redressal (Citizen Evidence)
+                              {t("Before Redressal (Citizen Evidence)")}
                             </span>
                             {inspectModal.image ? (
                               <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-slate-900 h-36">
                                 <img
                                   src={inspectModal.image}
-                                  alt="Complaint evidence"
+                                  alt={t("Complaint evidence")}
                                   className="h-full w-full object-cover"
                                 />
                                 <button
@@ -575,25 +577,25 @@ export function AdminComplaints() {
                                   onClick={() => setActiveZoomImage(inspectModal.image)}
                                   className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] font-bold text-white hover:bg-black cursor-pointer"
                                 >
-                                  <ZoomIn className="h-3 w-3" /> Zoom
+                                  <ZoomIn className="h-3 w-3" /> {t("Zoom")}
                                 </button>
                               </div>
                             ) : (
                               <div className="h-36 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-slate-400">
-                                No initial photo attached
+                                {t("No initial photo attached")}
                               </div>
                             )}
                           </div>
 
                           <div className="space-y-1.5 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-3">
                             <span className="text-[10px] font-black uppercase text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300 inline-block">
-                              After Redressal (Official Proof)
+                              {t("After Redressal (Official Proof)")}
                             </span>
                             {resolutionPhoto ? (
                               <div className="relative rounded-xl overflow-hidden border border-emerald-300 bg-slate-900 h-36">
                                 <img
                                   src={resolutionPhoto}
-                                  alt="Resolution evidence"
+                                  alt={t("Resolution evidence")}
                                   className="h-full w-full object-cover"
                                 />
                                 <button
@@ -601,14 +603,14 @@ export function AdminComplaints() {
                                   onClick={() => setActiveZoomImage(resolutionPhoto)}
                                   className="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-lg bg-black/75 px-2 py-1 text-[10px] font-bold text-white hover:bg-black cursor-pointer"
                                 >
-                                  <ZoomIn className="h-3 w-3" /> Zoom
+                                  <ZoomIn className="h-3 w-3" /> {t("Zoom")}
                                 </button>
                               </div>
                             ) : (
                               <div className="h-36 rounded-xl border border-dashed border-emerald-300 bg-white flex items-center justify-center text-center px-3 text-[11px] text-emerald-700">
                                 {isResolved
-                                  ? "Marked resolved without closure photo attachment."
-                                  : "Awaiting field resolution photo"}
+                                  ? t("Marked resolved without closure photo attachment.")
+                                  : t("Awaiting field resolution photo")}
                               </div>
                             )}
                           </div>
@@ -620,16 +622,16 @@ export function AdminComplaints() {
                     <div className="rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs space-y-1">
                       <span className="font-bold text-slate-700 flex items-center gap-1.5">
                         <Shield className="h-3.5 w-3.5 text-blue-600" />
-                        <span>Official Municipal Remarks (Shown to Citizen)</span>
+                        <span>{t("Official Municipal Remarks (Shown to Citizen)")}</span>
                       </span>
                       <p className="text-slate-700 leading-relaxed">
                         {officialRemarks
                           ? officialRemarks
                           : isClosed
-                          ? "Grievance officially closed following citizen satisfaction confirmation."
+                          ? t("Grievance officially closed following citizen satisfaction confirmation.")
                           : isResolved
-                          ? "Grievance marked as resolved by municipal authority."
-                          : "No official officer remarks recorded yet."}
+                          ? t("Grievance marked as resolved by municipal authority.")
+                          : t("No official officer remarks recorded yet.")}
                       </p>
                     </div>
 
@@ -637,7 +639,7 @@ export function AdminComplaints() {
                     {timeline.length > 0 && (
                       <div className="rounded-2xl border border-slate-200 bg-white p-3.5 text-xs space-y-2">
                         <span className="font-bold text-slate-800 block">
-                          Audit Timeline ({timeline.length} Events)
+                          {t("Audit Timeline")} ({formatNumber(timeline.length)} {t("Events")})
                         </span>
                         <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
                           {timeline.map((step, idx) => (
@@ -650,7 +652,7 @@ export function AdminComplaints() {
                                   <span className="font-bold text-slate-900">{step.title}</span>
                                   {step.timestamp && (
                                     <span className="text-[10px] text-slate-400 shrink-0">
-                                      {new Date(step.timestamp).toLocaleDateString("en-IN")}
+                                      {formatDate(step.timestamp)}
                                     </span>
                                   )}
                                 </div>
@@ -680,7 +682,7 @@ export function AdminComplaints() {
                   className="font-bold rounded-xl border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
                 >
                   <Printer className="h-3.5 w-3.5 mr-1.5" />
-                  <span>Open Citizen Report / Receipt</span>
+                  <span>{t("Open Citizen Report / Receipt")}</span>
                 </Button>
                 <Button
                   type="button"
@@ -689,7 +691,7 @@ export function AdminComplaints() {
                   onClick={() => setInspectModal(null)}
                   className="font-bold rounded-xl"
                 >
-                  Close
+                  {t("Close")}
                 </Button>
                 <Button
                   type="button"
@@ -702,7 +704,7 @@ export function AdminComplaints() {
                   }}
                   className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
                 >
-                  Reassign Officer
+                  {t("Reassign Officer")}
                 </Button>
               </div>
             </div>
@@ -717,7 +719,7 @@ export function AdminComplaints() {
                 <div className="flex items-center gap-2">
                   <UserCheck className="h-5 w-5 text-blue-600" />
                   <h3 className="font-extrabold text-slate-900 text-base">
-                    Reassign Grievance Officer
+                    {t("Reassign Grievance Officer")}
                   </h3>
                 </div>
                 <button
@@ -732,25 +734,25 @@ export function AdminComplaints() {
               <div className="p-3 bg-slate-50 rounded-2xl border border-slate-100 text-xs space-y-1">
                 <p className="font-extrabold text-slate-900">{reassignModal.title}</p>
                 <p className="text-slate-500">
-                  {reassignModal.complaintNumber || `#GRV-${reassignModal._id.slice(-5)}`} • Location: {reassignModal.location}
+                  {reassignModal.complaintNumber || `#GRV-${reassignModal._id.slice(-5)}`} • {t("Location:")} {reassignModal.location}
                 </p>
               </div>
 
               <form onSubmit={handleReassign} className="space-y-4 text-xs">
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold text-slate-700">Select Municipal Officer *</Label>
+                  <Label className="text-[11px] font-bold text-slate-700">{t("Select Municipal Officer *")}</Label>
                   <select
                     value={targetOfficerId}
                     onChange={(e) => setTargetOfficerId(e.target.value)}
                     required
                     className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold focus:ring-2 focus:ring-purple-600"
                   >
-                    <option value="">Select designated officer</option>
+                    <option value="">{t("Select designated officer")}</option>
                     {officers.map((off) => {
                       const deptName = typeof off.department === "object" ? off.department?.departmentName : off.department;
                       return (
                         <option key={off._id} value={off._id}>
-                          {off.name} ({deptName || "Officer"})
+                          {off.name} ({t(deptName || "Officer")})
                         </option>
                       );
                     })}
@@ -765,7 +767,7 @@ export function AdminComplaints() {
                     onClick={() => setReassignModal(null)}
                     className="font-bold rounded-xl"
                   >
-                    Cancel
+                    {t("Cancel")}
                   </Button>
                   <Button
                     type="submit"
@@ -773,7 +775,7 @@ export function AdminComplaints() {
                     disabled={reassigning || !targetOfficerId}
                     className="bg-[#0E1B38] hover:bg-[#162544] text-white font-bold rounded-xl"
                   >
-                    {reassigning ? "Assigning…" : "Confirm Reassignment"}
+                    {reassigning ? t("Assigning…") : t("Confirm Reassignment")}
                   </Button>
                 </div>
               </form>

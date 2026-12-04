@@ -7,6 +7,32 @@ const LanguageContext = createContext(null);
 const STORAGE_KEY = "app_language";
 const LEGACY_STORAGE_KEY = "smart_grievance_portal_lang";
 
+export const LOCALE_MAP = {
+  en: "en-IN",
+  hi: "hi-IN",
+  pa: "pa-IN",
+  bn: "bn-IN",
+  ta: "ta-IN",
+  te: "te-IN",
+  mr: "mr-IN",
+  gu: "gu-IN",
+};
+
+function interpolateTemplate(text, vars) {
+  if (!text || typeof text !== "string" || !vars || typeof vars !== "object") {
+    return text;
+  }
+  return text.replace(/\{\{(\w+)\}\}|\{(\w+)\}/g, (full, dblKey, sglKey) => {
+    const k = dblKey || sglKey;
+    return Object.prototype.hasOwnProperty.call(vars, k) && vars[k] !== undefined && vars[k] !== null
+      ? String(vars[k])
+      : full;
+  });
+}
+
+const inFlightTranslations = new Set(); // "${lang}::${core}"
+const missingKeysLogged = new Set();
+
 // Precomputed lowercase English value to dictionary key map
 const EN_VALUE_TO_KEY = {};
 if (translations && translations.en) {
@@ -215,9 +241,10 @@ export function LanguageProvider({ children }) {
     return "en";
   });
 
-  const [, setForceRender] = useState(0);
+  const [cacheVersion, setForceRender] = useState(0);
   const activeLanguageRef = useRef(language);
   const translationGenRef = useRef(0);
+  const scanTreeRef = useRef(null);
 
   const setLanguage = useCallback((newLang) => {
     if (LANGUAGES.some((l) => l.code === newLang)) {
@@ -229,6 +256,7 @@ export function LanguageProvider({ children }) {
       }
       pendingQueue.clear();
       pendingNodes.clear();
+      inFlightTranslations.clear();
       setLanguageState(newLang);
       try {
         localStorage.setItem(STORAGE_KEY, newLang);
@@ -253,6 +281,17 @@ export function LanguageProvider({ children }) {
     }
   }, [language]);
 
+  // Sync language across tabs
+  useEffect(() => {
+    const onStorage = (e) => {
+      if ((e.key === STORAGE_KEY || e.key === LEGACY_STORAGE_KEY) && e.newValue && LANGUAGES.some((l) => l.code === e.newValue)) {
+        setLanguageState(e.newValue);
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
+
   // Flush queued phrases to /api/translate
   const flushBatchQueue = useCallback(async (lang, gen) => {
     if (
@@ -265,7 +304,10 @@ export function LanguageProvider({ children }) {
     }
 
     const list = Array.from(pendingQueue).slice(0, 35);
-    list.forEach((s) => pendingQueue.delete(s));
+    list.forEach((s) => {
+      pendingQueue.delete(s);
+      inFlightTranslations.add(`${lang}::${s}`);
+    });
 
     try {
       const res = await assistantService.translateBatch(list, lang);
@@ -286,7 +328,7 @@ export function LanguageProvider({ children }) {
             const entries = pendingNodes.get(orig);
             if (entries) {
               for (const entry of entries) {
-                if (entry?.target && entry.target.nodeType === Node.TEXT_NODE) {
+                if (entry?.target && entry.target.nodeType === Node.TEXT_NODE && entry.target.isConnected) {
                   const fullTrans = (entry.prefix || "") + trans + (entry.suffix || "");
                   const originalFull = nodeOriginalTextMap.get(entry.target) || orig;
                   const lead = originalFull.match(/^\s*/)?.[0] || "";
@@ -294,7 +336,7 @@ export function LanguageProvider({ children }) {
                   const nextVal = lead + fullTrans + trail;
                   entry.target.nodeValue = nextVal;
                   nodeLastTranslatedMap.set(entry.target, nextVal);
-                } else if (entry?.el && entry.attr) {
+                } else if (entry?.el && entry.attr && entry.el.isConnected) {
                   const fullTrans = (entry.prefix || "") + trans + (entry.suffix || "");
                   entry.el.setAttribute(entry.attr, fullTrans);
                   if (!elementLastTranslatedAttrMap.has(entry.el)) {
@@ -313,10 +355,15 @@ export function LanguageProvider({ children }) {
         if (hasNew) {
           saveCache(lang);
           setForceRender((n) => n + 1);
+          if (typeof document !== "undefined" && document.body && scanTreeRef.current) {
+            scanTreeRef.current(document.body, lang);
+          }
         }
       }
     } catch (err) {
       console.warn("Auto-translation batch error:", err);
+    } finally {
+      list.forEach((s) => inFlightTranslations.delete(`${lang}::${s}`));
     }
 
     // If more items remain in queue for the same active language/generation, schedule next batch
@@ -351,57 +398,74 @@ export function LanguageProvider({ children }) {
       if (targetRef) {
         pendingNodes.get(core).add({ ...targetRef, prefix, suffix });
       }
+      if (inFlightTranslations.has(`${lang}::${core}`)) {
+        return;
+      }
       pendingQueue.add(core);
 
       const gen = translationGenRef.current;
       if (batchTimeout) clearTimeout(batchTimeout);
       batchTimeout = setTimeout(() => {
         flushBatchQueue(lang, gen);
-      }, 50);
+      }, 45);
     },
     [flushBatchQueue]
   );
 
   // Universal Translation function for React JSX
+  // Supports: t(key), t(key, "Fallback"), t(key, { name }), t(key, { name }, "Fallback {{name}}")
   const t = useCallback(
-    (keyOrText, fallback = null) => {
+    (keyOrText, varsOrFallback = null, explicitFallback = null) => {
       if (!keyOrText || typeof keyOrText !== "string") {
         return keyOrText || "";
       }
+
+      const vars =
+        varsOrFallback && typeof varsOrFallback === "object" && !Array.isArray(varsOrFallback)
+          ? varsOrFallback
+          : null;
+      const fallback =
+        typeof varsOrFallback === "string"
+          ? varsOrFallback
+          : typeof explicitFallback === "string"
+          ? explicitFallback
+          : null;
+
       const trimmed = keyOrText.trim();
       if (!trimmed) return keyOrText;
 
       const lower = trimmed.toLowerCase();
       const under = lower.replace(/[\s\.\-]+/g, "_");
+      const finalize = (str) => interpolateTemplate(str, vars);
 
       // 1. Language is English
       if (language === "en") {
         const enDict = translations.en || {};
-        if (enDict[trimmed]) return enDict[trimmed];
-        if (enDict[lower]) return enDict[lower];
-        if (enDict[under]) return enDict[under];
+        if (enDict[trimmed]) return finalize(enDict[trimmed]);
+        if (enDict[lower]) return finalize(enDict[lower]);
+        if (enDict[under]) return finalize(enDict[under]);
 
-        if (fallback !== null && fallback !== undefined) return fallback;
+        if (fallback !== null && fallback !== undefined) return finalize(fallback);
 
         // If it looks like a key/placeholder that was missed, convert to clean words
         if (trimmed.includes("_") || (/^[A-Z0-9_]+$/.test(trimmed) && trimmed.length > 2)) {
-          return toHumanReadable(trimmed);
+          return finalize(toHumanReadable(trimmed));
         }
-        return keyOrText;
+        return finalize(keyOrText);
       }
 
       // 2. Language is an Indic language (hi, pa, bn, ta, te, mr, gu)
       const currentDict = translations[language] || translations.en || {};
 
       // Check key directly
-      if (currentDict[trimmed]) return currentDict[trimmed];
-      if (currentDict[lower]) return currentDict[lower];
-      if (currentDict[under]) return currentDict[under];
+      if (currentDict[trimmed]) return finalize(currentDict[trimmed]);
+      if (currentDict[lower]) return finalize(currentDict[lower]);
+      if (currentDict[under]) return finalize(currentDict[under]);
 
       // Check mapped key
       const mappedKey = EN_VALUE_TO_KEY[lower] || EN_VALUE_TO_KEY[under];
       if (mappedKey && currentDict[mappedKey]) {
-        return currentDict[mappedKey];
+        return finalize(currentDict[mappedKey]);
       }
 
       // Check fallback string in dictionary or EN_VALUE_TO_KEY
@@ -409,36 +473,43 @@ export function LanguageProvider({ children }) {
         const fbTrimmed = fallback.trim();
         const fbLower = fbTrimmed.toLowerCase();
         const fbUnder = fbLower.replace(/[\s\.\-]+/g, "_");
-        if (currentDict[fbTrimmed]) return currentDict[fbTrimmed];
-        if (currentDict[fbLower]) return currentDict[fbLower];
-        if (currentDict[fbUnder]) return currentDict[fbUnder];
+        if (currentDict[fbTrimmed]) return finalize(currentDict[fbTrimmed]);
+        if (currentDict[fbLower]) return finalize(currentDict[fbLower]);
+        if (currentDict[fbUnder]) return finalize(currentDict[fbUnder]);
         const fbMappedKey = EN_VALUE_TO_KEY[fbLower] || EN_VALUE_TO_KEY[fbUnder];
         if (fbMappedKey && currentDict[fbMappedKey]) {
-          return currentDict[fbMappedKey];
+          return finalize(currentDict[fbMappedKey]);
         }
       }
 
       // Check DOM cache
       const cache = getCache(language);
-      if (cache[trimmed]) return cache[trimmed];
-      if (cache[lower]) return cache[lower];
+      if (cache[trimmed]) return finalize(cache[trimmed]);
+      if (cache[lower]) return finalize(cache[lower]);
       if (fallback && typeof fallback === "string") {
         const fbTrimmed = fallback.trim();
         const fbLower = fbTrimmed.toLowerCase();
-        if (cache[fbTrimmed]) return cache[fbTrimmed];
-        if (cache[fbLower]) return cache[fbLower];
+        if (cache[fbTrimmed]) return finalize(cache[fbTrimmed]);
+        if (cache[fbLower]) return finalize(cache[fbLower]);
       }
 
       // Boundary-agnostic lookup for phrase
       const transBoundary = lookupTranslation(trimmed, language);
       if (transBoundary && transBoundary !== trimmed) {
-        return transBoundary;
+        return finalize(transBoundary);
       }
 
       if (fallback && typeof fallback === "string") {
         const fbTrans = lookupTranslation(fallback.trim(), language);
         if (fbTrans && fbTrans !== fallback.trim()) {
-          return fbTrans;
+          return finalize(fbTrans);
+        }
+      }
+
+      if (import.meta?.env?.DEV) {
+        const warnKey = `${language}:${trimmed}`;
+        if (!missingKeysLogged.has(warnKey)) {
+          missingKeysLogged.add(warnKey);
         }
       }
 
@@ -448,21 +519,65 @@ export function LanguageProvider({ children }) {
       if (enKey) {
         const enVal = enDict[enKey];
         if (enVal) {
-          if (cache[enVal]) return cache[enVal];
-          enqueueForTranslation(enVal, null, language);
-          return fallback !== null && fallback !== undefined ? fallback : enVal;
+          const templatedEn = finalize(enVal);
+          if (cache[templatedEn]) return cache[templatedEn];
+          enqueueForTranslation(templatedEn, null, language);
+          return fallback !== null && fallback !== undefined ? finalize(fallback) : templatedEn;
         }
       }
 
       // Queue for dynamic background translation using readable phrase instead of programmatic keys
-      const phraseToQueue =
+      const rawPhrase =
         fallback && typeof fallback === "string" && (trimmed.includes("_") || !trimmed.includes(" "))
           ? fallback.trim()
           : trimmed;
-      enqueueForTranslation(phraseToQueue, null, language);
-      return fallback !== null && fallback !== undefined ? fallback : keyOrText;
+      const templatedPhrase = finalize(rawPhrase);
+      if (cache[templatedPhrase]) return cache[templatedPhrase];
+      enqueueForTranslation(templatedPhrase, null, language);
+      return fallback !== null && fallback !== undefined ? finalize(fallback) : finalize(keyOrText);
     },
-    [language, enqueueForTranslation]
+    [language, cacheVersion, enqueueForTranslation]
+  );
+
+  const locale = LOCALE_MAP[language] || "en-IN";
+
+  const formatDate = useCallback(
+    (value, options = { day: "numeric", month: "short", year: "numeric" }) => {
+      if (!value) return "";
+      const dt = value instanceof Date ? value : new Date(value);
+      if (Number.isNaN(dt.getTime())) return "";
+      return dt.toLocaleDateString(locale, options);
+    },
+    [locale]
+  );
+
+  const formatDateTime = useCallback(
+    (value, options = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) => {
+      if (!value) return "";
+      const dt = value instanceof Date ? value : new Date(value);
+      if (Number.isNaN(dt.getTime())) return "";
+      return dt.toLocaleString(locale, options);
+    },
+    [locale]
+  );
+
+  const formatTime = useCallback(
+    (value, options = { hour: "2-digit", minute: "2-digit" }) => {
+      if (!value) return "";
+      const dt = value instanceof Date ? value : new Date(value);
+      if (Number.isNaN(dt.getTime())) return "";
+      return dt.toLocaleTimeString(locale, options);
+    },
+    [locale]
+  );
+
+  const formatNumber = useCallback(
+    (value, options = {}) => {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return String(value ?? "");
+      return new Intl.NumberFormat(locale, options).format(num);
+    },
+    [locale]
   );
 
   // Dynamic phrase translator
@@ -644,6 +759,8 @@ export function LanguageProvider({ children }) {
     [processTextNode, processElement]
   );
 
+  scanTreeRef.current = scanTree;
+
   // Global DOM Mutation Observer & Route Change Listener:
   // automatically detects and translates all newly rendered pages and async content!
   useEffect(() => {
@@ -672,6 +789,7 @@ export function LanguageProvider({ children }) {
     let rafId = null;
     const pendingAdded = new Set();
     const pendingTextTargets = new Set();
+    const pendingAttrTargets = new Set();
     const observer = new MutationObserver((mutations) => {
       if (language === "en") return;
       for (const mutation of mutations) {
@@ -681,14 +799,18 @@ export function LanguageProvider({ children }) {
           }
         } else if (mutation.type === "characterData") {
           pendingTextTargets.add(mutation.target);
+        } else if (mutation.type === "attributes") {
+          pendingAttrTargets.add(mutation.target);
         }
       }
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(() => {
         const addedList = Array.from(pendingAdded);
         const textList = Array.from(pendingTextTargets);
+        const attrList = Array.from(pendingAttrTargets);
         pendingAdded.clear();
         pendingTextTargets.clear();
+        pendingAttrTargets.clear();
         for (const added of addedList) {
           if (added.nodeType === Node.TEXT_NODE) {
             processTextNode(added, language);
@@ -699,6 +821,9 @@ export function LanguageProvider({ children }) {
         for (const textNode of textList) {
           processTextNode(textNode, language);
         }
+        for (const elNode of attrList) {
+          processElement(elNode, language);
+        }
       });
     });
 
@@ -706,6 +831,8 @@ export function LanguageProvider({ children }) {
       childList: true,
       subtree: true,
       characterData: true,
+      attributes: true,
+      attributeFilter: ["placeholder", "title", "aria-label"],
     });
 
     return () => {
@@ -719,7 +846,7 @@ export function LanguageProvider({ children }) {
       window.removeEventListener("hashchange", handleNavigation);
       observer.disconnect();
     };
-  }, [language, scanTree, processTextNode]);
+  }, [language, scanTree, processTextNode, processElement]);
 
   const currentLangObj = LANGUAGES.find((l) => l.code === language) || LANGUAGES[0];
 
@@ -727,11 +854,16 @@ export function LanguageProvider({ children }) {
     <LanguageContext.Provider
       value={{
         language,
+        locale,
         setLanguage,
         languages: LANGUAGES,
         currentLanguage: currentLangObj,
         t,
         translateDynamic,
+        formatDate,
+        formatDateTime,
+        formatTime,
+        formatNumber,
       }}
     >
       {children}

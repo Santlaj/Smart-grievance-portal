@@ -100,14 +100,14 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
       }
     }
 
-    toast.success(`Location set to: ${trimmed}`);
+    toast.success(t("msg_location_set", { location: trimmed }, "Location set to: {{location}}"));
     onClose();
   };
 
   // High-Accuracy GPS Detection with Village/Locality hierarchy
   const handleGpsDetect = () => {
     if (!navigator.geolocation) {
-      toast.error("Geolocation is not supported by your browser");
+      toast.error(t("err_geo_unsupported", "Geolocation is not supported by your browser"));
       return;
     }
 
@@ -126,11 +126,11 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
         setDetectingGps(false);
         if (err?.code === 1) {
           toast.error(
-            "Location permission is blocked in your browser. Please allow Location from the address bar icon and try again."
+            t("err_geo_blocked", "Location permission is blocked in your browser. Please allow Location from the address bar icon and try again.")
           );
           return;
         }
-        toast.error("Could not retrieve GPS location. Please type your village or city below.");
+        toast.error(t("err_geo_failed", "Could not retrieve GPS location. Please type your village or city below."));
       },
       { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
     );
@@ -151,16 +151,17 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
             </span>
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
-                Select Your Location
+                {t("Select Your Location")}
               </h2>
               <p className="text-xs text-slate-500">
-                Grievances and civic notices will adapt to your chosen area
+                {t("loc_modal_subtitle", "Grievances and civic notices will adapt to your chosen area")}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label={t("btn_close", "Close")}
             className="rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -172,14 +173,14 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
           <div className="flex items-center gap-2.5 min-w-0">
             <Navigation className="h-4 w-4 text-blue-600 shrink-0" />
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-slate-400">Current Area</p>
+              <p className="text-[11px] font-semibold text-slate-400">{t("Current Area")}</p>
               <p className="text-xs font-black text-slate-900 truncate">
-                {selectedLocation || "Not Selected"}
+                {selectedLocation || t("Not Selected")}
               </p>
             </div>
           </div>
           <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-100 shrink-0">
-            Active
+            {t("Active")}
           </span>
         </div>
 
@@ -192,23 +193,23 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
             className="w-full h-11 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 font-bold text-xs gap-2 rounded-2xl cursor-pointer"
           >
             <Compass className={`h-4 w-4 ${detectingGps ? "animate-spin text-blue-600" : ""}`} />
-            <span>{detectingGps ? "Detecting GPS location..." : "Use My Current GPS Location"}</span>
+            <span>{detectingGps ? t("Detecting GPS location...") : t("Use My Current GPS Location")}</span>
           </Button>
           <p className="text-[10px] text-slate-400 px-1">
-            * Desktop browsers may estimate location from your ISP network. If inaccurate, search your locality below.
+            {t("loc_isp_note", "* Desktop browsers may estimate location from your ISP network. If inaccurate, search your locality below.")}
           </p>
         </div>
 
         {/* 2. Custom Type & Live Search Autocomplete */}
         <div className="space-y-2">
           <label className="text-xs font-bold text-slate-700 block">
-            Type Your Village, City, or Ward:
+            {t("Type Your Village, City, or Ward:")}
           </label>
           <div className="relative">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder="Search village, city, or ward..."
+              placeholder={t("Search village, city, or ward...")}
               value={customInput}
               onChange={(e) => setCustomInput(e.target.value)}
               onKeyDown={(e) => {
@@ -224,7 +225,7 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
               onClick={() => handleSelect(customInput)}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold text-xs px-3 py-1.5 rounded-lg cursor-pointer transition"
             >
-              Set
+              {t("Set")}
             </button>
           </div>
 
@@ -232,14 +233,14 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
           {searchingPlaces && (
             <div className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
               <Loader2 className="h-3.5 w-3.5 animate-spin text-blue-600" />
-              <span>Searching locations across India…</span>
+              <span>{t("Searching locations across India…")}</span>
             </div>
           )}
 
           {searchResults.length > 0 && (
             <div className="rounded-xl border border-blue-200 bg-blue-50/40 p-2 space-y-1 max-h-40 overflow-y-auto">
               <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 px-2 block">
-                Matching Places:
+                {t("Matching Places:")}
               </span>
               {searchResults.map((place) => (
                 <button
@@ -250,7 +251,7 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
                 >
                   <span className="truncate pr-2">{place.formatted}</span>
                   <span className="text-[10px] text-blue-600 font-bold group-hover:underline shrink-0">
-                    Select →
+                    {t("Select")} →
                   </span>
                 </button>
               ))}
@@ -262,7 +263,7 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
         {filteredSaved.length > 0 && (
           <div className="space-y-2">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-              Saved &amp; Recent Locations:
+              {t("Saved & Recent Locations:")}
             </span>
             <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto pr-1">
               {filteredSaved.map((loc) => {
@@ -297,7 +298,7 @@ export default function LocationSelectorModal({ isOpen, onClose }) {
             onClick={onClose}
             className="text-xs cursor-pointer"
           >
-            Cancel
+            {t("btn_cancel", "Cancel")}
           </Button>
         </div>
       </div>

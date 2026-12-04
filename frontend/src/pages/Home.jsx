@@ -115,9 +115,9 @@ export function Home() {
         <div className="relative mx-auto max-w-7xl px-6 py-20 md:py-28">
           <div className="max-w-2xl">
             <h1 className="text-5xl font-extrabold leading-[1.08] text-navy md:text-6xl">
-              Smarter Grievance Redressal.
+              {t("Smarter Grievance Redressal.")}
               <br />
-              <span className="text-primary">Better Communities.</span>
+              <span className="text-primary">{t("Better Communities.")}</span>
             </h1>
             <p className="mt-6 max-w-xl text-lg text-navy/80">
               {t("hero_subtitle")}
@@ -255,26 +255,18 @@ export function Home() {
 
       {/* Call to Action Banner */}
       <section id="contact" className="mx-auto max-w-7xl px-6 pb-20">
-        <div className="relative overflow-hidden rounded-3xl border bg-sky p-10 shadow-card md:p-14">
-          <img
-            src={skyline}
-            alt=""
-            loading="lazy"
-            width={1536}
-            height={640}
-            className="absolute bottom-0 right-0 hidden h-full w-3/5 object-cover object-bottom opacity-90 md:block"
-          />
-          <div className="relative max-w-lg">
+        <div className="relative overflow-hidden rounded-3xl border bg-sky shadow-card grid md:grid-cols-12 items-stretch">
+          <div className="relative z-10 md:col-span-7 p-8 sm:p-10 md:p-12 lg:p-14 flex flex-col justify-center">
             <p className="text-xs font-bold uppercase tracking-widest text-primary">
               {t("CLEANER CITIES. HAPPIER COMMUNITIES.")}
             </p>
-            <h2 className="mt-2 text-3xl font-extrabold text-navy md:text-5xl">
+            <h2 className="mt-2.5 text-3xl font-extrabold leading-[1.12] text-navy md:text-4xl lg:text-5xl">
               {t("Let's Build a Better Tomorrow")}
             </h2>
-            <p className="mt-4 text-sm text-muted-foreground md:text-base leading-relaxed">
+            <p className="mt-4 max-w-xl text-sm text-muted-foreground md:text-base leading-relaxed">
               {t("hero_subtitle")}
             </p>
-            <div className="mt-8 flex flex-wrap gap-4">
+            <div className="mt-8 flex flex-wrap items-center gap-4">
               <Button asChild variant="hero" size="xl">
                 <Link to="/citizen/raise">
                   {t("btn_report_issue_now")} <ArrowRight />
@@ -286,20 +278,34 @@ export function Home() {
                 </Link>
               </Button>
             </div>
-            <div className="mt-10 grid gap-3.5 text-xs font-semibold text-navy sm:grid-cols-2">
-              <span className="flex items-center gap-2">
-                <Phone className="h-4 w-4 text-primary" /> +91 98765 43210
+            <div className="mt-10 grid gap-x-6 gap-y-3.5 text-xs font-semibold text-navy sm:grid-cols-2">
+              <span className="flex items-start gap-2.5">
+                <Phone className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
+                <span>+91 98765 43210</span>
               </span>
-              <span className="flex items-center gap-2">
-                <Mail className="h-4 w-4 text-primary" /> support@egrievance-portal.com
+              <span className="flex items-start gap-2.5">
+                <Mail className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
+                <span className="break-all">support@egrievance-portal.com</span>
               </span>
-              <span className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-primary" /> Mon – Fri, 9 AM – 6 PM
+              <span className="flex items-start gap-2.5">
+                <Clock className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
+                <span>{t("Mon – Fri, 9 AM – 6 PM")}</span>
               </span>
-              <span className="flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary" /> Municipal Civic Redressal Center
+              <span className="flex items-start gap-2.5">
+                <MapPin className="h-4 w-4 shrink-0 mt-0.5 text-primary" />
+                <span>{t("Municipal Civic Redressal Center")}</span>
               </span>
             </div>
+          </div>
+          <div className="relative hidden md:block md:col-span-5 min-h-[360px]">
+            <img
+              src={skyline}
+              alt=""
+              loading="lazy"
+              width={1536}
+              height={640}
+              className="absolute inset-0 h-full w-full object-cover object-bottom mix-blend-multiply opacity-90 [mask-image:linear-gradient(to_right,transparent,black_18%)]"
+            />
           </div>
         </div>
       </section>

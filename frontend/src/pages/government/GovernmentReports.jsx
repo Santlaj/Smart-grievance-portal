@@ -33,7 +33,7 @@ import { useLanguage } from "../../context/LanguageContext";
 
 export function GovernmentReports() {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, locale, formatDate, formatNumber } = useLanguage();
   const [complaints, setComplaints] = useState([]);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,7 +58,7 @@ export function GovernmentReports() {
           closedRes.status === "fulfilled" && Array.isArray(closedRes.value) ? closedRes.value : [];
 
         if (activeRes.status === "rejected") {
-          toast.error(activeRes.reason?.response?.data?.message || "Failed to load report complaints.");
+          toast.error(activeRes.reason?.response?.data?.message || t("Failed to load report complaints."));
         }
 
         const mergedMap = new Map();
@@ -71,7 +71,7 @@ export function GovernmentReports() {
           setDepartments(deptRes.value);
         }
       } catch (err) {
-        toast.error(err.response?.data?.message || "Failed to load reports.");
+        toast.error(err.response?.data?.message || t("Failed to load reports."));
       } finally {
         setLoading(false);
       }
@@ -224,8 +224,8 @@ export function GovernmentReports() {
       return sum + diffHours;
     }, 0);
     const avgHours = totalHours / completed.length;
-    if (avgHours < 24) return `${avgHours.toFixed(1)} hrs`;
-    return `${(avgHours / 24).toFixed(1)} days`;
+    if (avgHours < 24) return t("{{val}} hrs", { val: formatNumber(avgHours.toFixed(1)) });
+    return t("{{val}} days", { val: formatNumber((avgHours / 24).toFixed(1)) });
   };
 
   const weeklyTrend = useMemo(() => {
@@ -234,7 +234,7 @@ export function GovernmentReports() {
       const d = new Date();
       d.setHours(0, 0, 0, 0);
       d.setDate(d.getDate() - i);
-      const label = d.toLocaleDateString("en-GB", { weekday: "short" });
+      const label = formatDate(d, { weekday: "short" });
       const count = filteredComplaints.filter((c) => {
         const isDone =
           c.status === "Resolved" || c.status === "Closed" || c.status === "RESOLVED_AWAITING_FEEDBACK" || c.isClosed;
@@ -254,9 +254,9 @@ export function GovernmentReports() {
     const areaPath = `${linePath} L ${coords[coords.length - 1].x} 110 L ${coords[0].x} 110 Z`;
     const totalWeekResolved = days.reduce((s, d) => s + d.count, 0);
     return { days: coords, linePath, areaPath, totalWeekResolved };
-  }, [filteredComplaints]);
+  }, [filteredComplaints, locale]);
 
-  const currentReportDate = new Date().toLocaleDateString("en-GB", {
+  const currentReportDate = formatDate(new Date(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -266,30 +266,30 @@ export function GovernmentReports() {
   // CSV Export Function
   const handleExportCSV = () => {
     if (filteredComplaints.length === 0) {
-      toast.error("No complaint records found in selected range to export.");
+      toast.error(t("No complaint records found in selected range to export."));
       return;
     }
 
     const headers = [
-      "Complaint ID",
-      "Title",
-      "Category",
-      "Department",
-      "Priority",
-      "Status",
-      "Location",
-      "Created At",
+      t("Complaint ID"),
+      t("Title"),
+      t("Category"),
+      t("Department"),
+      t("Priority"),
+      t("Status"),
+      t("Location"),
+      t("Created At"),
     ];
 
     const rows = filteredComplaints.map((c) => [
       c.complaintNumber || c._id,
       `"${(c.title || "").replace(/"/g, '""')}"`,
-      `"${c.category || ""}"`,
-      `"${typeof c.department === "object" ? c.department?.departmentName : c.department || officerDeptName}"`,
-      c.priority || "Medium",
-      c.status || "Pending",
+      `"${t(c.category || "")}"`,
+      `"${t(typeof c.department === "object" ? c.department?.departmentName : c.department || officerDeptName)}"`,
+      t(c.priority || "Medium"),
+      t(c.status || "Pending"),
       `"${(c.location || "").replace(/"/g, '""')}"`,
-      new Date(c.createdAt).toLocaleDateString("en-IN"),
+      formatDate(c.createdAt),
     ]);
 
     const csvContent =
@@ -307,13 +307,13 @@ export function GovernmentReports() {
     link.click();
     document.body.removeChild(link);
 
-    toast.success(`Exported ${filteredComplaints.length} ${officerDeptName} records to CSV!`);
+    toast.success(t("Exported {{count}} {{dept}} records to CSV!", { count: formatNumber(filteredComplaints.length), dept: officerDeptName ? t(officerDeptName) : t("Municipal") }));
   };
 
   return (
     <GovernmentLayout
-      title={`${isAdmin ? "Municipal Supervisory" : officerDeptName} Reports`}
-      subtitle={`Comprehensive grievance analytics, SLA performance, and resolution velocity exclusively for ${isAdmin ? "all municipal divisions" : officerDeptName}.`}
+      title={isAdmin ? t("Municipal Supervisory Reports") : t("{{dept}} Reports", { dept: t(officerDeptName) })}
+      subtitle={t("Comprehensive grievance analytics, SLA performance, and resolution velocity exclusively for {{scope}}.", { scope: isAdmin ? t("all municipal divisions") : t(officerDeptName) })}
     >
       <div className="space-y-6 w-full min-w-0">
         {/* Header Bar with Date Range Pill & Export Report Button */}
@@ -328,12 +328,12 @@ export function GovernmentReports() {
             {!isAdmin ? (
               <div className="flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50/80 px-3.5 py-1.5 text-xs font-bold text-blue-800 shadow-2xs">
                 <Building2 className="h-3.5 w-3.5 text-blue-600" />
-                <span>{officerDeptName}</span>
+                <span>{t(officerDeptName)}</span>
               </div>
             ) : (
               <div className="flex items-center gap-2 rounded-full border border-purple-200 bg-purple-50/80 px-3.5 py-1.5 text-xs font-bold text-purple-800 shadow-2xs">
                 <Building2 className="h-3.5 w-3.5 text-purple-600" />
-                <span>Central Administration (All Departments)</span>
+                <span>{t("Central Administration (All Departments)")}</span>
               </div>
             )}
 
@@ -342,10 +342,10 @@ export function GovernmentReports() {
               onChange={(e) => setDateRange(e.target.value)}
               className="h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 focus:outline-none focus:border-slate-400"
             >
-              <option value="all">All-Time Cumulative</option>
-              <option value="today">Today's Inflow</option>
-              <option value="7days">Last 7 Days</option>
-              <option value="30days">Last 30 Days</option>
+              <option value="all">{t("All-Time Cumulative")}</option>
+              <option value="today">{t("Today's Inflow")}</option>
+              <option value="7days">{t("Last 7 Days")}</option>
+              <option value="30days">{t("Last 30 Days")}</option>
             </select>
           </div>
 
@@ -353,7 +353,7 @@ export function GovernmentReports() {
             onClick={handleExportCSV}
             className="gap-2 bg-[#0E1B38] hover:bg-[#162544] text-white font-medium text-xs px-4 py-2 rounded-lg shadow-xs self-start sm:self-auto cursor-pointer"
           >
-            <Download className="h-4 w-4" /> Export Department Report
+            <Download className="h-4 w-4" /> {t("Export Department Report")}
           </Button>
         </div>
 
@@ -363,47 +363,47 @@ export function GovernmentReports() {
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs flex flex-col justify-between">
             <div>
               <span className="text-xs font-medium text-slate-400 block">
-                {isAdmin ? "Municipal" : officerDeptName} Resolution Rate
+                {t("{{scope}} Resolution Rate", { scope: isAdmin ? t("Municipal") : t(officerDeptName) })}
               </span>
               <p className="text-3xl font-bold text-slate-900 mt-2">
-                {total > 0 ? resolutionRateFormatted : "0%"}
+                {total > 0 ? `${formatNumber(overallResolutionRate)}%` : "0%"}
               </p>
             </div>
             <div className="mt-3 flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 border border-emerald-200">
-                <CheckCircle2 className="h-3 w-3" /> {resolved} Resolved
+                <CheckCircle2 className="h-3 w-3" /> {formatNumber(resolved)} {t("Resolved")}
               </span>
-              <span className="text-xs text-slate-400">of {total} department total</span>
+              <span className="text-xs text-slate-400">{t("of {{total}} department total", { total: formatNumber(total) })}</span>
             </div>
           </div>
 
           {/* Card 2: Active Work Orders */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-400 block">Active Work Orders</span>
-              <p className="text-3xl font-bold text-slate-900 mt-2">{inProgress}</p>
+              <span className="text-xs font-medium text-slate-400 block">{t("Active Work Orders")}</span>
+              <p className="text-3xl font-bold text-slate-900 mt-2">{formatNumber(inProgress)}</p>
             </div>
             <div className="mt-3 flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-xs font-medium text-sky-700 border border-sky-200">
-                {pending} Pending
+                {formatNumber(pending)} {t("Pending")}
               </span>
-              <span className="text-xs text-slate-400">awaiting field inspection</span>
+              <span className="text-xs text-slate-400">{t("awaiting field inspection")}</span>
             </div>
           </div>
 
           {/* Card 3: AI Detections */}
           <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xs flex flex-col justify-between">
             <div>
-              <span className="text-xs font-medium text-slate-400 block">AI Flagged Submissions</span>
+              <span className="text-xs font-medium text-slate-400 block">{t("AI Flagged Submissions")}</span>
               <p className="text-3xl font-bold text-slate-900 mt-2">
-                {filteredComplaints.filter((c) => c.aiFlag && c.aiFlag !== "Clean" && c.aiFlag !== "Verified by Officer").length}
+                {formatNumber(filteredComplaints.filter((c) => c.aiFlag && c.aiFlag !== "Clean" && c.aiFlag !== "Verified by Officer").length)}
               </p>
             </div>
             <div className="mt-3 flex items-center gap-1.5">
               <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs font-medium text-rose-700 border border-rose-200">
-                AI Inspected
+                {t("AI Inspected")}
               </span>
-              <span className="text-xs text-slate-400">Duplicates &amp; flags</span>
+              <span className="text-xs text-slate-400">{t("Duplicates & flags")}</span>
             </div>
           </div>
         </div>
@@ -415,12 +415,12 @@ export function GovernmentReports() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  {isAdmin ? "Municipal" : officerDeptName} Resolution Trend
+                  {t("{{scope}} Resolution Trend", { scope: isAdmin ? t("Municipal") : t(officerDeptName) })}
                 </h3>
-                <p className="text-[11px] text-slate-500">Last 7 days resolution volume</p>
+                <p className="text-[11px] text-slate-500">{t("Last 7 days resolution volume")}</p>
               </div>
               <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
-                {weeklyTrend.totalWeekResolved} Resolved (7d)
+                {t("{{count}} Resolved (7d)", { count: formatNumber(weeklyTrend.totalWeekResolved) })}
               </span>
             </div>
 
@@ -463,7 +463,7 @@ export function GovernmentReports() {
             <div className="flex justify-between text-[10px] font-bold text-slate-400 pt-1 border-t border-slate-100">
               {weeklyTrend.days.map((pt, idx) => (
                 <span key={pt.label + idx}>
-                  {pt.label} ({pt.count})
+                  {pt.label} ({formatNumber(pt.count)})
                 </span>
               ))}
             </div>
@@ -474,14 +474,14 @@ export function GovernmentReports() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-sm font-extrabold text-slate-900">
-                  {isAdmin ? "Complaints by Municipal Category" : `${officerDeptName} Issue Breakdown`}
+                  {isAdmin ? t("Complaints by Municipal Category") : t("{{dept}} Issue Breakdown", { dept: t(officerDeptName) })}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  {isAdmin ? "Distribution across all civic departments" : `Grievance categories exclusive to ${officerDeptName}`}
+                  {isAdmin ? t("Distribution across all civic departments") : t("Grievance categories exclusive to {{dept}}", { dept: t(officerDeptName) })}
                 </p>
               </div>
               <span className="text-[11px] font-bold text-slate-500">
-                {total} {isAdmin ? "Total Municipal Issues" : "Department Issues"}
+                {formatNumber(total)} {isAdmin ? t("Total Municipal Issues") : t("Department Issues")}
               </span>
             </div>
 
@@ -489,8 +489,8 @@ export function GovernmentReports() {
               {categoryBreakdown.map((item) => (
                 <div key={item.name} className="space-y-1">
                   <div className="flex justify-between text-xs font-bold text-slate-700">
-                    <span>{item.name}</span>
-                    <span className="text-slate-500">{item.pct}%</span>
+                    <span>{t(item.name)}</span>
+                    <span className="text-slate-500">{formatNumber(item.pct)}%</span>
                   </div>
                   <div className="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
                     <div
@@ -508,15 +508,15 @@ export function GovernmentReports() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
-              <span>{isAdmin ? "Department-wise Performance" : `${officerDeptName} Operational Performance`}</span>
+              <span>{isAdmin ? t("Department-wise Performance") : t("{{dept}} Operational Performance", { dept: t(officerDeptName) })}</span>
               {!isAdmin && (
                 <span className="text-[10px] bg-blue-100 text-blue-700 font-bold px-2 py-0.5 rounded-md border border-blue-200">
-                  Verified Department Authority
+                  {t("Verified Department Authority")}
                 </span>
               )}
             </h3>
             <span className="text-xs font-semibold text-slate-400">
-              Updated live from database
+              {t("Updated live from database")}
             </span>
           </div>
 
@@ -524,12 +524,12 @@ export function GovernmentReports() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-3.5 px-4">Department Division</th>
-                  <th className="py-3.5 px-4">Assigned Queue</th>
-                  <th className="py-3.5 px-4">Resolved</th>
-                  <th className="py-3.5 px-4">Pending</th>
-                  <th className="py-3.5 px-4">Resolution Rate</th>
-                  <th className="py-3.5 px-4 text-right">Avg. Turnaround</th>
+                  <th className="py-3.5 px-4">{t("Department Division")}</th>
+                  <th className="py-3.5 px-4">{t("Assigned Queue")}</th>
+                  <th className="py-3.5 px-4">{t("Resolved")}</th>
+                  <th className="py-3.5 px-4">{t("Pending")}</th>
+                  <th className="py-3.5 px-4">{t("Resolution Rate")}</th>
+                  <th className="py-3.5 px-4 text-right">{t("Avg. Turnaround")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -562,22 +562,22 @@ export function GovernmentReports() {
                     ).length;
                     const hasCases = deptAssigned > 0;
                     const rateVal = hasCases ? Math.round((deptResolved / deptAssigned) * 100) : 0;
-                    const rateText = hasCases ? `${rateVal}%` : "0%";
+                    const rateText = hasCases ? `${formatNumber(rateVal)}%` : "0%";
                     const avgTime = computeAvgTurnaround(deptComplaints);
 
                     return (
                       <tr key={dept._id} className="hover:bg-slate-50 transition">
                         <td className="py-3.5 px-4 font-bold text-slate-900">
-                          {dept.departmentName}
+                          {t(dept.departmentName)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-slate-700">
-                          {deptAssigned}
+                          {formatNumber(deptAssigned)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-emerald-600">
-                          {deptResolved}
+                          {formatNumber(deptResolved)}
                         </td>
                         <td className="py-3.5 px-4 font-semibold text-amber-600">
-                          {deptPending}
+                          {formatNumber(deptPending)}
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="flex items-center gap-2">
@@ -601,20 +601,20 @@ export function GovernmentReports() {
                   <tr className="hover:bg-slate-50 transition bg-blue-50/20">
                     <td className="py-3.5 px-4 font-bold text-slate-900 flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full bg-blue-600 ring-2 ring-blue-100" />
-                      <span>{officerDeptName || "Department Queue"}</span>
+                      <span>{officerDeptName ? t(officerDeptName) : t("Department Queue")}</span>
                     </td>
                     <td className="py-3.5 px-4 font-bold text-slate-800">
-                      {total}
+                      {formatNumber(total)}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-emerald-600">
-                      {resolved}
+                      {formatNumber(resolved)}
                     </td>
                     <td className="py-3.5 px-4 font-bold text-amber-600">
-                      {pending}
+                      {formatNumber(pending)}
                     </td>
                     <td className="py-3.5 px-4">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-slate-800 w-10">{resolutionRateFormatted}</span>
+                        <span className="font-bold text-slate-800 w-10">{total > 0 ? `${formatNumber(overallResolutionRate)}%` : "0%"}</span>
                         <div className="w-28 bg-slate-100 rounded-full h-2">
                           <div
                             className="bg-emerald-600 h-2 rounded-full transition-all"
@@ -637,10 +637,10 @@ export function GovernmentReports() {
         <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-base font-extrabold text-slate-900">
-              {isAdmin ? "Priority Categorization Breakdown" : `${officerDeptName} Priority SLA Breakdown`}
+              {isAdmin ? t("Priority Categorization Breakdown") : t("{{dept}} Priority SLA Breakdown", { dept: t(officerDeptName) })}
             </h3>
             <span className="text-xs text-slate-400">
-              Resolution velocity benchmarked by urgency
+              {t("Resolution velocity benchmarked by urgency")}
             </span>
           </div>
 
@@ -648,56 +648,56 @@ export function GovernmentReports() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b bg-slate-50 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-                  <th className="py-3 px-4">Priority Level</th>
-                  <th className="py-3 px-4">Total Logged</th>
-                  <th className="py-3 px-4">Percentage</th>
-                  <th className="py-3 px-4">Benchmark SLA</th>
-                  <th className="py-3 px-4 text-right">Status</th>
+                  <th className="py-3 px-4">{t("Priority Level")}</th>
+                  <th className="py-3 px-4">{t("Total Logged")}</th>
+                  <th className="py-3 px-4">{t("Percentage")}</th>
+                  <th className="py-3 px-4">{t("Benchmark SLA")}</th>
+                  <th className="py-3 px-4 text-right">{t("Status")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 <tr>
-                  <td className="py-3 px-4 font-bold text-rose-600">Critical Priority</td>
-                  <td className="py-3 px-4 font-extrabold">{criticalCount}</td>
+                  <td className="py-3 px-4 font-bold text-rose-600">{t("Critical Priority")}</td>
+                  <td className="py-3 px-4 font-extrabold">{formatNumber(criticalCount)}</td>
                   <td className="py-3 px-4">
-                    {total > 0 ? `${Math.round((criticalCount / total) * 100)}%` : "0%"}
+                    {total > 0 ? `${formatNumber(Math.round((criticalCount / total) * 100))}%` : "0%"}
                   </td>
-                  <td className="py-3 px-4 text-slate-600">Within 12 Hours</td>
+                  <td className="py-3 px-4 text-slate-600">{t("Within 12 Hours")}</td>
                   <td className="py-3 px-4 text-right">
-                    <Badge variant="High">Urgent Action</Badge>
+                    <Badge variant="High">{t("Urgent Action")}</Badge>
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4 font-bold text-amber-600">High Priority</td>
-                  <td className="py-3 px-4 font-extrabold">{highCount}</td>
+                  <td className="py-3 px-4 font-bold text-amber-600">{t("High Priority")}</td>
+                  <td className="py-3 px-4 font-extrabold">{formatNumber(highCount)}</td>
                   <td className="py-3 px-4">
-                    {total > 0 ? `${Math.round((highCount / total) * 100)}%` : "0%"}
+                    {total > 0 ? `${formatNumber(Math.round((highCount / total) * 100))}%` : "0%"}
                   </td>
-                  <td className="py-3 px-4 text-slate-600">Within 24 Hours</td>
+                  <td className="py-3 px-4 text-slate-600">{t("Within 24 Hours")}</td>
                   <td className="py-3 px-4 text-right">
-                    <Badge variant="High">Priority Escalation</Badge>
+                    <Badge variant="High">{t("Priority Escalation")}</Badge>
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4 font-bold text-blue-600">Medium Priority</td>
-                  <td className="py-3 px-4 font-extrabold">{medCount}</td>
+                  <td className="py-3 px-4 font-bold text-blue-600">{t("Medium Priority")}</td>
+                  <td className="py-3 px-4 font-extrabold">{formatNumber(medCount)}</td>
                   <td className="py-3 px-4">
-                    {total > 0 ? `${Math.round((medCount / total) * 100)}%` : "0%"}
+                    {total > 0 ? `${formatNumber(Math.round((medCount / total) * 100))}%` : "0%"}
                   </td>
-                  <td className="py-3 px-4 text-slate-600">Within 48-72 Hours</td>
+                  <td className="py-3 px-4 text-slate-600">{t("Within 48-72 Hours")}</td>
                   <td className="py-3 px-4 text-right">
-                    <Badge variant="Medium">Standard Queue</Badge>
+                    <Badge variant="Medium">{t("Standard Queue")}</Badge>
                   </td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4 font-bold text-emerald-600">Low Priority</td>
-                  <td className="py-3 px-4 font-extrabold">{lowCount}</td>
+                  <td className="py-3 px-4 font-bold text-emerald-600">{t("Low Priority")}</td>
+                  <td className="py-3 px-4 font-extrabold">{formatNumber(lowCount)}</td>
                   <td className="py-3 px-4">
-                    {total > 0 ? `${Math.round((lowCount / total) * 100)}%` : "0%"}
+                    {total > 0 ? `${formatNumber(Math.round((lowCount / total) * 100))}%` : "0%"}
                   </td>
-                  <td className="py-3 px-4 text-slate-600">Within 7 Days</td>
+                  <td className="py-3 px-4 text-slate-600">{t("Within 7 Days")}</td>
                   <td className="py-3 px-4 text-right">
-                    <Badge variant="Low">Routine Maintenance</Badge>
+                    <Badge variant="Low">{t("Routine Maintenance")}</Badge>
                   </td>
                 </tr>
               </tbody>

@@ -9,7 +9,7 @@ import LanguageSelector from "../LanguageSelector";
 
 export function GovernmentLayout({ children, title, subtitle }) {
   const { user } = useAuth();
-  const { t } = useLanguage();
+  const { t, formatDate, formatDateTime, formatNumber } = useLanguage();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -70,7 +70,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
     }
   };
 
-  const currentDateFormatted = new Date().toLocaleDateString("en-GB", {
+  const currentDateFormatted = formatDate(new Date(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -78,8 +78,8 @@ export function GovernmentLayout({ children, title, subtitle }) {
   });
 
   const rawDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
-  const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : "Government Official";
-  const deptLabel = rawDept || (user?.role === "admin" ? "All Departments (Admin)" : "Municipal Division");
+  const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : t("Government Official");
+  const deptLabel = rawDept ? t(rawDept) : (user?.role === "admin" ? t("All Departments (Admin)") : t("Municipal Division"));
 
   return (
     <div className="flex min-h-screen bg-[#F8FAFC] font-sans text-slate-800 overflow-x-hidden w-full">
@@ -98,6 +98,8 @@ export function GovernmentLayout({ children, title, subtitle }) {
                 user?.role === "admin"
                   ? "Search complaints, officers, or depts..."
                   : "Search by complaint ID, title, or location..."
+                  ? t("Search complaints, officers, or depts...")
+                  : t("Search complaints by ID, title, or location...")
               }
               className="h-9 w-full pl-9 pr-4 text-xs rounded-full border border-slate-200 bg-white placeholder:text-slate-400 focus:outline-none focus:border-slate-400 focus:ring-1 focus:ring-slate-300 transition font-normal"
             />
@@ -125,7 +127,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                 type="button"
                 onClick={() => setNotifOpen((prev) => !prev)}
                 className="grid h-9 w-9 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-2xs hover:bg-slate-50 relative cursor-pointer"
-                title="Officer Notifications & Alerts"
+                title={t("Officer Notifications & Alerts")}
               >
                 <Bell className="h-4 w-4" />
                 {unreadCount > 0 && (
@@ -137,7 +139,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                 <div className="absolute right-0 mt-2 w-80 rounded-2xl border border-slate-200 bg-white shadow-xl z-50 overflow-hidden">
                   <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-slate-50">
                     <span className="text-xs font-extrabold text-slate-800">
-                      Alerts ({unreadCount} Unread)
+                      {t("alerts_unread_count", { count: formatNumber(unreadCount) }, "Alerts ({{count}} Unread)")}
                     </span>
                     {unreadCount > 0 && (
                       <button
@@ -145,14 +147,14 @@ export function GovernmentLayout({ children, title, subtitle }) {
                         onClick={handleMarkAllRead}
                         className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-800 cursor-pointer"
                       >
-                        <CheckCheck className="h-3 w-3" /> Mark all read
+                        <CheckCheck className="h-3 w-3" /> {t("Mark all read")}
                       </button>
                     )}
                   </div>
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                     {notifications.length === 0 ? (
                       <p className="p-4 text-center text-xs text-slate-400">
-                        No live notifications yet.
+                        {t("No live notifications yet.")}
                       </p>
                     ) : (
                       notifications.slice(0, 10).map((n) => (
@@ -164,7 +166,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                           <div className="flex items-center justify-between text-[10px] text-slate-400">
                             <span>
                               {n.createdAt
-                                ? new Date(n.createdAt).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
+                                ? formatDateTime(n.createdAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
                                 : ""}
                             </span>
                             {!n.isRead && (
@@ -173,7 +175,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                                 onClick={() => handleMarkRead(n._id)}
                                 className="inline-flex items-center gap-1 font-bold text-blue-600 hover:underline cursor-pointer"
                               >
-                                <Check className="h-3 w-3" /> Mark read
+                                <Check className="h-3 w-3" /> {t("Mark read")}
                               </button>
                             )}
                           </div>
@@ -187,7 +189,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                       onClick={() => setNotifOpen(false)}
                       className="text-[11px] font-bold text-blue-700 hover:underline"
                     >
-                      Open Directives &amp; Civic Notices →
+                      {t("Open Directives & Civic Notices →")}
                     </Link>
                   </div>
                 </div>
@@ -207,7 +209,7 @@ export function GovernmentLayout({ children, title, subtitle }) {
                   {cleanName}
                 </p>
                 <p className="text-[10px] text-blue-600 font-bold truncate max-w-[130px]">
-                  {user?.role === "admin" ? "Administrator" : (rawDept ? rawDept.split(" ")[0] + " Officer" : "Officer")}
+                  {user?.role === "admin" ? t("Administrator") : (rawDept ? t(rawDept) : t("Officer"))}
                 </p>
               </div>
               <ChevronDown className="h-3 w-3 text-slate-400 hidden xl:block" />

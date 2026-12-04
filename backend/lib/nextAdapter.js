@@ -6,6 +6,87 @@ const { getIsConnected } = require("../config/db");
 const { getCorsHeaders } = require("./cors");
 const { signImageKeys } = require("./cloudinaryStorage");
 const { generateAppealToken } = require("../utils/generateToken");
+const { SUPPORTED_LANGUAGES, translateText, translateBatchTexts } = require("../utils/translationService");
+
+function resolveRequestLanguage(request) {
+  try {
+    const raw =
+      request?.headers?.get?.("x-app-language") ||
+      request?.headers?.get?.("accept-language") ||
+      "en";
+    const candidate = String(raw).split(",")[0].split("-")[0].trim().toLowerCase();
+    return SUPPORTED_LANGUAGES.includes(candidate) ? candidate : "en";
+  } catch {
+    return "en";
+  }
+}
+
+async function localizeApiResponse(data, lang, url = "") {
+  if (!data || !lang || lang === "en" || !SUPPORTED_LANGUAGES.includes(lang)) {
+    return data;
+  }
+  const lowerUrl = String(url || "").toLowerCase();
+  if (
+    lowerUrl.includes("/api/translate") ||
+    lowerUrl.includes("/api/assistant") ||
+    lowerUrl.includes("/api/ai/assistant")
+  ) {
+    return data;
+  }
+
+  try {
+    // 1. Notifications / Announcements arrays: clone items & translate title/message non-destructively
+    if (Array.isArray(data) && (lowerUrl.includes("/notifications") || lowerUrl.includes("/announcements"))) {
+      const texts = [];
+      for (const item of data) {
+        if (item && typeof item === "object") {
+          if (typeof item.message === "string" && item.message.trim()) texts.push(item.message.trim());
+          if (typeof item.title === "string" && item.title.trim()) texts.push(item.title.trim());
+        }
+      }
+      if (texts.length === 0) return data;
+      const map = await translateBatchTexts(texts, lang);
+      return data.map((item) => {
+        if (!item || typeof item !== "object") return item;
+        const plain = typeof item.toObject === "function" ? item.toObject() : { ...item };
+        if (typeof plain.message === "string" && map[plain.message.trim()]) {
+          plain.originalMessage = plain.originalMessage || plain.message;
+          plain.message = map[plain.message.trim()];
+        }
+        if (typeof plain.title === "string" && map[plain.title.trim()]) {
+          plain.originalTitle = plain.originalTitle || plain.title;
+          plain.title = map[plain.title.trim()];
+        }
+        return plain;
+      });
+    }
+
+    // 2. Standard object response with API message / error (confirmation / status / error)
+    if (typeof data === "object" && !Array.isArray(data)) {
+      const next = { ...data };
+      let changed = false;
+      if (typeof data.message === "string" && data.message.trim()) {
+        const translatedMsg = await translateText(data.message, lang, "en");
+        if (translatedMsg && translatedMsg !== data.message) {
+          next.originalMessage = next.originalMessage || data.message;
+          next.message = translatedMsg;
+          changed = true;
+        }
+      }
+      if (typeof data.error === "string" && data.error.trim()) {
+        const translatedErr = await translateText(data.error, lang, "en");
+        if (translatedErr && translatedErr !== data.error) {
+          next.error = translatedErr;
+          changed = true;
+        }
+      }
+      if (changed) return next;
+    }
+  } catch {
+    // Non-fatal: fall back to original response payload
+  }
+  return data;
+}
 
 function buildBlockedAuthExtra(account) {
   if (!account) return {};
@@ -180,6 +261,7 @@ async function authenticateRequest(request) {
 
 async function runHandler(handler, request, context = {}, options = {}) {
   const corsHeaders = getCorsHeaders(request.headers.get("origin"));
+  const reqLang = resolveRequestLanguage(request);
 
   // If OPTIONS preflight
   if (request.method === "OPTIONS") {
@@ -190,8 +272,9 @@ async function runHandler(handler, request, context = {}, options = {}) {
     await connectDB();
   } catch (error) {
     console.error("API database connection failed:", error.message);
+    const msg = await localizeApiResponse({ message: "The service is temporarily unavailable." }, reqLang, request.url);
     return NextResponse.json(
-      { message: "The service is temporarily unavailable." },
+      msg,
       { status: 503, headers: corsHeaders }
     );
   }
@@ -200,8 +283,13 @@ async function runHandler(handler, request, context = {}, options = {}) {
   if (options.protect) {
     const authResult = await authenticateRequest(request);
     if (authResult.error) {
-      return NextResponse.json(
+      const payload = await localizeApiResponse(
         { message: authResult.error, ...(authResult.extra || {}) },
+        reqLang,
+        request.url
+      );
+      return NextResponse.json(
+        payload,
         { status: authResult.status, headers: corsHeaders }
       );
     }
@@ -210,13 +298,16 @@ async function runHandler(handler, request, context = {}, options = {}) {
     if (options.role) {
       const userRole = (user.role || "").toLowerCase();
       if (options.role === "client" && userRole !== "client" && userRole !== "citizen") {
-        return NextResponse.json({ message: "Access denied. Citizens only." }, { status: 403, headers: corsHeaders });
+        const payload = await localizeApiResponse({ message: "Access denied. Citizens only." }, reqLang, request.url);
+        return NextResponse.json(payload, { status: 403, headers: corsHeaders });
       }
       if (options.role === "officer" && userRole !== "officer" && userRole !== "admin") {
-        return NextResponse.json({ message: "Access denied. Government Officers only." }, { status: 403, headers: corsHeaders });
+        const payload = await localizeApiResponse({ message: "Access denied. Government Officers only." }, reqLang, request.url);
+        return NextResponse.json(payload, { status: 403, headers: corsHeaders });
       }
       if (options.role === "admin" && userRole !== "admin") {
-        return NextResponse.json({ message: "Access denied. Admins only." }, { status: 403, headers: corsHeaders });
+        const payload = await localizeApiResponse({ message: "Access denied. Admins only." }, reqLang, request.url);
+        return NextResponse.json(payload, { status: 403, headers: corsHeaders });
       }
     }
   } else {
@@ -242,8 +333,13 @@ async function runHandler(handler, request, context = {}, options = {}) {
       body = text ? JSON.parse(text) : {};
     } catch (error) {
       const status = error.status || 400;
-      return NextResponse.json(
+      const payload = await localizeApiResponse(
         { message: status === 413 ? error.message : "Request body must contain valid JSON." },
+        reqLang,
+        request.url
+      );
+      return NextResponse.json(
+        payload,
         { status, headers: corsHeaders }
       );
     }
@@ -269,6 +365,7 @@ async function runHandler(handler, request, context = {}, options = {}) {
     query,
     params,
     user,
+    language: reqLang,
     get: (name) => request.headers.get(name),
   };
 
@@ -286,11 +383,17 @@ async function runHandler(handler, request, context = {}, options = {}) {
             ? { message: "An internal server error occurred." }
             : data;
           signImageKeys(safeData)
-            .then((signedData) => resolve(NextResponse.json(signedData, { status: responseStatus, headers: corsHeaders })))
-            .catch((err) => {
+            .then((signedData) => localizeApiResponse(signedData, reqLang, request.url))
+            .then((localizedData) => resolve(NextResponse.json(localizedData, { status: responseStatus, headers: corsHeaders })))
+            .catch(async (err) => {
               console.error("Evidence URL signing error:", err);
-              resolve(NextResponse.json(
+              const errPayload = await localizeApiResponse(
                 { message: "Could not prepare complaint evidence for display." },
+                reqLang,
+                request.url
+              );
+              resolve(NextResponse.json(
+                errPayload,
                 { status: 503, headers: corsHeaders }
               ));
             });
@@ -320,8 +423,13 @@ async function runHandler(handler, request, context = {}, options = {}) {
       console.error("Handler error:", err);
       if (!headersSent) {
         headersSent = true;
-        resolve(NextResponse.json(
+        const errPayload = await localizeApiResponse(
           { message: process.env.NODE_ENV === "production" ? "An internal server error occurred." : err.message || "Internal server error" },
+          reqLang,
+          request.url
+        );
+        resolve(NextResponse.json(
+          errPayload,
           { status: 500, headers: corsHeaders }
         ));
       }
@@ -333,4 +441,6 @@ module.exports = {
   runHandler,
   authenticateRequest,
   connectDB,
+  resolveRequestLanguage,
+  localizeApiResponse,
 };

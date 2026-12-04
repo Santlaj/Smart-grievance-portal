@@ -23,9 +23,12 @@ import { Button } from "../components/ui/Button";
 import { Input, Label } from "../components/ui/Input";
 import authService from "../services/authService";
 
-const STEP_NAMES = ["Verify Email", "Reset Password"];
+const STEP_NAME_KEYS = [
+  { key: "fp_step_verify", fallback: "Verify Email" },
+  { key: "fp_step_reset", fallback: "Reset Password" },
+];
 
-const calculatePasswordStrength = (pwd = "") => {
+const calculatePasswordStrength = (pwd = "", t = (k, f) => f || k) => {
   if (!pwd) return { score: 0, label: "", color: "", percent: "0%" };
   let score = 0;
   if (pwd.length >= 6) score++;
@@ -34,9 +37,9 @@ const calculatePasswordStrength = (pwd = "") => {
   if (/\d/.test(pwd)) score++;
   if (/[!@#$%^&*(),.?":{}|<>]/.test(pwd)) score++;
 
-  if (score <= 1) return { score, label: "Weak", color: "text-red-500 bg-red-500", percent: "25%" };
-  if (score <= 3) return { score, label: "Moderate", color: "text-amber-500 bg-amber-500", percent: "60%" };
-  return { score, label: "Strong", color: "text-emerald-600 bg-emerald-500", percent: "100%" };
+  if (score <= 1) return { score, label: t("pw_strength_weak", "Weak"), color: "text-red-500 bg-red-500", percent: "25%" };
+  if (score <= 3) return { score, label: t("pw_strength_moderate", "Moderate"), color: "text-amber-500 bg-amber-500", percent: "60%" };
+  return { score, label: t("pw_strength_strong", "Strong"), color: "text-emerald-600 bg-emerald-500", percent: "100%" };
 };
 
 export function ForgotPassword() {
@@ -58,7 +61,7 @@ export function ForgotPassword() {
   const [devOtp, setDevOtp] = useState("");
   const [resendCooldown, setResendCooldown] = useState(0);
 
-  const pwStrength = calculatePasswordStrength(newPassword);
+  const pwStrength = calculatePasswordStrength(newPassword, t);
 
   // Timer countdown for resending OTP
   useEffect(() => {
@@ -74,23 +77,23 @@ export function ForgotPassword() {
     if (e) e.preventDefault();
     const cleanEmail = email.trim();
     if (!cleanEmail) {
-      toast.error("Please enter your registered email address.");
+      toast.error(t("err_enter_registered_email", "Please enter your registered email address."));
       return;
     }
     if (!/^\S+@\S+\.\S+$/.test(cleanEmail)) {
-      toast.error("Please enter a valid email address.");
+      toast.error(t("err_enter_valid_email", "Please enter a valid email address."));
       return;
     }
 
     setBusy(true);
     try {
       const data = await authService.forgotPassword({ email: cleanEmail });
-      toast.success(data.message || "Verification code sent to your email!");
+      toast.success(data.message || t("msg_otp_sent", "Verification code sent to your email!"));
       setDevOtp(data.otp || "");
       setStep(2);
       setResendCooldown(60);
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Failed to process request. Please try again.";
+      const msg = err.response?.data?.message || err.message || t("err_process_request", "Failed to process request. Please try again.");
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -103,23 +106,23 @@ export function ForgotPassword() {
     const cleanOtp = otp.trim();
 
     if (!cleanOtp) {
-      toast.error("Please enter the 6-digit verification code.");
+      toast.error(t("err_otp_required", "Please enter the 6-digit verification code."));
       return;
     }
     if (cleanOtp.length !== 6 || !/^\d{6}$/.test(cleanOtp)) {
-      toast.error("Verification code must be exactly 6 digits.");
+      toast.error(t("err_otp_6_digits", "Verification code must be exactly 6 digits."));
       return;
     }
     if (!newPassword) {
-      toast.error("Please enter a new password.");
+      toast.error(t("err_new_pw_required", "Please enter a new password."));
       return;
     }
     if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters long.");
+      toast.error(t("err_pw_min_len", "Password must be at least 6 characters long."));
       return;
     }
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords do not match.");
+      toast.error(t("err_pw_mismatch", "Passwords do not match."));
       return;
     }
 
@@ -131,10 +134,10 @@ export function ForgotPassword() {
         newPassword,
       });
 
-      toast.success(data.message || "Password reset successfully!");
+      toast.success(data.message || t("msg_pw_reset_success", "Password reset successfully!"));
       setStep(3);
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Failed to reset password. Please check code.";
+      const msg = err.response?.data?.message || err.message || t("err_pw_reset_fail", "Failed to reset password. Please check code.");
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -147,11 +150,11 @@ export function ForgotPassword() {
     setBusy(true);
     try {
       const data = await authService.forgotPassword({ email: email.trim() });
-      toast.success("A fresh verification code has been sent to your email!");
+      toast.success(t("msg_otp_resent", "A fresh verification code has been sent to your email!"));
       setDevOtp(data.otp || "");
       setResendCooldown(60);
     } catch (err) {
-      const msg = err.response?.data?.message || err.message || "Could not resend verification code.";
+      const msg = err.response?.data?.message || err.message || t("err_otp_resend_fail", "Could not resend verification code.");
       toast.error(msg);
     } finally {
       setBusy(false);
@@ -160,31 +163,31 @@ export function ForgotPassword() {
 
   const fillDemo = (demoEmail) => {
     setEmail(demoEmail);
-    toast.info(`Selected demo email: ${demoEmail}`);
+    toast.info(t("msg_selected_demo_email", { email: demoEmail }, "Selected demo email: {{email}}"));
   };
 
   return (
     <AuthShell
-      subtitle={isGov ? "Government Portal Security" : "Citizen Security"}
-      title="Reset Password"
-      copy="Safely recover access to your Smart Grievance Redressal account in two simple steps."
+      subtitle={isGov ? t("fp_sub_gov", "Government Portal Security") : t("fp_sub_citizen", "Citizen Security")}
+      title={t("auth_reset_password", "Reset Password")}
+      copy={t("fp_copy", "Safely recover access to your Smart Grievance Redressal account in two simple steps.")}
       features={[
-        { icon: SearchCheck, t: "Secure Verification", d: "Time-limited 6-digit OTP sent to your registered email" },
-        { icon: Timer, t: "Encrypted Credentials", d: "End-to-end bcrypt salted password hashing" },
-        { icon: Building2, t: "Instant Restoration", d: "Immediate access to track or manage civic complaints" },
+        { icon: SearchCheck, t: t("fp_feat1_t", "Secure Verification"), d: t("fp_feat1_d", "Time-limited 6-digit OTP sent to your registered email") },
+        { icon: Timer, t: t("fp_feat2_t", "Encrypted Credentials"), d: t("fp_feat2_d", "End-to-end bcrypt salted password hashing") },
+        { icon: Building2, t: t("fp_feat3_t", "Instant Restoration"), d: t("fp_feat3_d", "Immediate access to track or manage civic complaints") },
       ]}
-      quote="Restoring civic connectivity with speed, reliability, and security"
+      quote={t("fp_quote", "Restoring civic connectivity with speed, reliability, and security")}
     >
       {/* Step Progress Tracker */}
       {step < 3 && (
         <div className="mb-6 rounded-2xl bg-slate-50/80 p-3 border border-slate-100">
           <div className="flex items-center justify-between">
-            {STEP_NAMES.map((name, i) => {
+            {STEP_NAME_KEYS.map((item, i) => {
               const stepIndex = i + 1;
               const isPassed = step > stepIndex;
               const isCurrent = step === stepIndex;
               return (
-                <div key={name} className="flex flex-1 flex-col items-center gap-1.5 text-center">
+                <div key={item.key} className="flex flex-1 flex-col items-center gap-1.5 text-center">
                   <span
                     className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold transition-all ${
                       isPassed
@@ -205,7 +208,7 @@ export function ForgotPassword() {
                         : "font-medium text-slate-400"
                     }`}
                   >
-                    {name}
+                    {t(item.key, item.fallback)}
                   </span>
                 </div>
               );
@@ -219,20 +222,19 @@ export function ForgotPassword() {
         <div>
           <div className="border-b border-slate-100 pb-2.5 mb-5">
             <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1.5">
-              Step 1 of 2
+              {t("step_n_of_m", { current: 1, total: 2 }, "Step {{current}} of {{total}}")}
             </span>
             <h2 className="text-xl font-extrabold text-navy">
-              {t("auth_forgot_password") || "Forgot Password?"}
+              {t("auth_forgot_password")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {t("auth_forgot_subtitle") ||
-                "Enter your registered email address and we'll send you a 6-digit verification code."}
+              {t("auth_forgot_subtitle")}
             </p>
           </div>
 
           <form onSubmit={handleRequestOtp} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="reset-email">Registered Email Address *</Label>
+              <Label htmlFor="reset-email">{t("fp_registered_email", "Registered Email Address")} *</Label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -258,11 +260,11 @@ export function ForgotPassword() {
               {busy ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Sending code...</span>
+                  <span>{t("fp_sending_code", "Sending code...")}</span>
                 </>
               ) : (
                 <>
-                  <span>{t("auth_send_otp") || "Send Verification Code"}</span>
+                  <span>{t("auth_send_otp")}</span>
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </>
               )}
@@ -272,7 +274,7 @@ export function ForgotPassword() {
           {/* Quick Demo Credentials Autofill */}
           <div className="mt-6 border-t border-slate-100 pt-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2 flex items-center gap-1.5">
-              <Sparkles className="h-3.5 w-3.5 text-primary" /> Test with Demo Account:
+              <Sparkles className="h-3.5 w-3.5 text-primary" /> {t("fp_test_demo", "Test with Demo Account:")}
             </p>
             <div className="flex flex-wrap gap-2 text-xs">
               <button
@@ -280,25 +282,25 @@ export function ForgotPassword() {
                 onClick={() => fillDemo("citizen@example.com")}
                 className="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 px-3 py-1.5 font-bold cursor-pointer transition-colors"
               >
-                Citizen (Ramesh)
+                {t("Citizen")} (Ramesh)
               </button>
               <button
                 type="button"
                 onClick={() => fillDemo("officer.water@example.com")}
                 className="rounded-xl bg-cyan-50 hover:bg-cyan-100 text-cyan-800 px-3 py-1.5 font-bold cursor-pointer transition-colors border border-cyan-200/60"
               >
-                Officer (Priya Verma)
+                {t("Officer")} (Priya Verma)
               </button>
             </div>
           </div>
 
           <p className="mt-5 text-center text-sm text-muted-foreground">
-            Remember your password?{" "}
+            {t("fp_remember_pw", "Remember your password?")}{" "}
             <Link
               to={`/login${isGov ? "?portal=gov" : ""}`}
               className="font-bold text-primary hover:underline"
             >
-              Back to Login
+              {t("auth_back_to_login")}
             </Link>
           </p>
         </div>
@@ -310,7 +312,7 @@ export function ForgotPassword() {
           <div className="border-b border-slate-100 pb-2.5 mb-4">
             <div className="flex items-center justify-between mb-1">
               <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md">
-                Step 2 of 2
+                {t("step_n_of_m", { current: 2, total: 2 }, "Step {{current}} of {{total}}")}
               </span>
               <button
                 type="button"
@@ -320,14 +322,14 @@ export function ForgotPassword() {
                 }}
                 className="text-xs text-primary hover:underline font-bold cursor-pointer"
               >
-                Change Email
+                {t("fp_change_email", "Change Email")}
               </button>
             </div>
             <h2 className="text-xl font-extrabold text-navy">
-              {t("auth_reset_password") || "Set New Password"}
+              {t("auth_reset_password")}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5 truncate">
-              Verification code sent to: <strong className="text-slate-800">{email}</strong>
+              {t("fp_code_sent_to", "Verification code sent to:")} <strong className="text-slate-800">{email}</strong>
             </p>
           </div>
 
@@ -337,25 +339,25 @@ export function ForgotPassword() {
               <div className="flex items-center gap-2">
                 <KeyRound className="h-4 w-4 text-amber-600 shrink-0" />
                 <span>
-                  Demo Code: <strong className="font-mono text-sm tracking-widest text-amber-950 font-extrabold">{devOtp}</strong>
+                  {t("fp_demo_code", "Demo Code:")} <strong className="font-mono text-sm tracking-widest text-amber-950 font-extrabold">{devOtp}</strong>
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => {
                   setOtp(devOtp);
-                  toast.info("Auto-filled demo verification code!");
+                  toast.info(t("msg_demo_otp_filled", "Auto-filled demo verification code!"));
                 }}
                 className="rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 font-bold px-2.5 py-1 text-[11px] transition-colors cursor-pointer shrink-0"
               >
-                Auto-fill
+                {t("fp_auto_fill", "Auto-fill")}
               </button>
             </div>
           )}
 
           <form onSubmit={handleResetPassword} className="space-y-3.5">
             <div className="space-y-1">
-              <Label htmlFor="reset-otp">{t("auth_enter_otp") || "6-Digit Verification Code"} *</Label>
+              <Label htmlFor="reset-otp">{t("auth_enter_otp")} *</Label>
               <div className="relative">
                 <KeyRound className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -373,14 +375,14 @@ export function ForgotPassword() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="new-password">{t("auth_new_password") || "New Password"} *</Label>
+              <Label htmlFor="new-password">{t("auth_new_password")} *</Label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="new-password"
                   type={showPassword ? "text" : "password"}
                   required
-                  placeholder="At least 6 characters"
+                  placeholder={t("ph_min_6_chars", "At least 6 characters")}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   className="px-11"
@@ -389,7 +391,7 @@ export function ForgotPassword() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  aria-label={t("Toggle password visibility")}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -399,7 +401,7 @@ export function ForgotPassword() {
               {newPassword && (
                 <div className="space-y-1 pt-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-muted-foreground">Strength:</span>
+                    <span className="text-muted-foreground">{t("fp_strength", "Strength:")}</span>
                     <span className={`font-bold ${pwStrength.color}`}>{pwStrength.label}</span>
                   </div>
                   <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
@@ -413,14 +415,14 @@ export function ForgotPassword() {
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor="confirm-password">{t("auth_confirm_password") || "Confirm New Password"} *</Label>
+              <Label htmlFor="confirm-password">{t("auth_confirm_password")} *</Label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   id="confirm-password"
                   type={showConfirmPassword ? "text" : "password"}
                   required
-                  placeholder="Repeat new password"
+                  placeholder={t("ph_repeat_new_pw", "Repeat new password")}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="px-11"
@@ -429,7 +431,7 @@ export function ForgotPassword() {
                   type="button"
                   onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                   className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  aria-label={t("Toggle password visibility")}
                 >
                   {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -442,17 +444,17 @@ export function ForgotPassword() {
                 >
                   {newPassword === confirmPassword ? (
                     <>
-                      <Check className="h-3 w-3" /> Passwords match
+                      <Check className="h-3 w-3" /> {t("fp_pw_match", "Passwords match")}
                     </>
                   ) : (
-                    "Passwords do not match"
+                    t("err_pw_mismatch", "Passwords do not match")
                   )}
                 </p>
               )}
             </div>
 
             <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-              <span>Didn't receive the code?</span>
+              <span>{t("fp_didnt_receive", "Didn't receive the code?")}</span>
               <button
                 type="button"
                 disabled={resendCooldown > 0 || busy}
@@ -463,7 +465,9 @@ export function ForgotPassword() {
                     : "text-primary hover:underline"
                 }`}
               >
-                {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : "Resend Code"}
+                {resendCooldown > 0
+                  ? t("fp_resend_in", { seconds: resendCooldown }, "Resend in {{seconds}}s")
+                  : t("fp_resend_code", "Resend Code")}
               </button>
             </div>
 
@@ -477,11 +481,11 @@ export function ForgotPassword() {
               {busy ? (
                 <>
                   <RefreshCw className="h-4 w-4 animate-spin" />
-                  <span>Updating password...</span>
+                  <span>{t("fp_updating_pw", "Updating password...")}</span>
                 </>
               ) : (
                 <>
-                  <span>{t("auth_reset_password") || "Reset Password"}</span>
+                  <span>{t("auth_reset_password")}</span>
                   <ArrowRight className="h-4 w-4 ml-1.5" />
                 </>
               )}
@@ -493,7 +497,7 @@ export function ForgotPassword() {
               to={`/login${isGov ? "?portal=gov" : ""}`}
               className="font-bold text-slate-600 hover:text-slate-900 hover:underline"
             >
-              Cancel and return to Login
+              {t("fp_cancel_return", "Cancel and return to Login")}
             </Link>
           </p>
         </div>
@@ -506,9 +510,9 @@ export function ForgotPassword() {
             <CheckCircle2 className="h-10 w-10" />
           </div>
           <div>
-            <h2 className="text-2xl font-extrabold text-navy">Password Reset Successfully!</h2>
+            <h2 className="text-2xl font-extrabold text-navy">{t("fp_success_title", "Password Reset Successfully!")}</h2>
             <p className="mt-1.5 text-xs text-muted-foreground max-w-xs mx-auto">
-              Your password has been securely updated. You can now log into your account using your new credentials.
+              {t("fp_success_desc", "Your password has been securely updated. You can now log into your account using your new credentials.")}
             </p>
           </div>
 
@@ -520,7 +524,7 @@ export function ForgotPassword() {
               className="w-full"
               onClick={() => navigate(`/login${isGov ? "?portal=gov" : ""}`)}
             >
-              <span>{t("nav_login") || "Proceed to Login"}</span>
+              <span>{t("fp_proceed_login", "Proceed to Login")}</span>
               <ArrowRight className="h-4 w-4 ml-1.5" />
             </Button>
           </div>

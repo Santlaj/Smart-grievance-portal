@@ -24,63 +24,67 @@ import AuthShell from "../components/AuthShell";
 import { Button } from "../components/ui/Button";
 import { Input, Label } from "../components/ui/Input";
 
-const STEP_NAMES = ["Basic Info", "Contact Details", "Create Password"];
+const STEP_NAME_KEYS = [
+  { key: "reg_step_basic", fallback: "Basic Info" },
+  { key: "reg_step_contact", fallback: "Contact Details" },
+  { key: "reg_step_password", fallback: "Create Password" },
+];
 
 // Field-level validator
-const validateField = (fieldName, value, allValues = {}) => {
+const validateField = (fieldName, value, allValues = {}, t = (k, f) => f || k) => {
   switch (fieldName) {
     case "name": {
       const v = (value || "").trim();
-      if (!v) return "Full name is required";
-      if (v.length < 3) return "Name must be at least 3 characters";
-      if (v.length > 60) return "Name cannot exceed 60 characters";
-      if (!/^[a-zA-Z\s.'-]+$/.test(v)) return "Name can only contain letters, spaces, and hyphens";
-      if (v.split(/\s+/).length < 2) return "Please enter both first and last name (e.g. Ramesh Sharma)";
+      if (!v) return t("err_full_name_required", "Full name is required");
+      if (v.length < 3) return t("err_name_min_3", "Name must be at least 3 characters");
+      if (v.length > 60) return t("err_name_max_60", "Name cannot exceed 60 characters");
+      if (!/^[a-zA-Z\s.'-]+$/.test(v)) return t("err_name_letters_only", "Name can only contain letters, spaces, and hyphens");
+      if (v.split(/\s+/).length < 2) return t("err_name_first_last", "Please enter both first and last name (e.g. Ramesh Sharma)");
       return "";
     }
     case "phone": {
       const v = (value || "").trim();
-      if (!v) return "Mobile number is required";
+      if (!v) return t("err_phone_required", "Mobile number is required");
       // Remove spaces, hyphens, and leading +91 / 0
       const clean = v.replace(/[\s-]/g, "").replace(/^(?:\+91|0)/, "");
-      if (!/^\d+$/.test(clean)) return "Phone number must contain only numbers";
+      if (!/^\d+$/.test(clean)) return t("err_phone_digits_only", "Phone number must contain only numbers");
       if (clean.length !== 10) {
-        return `Mobile number must be exactly 10 digits (currently ${clean.length} digits)`;
+        return t("err_phone_10_digits", { count: clean.length }, "Mobile number must be exactly 10 digits (currently {{count}} digits)");
       }
       if (!/^[6-9]/.test(clean)) {
-        return "Mobile number should start with 6, 7, 8, or 9";
+        return t("err_phone_start_digit", "Mobile number should start with 6, 7, 8, or 9");
       }
       return "";
     }
     case "email": {
       const v = (value || "").trim();
-      if (!v) return "Email address is required";
+      if (!v) return t("err_email_required", "Email address is required");
       if (!/^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(v)) {
-        return "Enter a valid email address (e.g. name@example.com)";
+        return t("err_email_invalid", "Enter a valid email address (e.g. name@example.com)");
       }
       return "";
     }
     case "address": {
       const v = (value || "").trim();
-      if (!v) return "Complete address / ward is required";
-      if (v.length < 5) return "Please enter your locality/ward (at least 5 characters)";
-      if (v.length > 200) return "Address cannot exceed 200 characters";
+      if (!v) return t("err_address_required", "Complete address / ward is required");
+      if (v.length < 5) return t("err_address_min_5", "Please enter your locality/ward (at least 5 characters)");
+      if (v.length > 200) return t("err_address_max_200", "Address cannot exceed 200 characters");
       return "";
     }
     case "password": {
       const v = value || "";
-      if (!v) return "Password is required";
-      if (v.length < 8) return "Password must be at least 8 characters";
-      if (!/\d/.test(v)) return "Password must include at least one number";
+      if (!v) return t("err_password_required", "Password is required");
+      if (v.length < 8) return t("err_password_min_8", "Password must be at least 8 characters");
+      if (!/\d/.test(v)) return t("err_password_number", "Password must include at least one number");
       if (!/[a-z]/.test(v) || !/[A-Z]/.test(v)) {
-        return "Password must include both uppercase and lowercase letters";
+        return t("err_password_case", "Password must include both uppercase and lowercase letters");
       }
       return "";
     }
     case "confirm": {
       const v = value || "";
-      if (!v) return "Please confirm your password";
-      if (v !== allValues.password) return "Passwords do not match";
+      if (!v) return t("err_confirm_password_required", "Please confirm your password");
+      if (v !== allValues.password) return t("err_pw_mismatch", "Passwords do not match");
       return "";
     }
     default:
@@ -89,7 +93,7 @@ const validateField = (fieldName, value, allValues = {}) => {
 };
 
 // Calculate password strength
-const getPasswordStrength = (pwd = "") => {
+const getPasswordStrength = (pwd = "", t = (k, f) => f || k) => {
   if (!pwd) return { score: 0, label: "", color: "", percent: "0%" };
   let score = 0;
   if (pwd.length >= 8) score++;
@@ -98,10 +102,10 @@ const getPasswordStrength = (pwd = "") => {
   if (/\d/.test(pwd)) score++;
   if (/[!@#$%^&*(),.?":{}|<>]/.test(pwd)) score++;
 
-  if (score <= 2) return { score: 1, label: "Weak", color: "bg-red-500", text: "text-red-600", percent: "25%" };
-  if (score === 3) return { score: 2, label: "Fair", color: "bg-amber-500", text: "text-amber-600", percent: "50%" };
-  if (score === 4) return { score: 3, label: "Good", color: "bg-blue-500", text: "text-blue-600", percent: "75%" };
-  return { score: 4, label: "Strong", color: "bg-emerald-500", text: "text-emerald-600", percent: "100%" };
+  if (score <= 2) return { score: 1, label: t("pw_strength_weak", "Weak"), color: "bg-red-500", text: "text-red-600", percent: "25%" };
+  if (score === 3) return { score: 2, label: t("pw_strength_fair", "Fair"), color: "bg-amber-500", text: "text-amber-600", percent: "50%" };
+  if (score === 4) return { score: 3, label: t("pw_strength_good", "Good"), color: "bg-blue-500", text: "text-blue-600", percent: "75%" };
+  return { score: 4, label: t("pw_strength_strong", "Strong"), color: "bg-emerald-500", text: "text-emerald-600", percent: "100%" };
 };
 
 export function Register() {
@@ -142,13 +146,13 @@ export function Register() {
     setFormData(nextForm);
 
     if (touched[key]) {
-      const err = validateField(key, val, nextForm);
+      const err = validateField(key, val, nextForm, t);
       setErrors((prev) => ({ ...prev, [key]: err }));
     }
 
     // Live update confirm password matching if password changes
     if (key === "password" && touched.confirm) {
-      const confirmErr = validateField("confirm", formData.confirm, nextForm);
+      const confirmErr = validateField("confirm", formData.confirm, nextForm, t);
       setErrors((prev) => ({ ...prev, confirm: confirmErr }));
     }
   };
@@ -156,35 +160,35 @@ export function Register() {
   // Field blur handler
   const handleBlur = (key) => () => {
     setTouched((prev) => ({ ...prev, [key]: true }));
-    const err = validateField(key, formData[key], formData);
+    const err = validateField(key, formData[key], formData, t);
     setErrors((prev) => ({ ...prev, [key]: err }));
   };
 
   // Rules list for step 2
   const passwordRules = [
-    { ok: formData.password.length >= 8, text: "At least 8 characters" },
-    { ok: /[A-Z]/.test(formData.password) && /[a-z]/.test(formData.password), text: "Uppercase and lowercase letters" },
-    { ok: /\d/.test(formData.password), text: "At least one number (0-9)" },
+    { ok: formData.password.length >= 8, text: t("pw_rule_min8", "At least 8 characters") },
+    { ok: /[A-Z]/.test(formData.password) && /[a-z]/.test(formData.password), text: t("pw_rule_case", "Uppercase and lowercase letters") },
+    { ok: /\d/.test(formData.password), text: t("pw_rule_number", "At least one number (0-9)") },
   ];
 
-  const strength = getPasswordStrength(formData.password);
+  const strength = getPasswordStrength(formData.password, t);
 
   // Step validation
   const validateStep = (currentStep) => {
     const stepErrors = {};
     if (currentStep === 0) {
-      const nameErr = validateField("name", formData.name, formData);
+      const nameErr = validateField("name", formData.name, formData, t);
       if (nameErr) stepErrors.name = nameErr;
     } else if (currentStep === 1) {
-      const phoneErr = validateField("phone", formData.phone, formData);
-      const emailErr = validateField("email", formData.email, formData);
-      const addressErr = validateField("address", formData.address, formData);
+      const phoneErr = validateField("phone", formData.phone, formData, t);
+      const emailErr = validateField("email", formData.email, formData, t);
+      const addressErr = validateField("address", formData.address, formData, t);
       if (phoneErr) stepErrors.phone = phoneErr;
       if (emailErr) stepErrors.email = emailErr;
       if (addressErr) stepErrors.address = addressErr;
     } else if (currentStep === 2) {
-      const passErr = validateField("password", formData.password, formData);
-      const confirmErr = validateField("confirm", formData.confirm, formData);
+      const passErr = validateField("password", formData.password, formData, t);
+      const confirmErr = validateField("confirm", formData.confirm, formData, t);
       if (passErr) stepErrors.password = passErr;
       if (confirmErr) stepErrors.confirm = confirmErr;
     }
@@ -247,7 +251,7 @@ export function Register() {
     }
 
     if (!agree) {
-      toast.error("Please agree to the civic terms and guidelines to continue.");
+      toast.error(t("err_agree_terms", "Please agree to the civic terms and guidelines to continue."));
       return;
     }
 
@@ -263,10 +267,10 @@ export function Register() {
         role: "client",
       });
 
-      toast.success("Account created successfully! Welcome to Smart Grievance.");
+      toast.success(t("msg_register_success", "Account created successfully! Welcome to Smart Grievance."));
       navigate("/citizen/dashboard");
     } catch (err) {
-      toast.error(err.response?.data?.message || err.message || "Registration failed");
+      toast.error(err.response?.data?.message || err.message || t("err_register_fail", "Registration failed"));
     } finally {
       setBusy(false);
     }
@@ -274,21 +278,21 @@ export function Register() {
 
   return (
     <AuthShell
-      subtitle="Citizen Portal"
-      title="Create Your Account"
-      copy="Join the civic portal and report, track, and resolve local issues together."
+      subtitle={t("portal_citizen")}
+      title={t("auth_register_title", "Create Your Account")}
+      copy={t("auth_register_copy", "Join the civic portal and report, track, and resolve local issues together.")}
       features={[
-        { icon: SearchCheck, t: "Report Civic Issues", d: "Upload photos and precise location" },
-        { icon: Timer, t: "Track in Real Time", d: "Get transparent status updates" },
-        { icon: Building2, t: "Make a Better City", d: "Collaborate with local authorities" },
+        { icon: SearchCheck, t: t("btn_report_issue"), d: t("login_feat1_desc", "Upload photos and precise location") },
+        { icon: Timer, t: t("login_feat2_title", "Track in Real Time"), d: t("reg_feat2_desc", "Get transparent status updates") },
+        { icon: Building2, t: t("login_feat3_title", "Make a Better City"), d: t("reg_feat3_desc", "Collaborate with local authorities") },
       ]}
-      quote="A cleaner today, a brighter tomorrow."
+      quote={t("reg_quote", "A cleaner today, a brighter tomorrow.")}
     >
       {/* Progress Steps Header */}
       <div className="mb-6 rounded-2xl bg-slate-50/80 p-3.5 border border-slate-100">
         <div className="flex items-center justify-between">
-          {STEP_NAMES.map((name, i) => (
-            <div key={name} className="flex flex-1 flex-col items-center gap-1.5 text-center">
+          {STEP_NAME_KEYS.map((item, i) => (
+            <div key={item.key} className="flex flex-1 flex-col items-center gap-1.5 text-center">
               <span
                 className={`grid h-7 w-7 place-items-center rounded-full text-xs font-bold transition-all ${
                   i < step
@@ -309,7 +313,7 @@ export function Register() {
                     : "font-medium text-slate-400"
                 }`}
               >
-                {name}
+                {t(item.key, item.fallback)}
               </span>
             </div>
           ))}
@@ -322,14 +326,14 @@ export function Register() {
           <div className="space-y-4">
             <div className="border-b border-slate-100 pb-2">
               <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1">
-                Step 1 of 3
+                {t("step_n_of_m", { current: 1, total: 3 }, "Step {{current}} of {{total}}")}
               </span>
-              <h2 className="text-xl font-extrabold text-navy">Personal Information</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Please tell us your official full name</p>
+              <h2 className="text-xl font-extrabold text-navy">{t("reg_personal_info", "Personal Information")}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("reg_personal_sub", "Please tell us your official full name")}</p>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="reg-name">Full Name *</Label>
+              <Label htmlFor="reg-name">{t("label_full_name", "Full Name")} *</Label>
               <div className="relative">
                 <User className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -337,7 +341,7 @@ export function Register() {
                   value={formData.name}
                   onChange={handleChange("name")}
                   onBlur={handleBlur("name")}
-                  placeholder="e.g. Ramesh Kumar Sharma"
+                  placeholder={t("ph_reg_name", "e.g. Ramesh Kumar Sharma")}
                   className={`pl-10 ${
                     touched.name && errors.name
                       ? "border-red-500 focus-visible:ring-red-500/20 bg-red-50/20"
@@ -357,7 +361,7 @@ export function Register() {
                   <span>{errors.name}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Enter your first and last name as per official records</p>
+                <p className="text-[11px] text-muted-foreground">{t("reg_name_hint", "Enter your first and last name as per official records")}</p>
               )}
             </div>
           </div>
@@ -368,15 +372,15 @@ export function Register() {
           <div className="space-y-4">
             <div className="border-b border-slate-100 pb-2">
               <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1">
-                Step 2 of 3
+                {t("step_n_of_m", { current: 2, total: 3 }, "Step {{current}} of {{total}}")}
               </span>
-              <h2 className="text-xl font-extrabold text-navy">Contact & Locality</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Used for grievance updates, verification, and field routing</p>
+              <h2 className="text-xl font-extrabold text-navy">{t("reg_contact_locality", "Contact & Locality")}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("reg_contact_sub", "Used for grievance updates, verification, and field routing")}</p>
             </div>
 
             {/* Mobile Number */}
             <div className="space-y-1.5">
-              <Label htmlFor="reg-phone">Mobile Number *</Label>
+              <Label htmlFor="reg-phone">{t("reg_mobile_label", "Mobile Number")} *</Label>
               <div className="relative">
                 <Phone className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -406,13 +410,13 @@ export function Register() {
                   <span>{errors.phone}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">10-digit mobile number for SMS notifications and officer calls</p>
+                <p className="text-[11px] text-muted-foreground">{t("reg_phone_hint", "10-digit mobile number for SMS notifications and officer calls")}</p>
               )}
             </div>
 
             {/* Email Address */}
             <div className="space-y-1.5">
-              <Label htmlFor="reg-email">Email Address *</Label>
+              <Label htmlFor="reg-email">{t("auth_email", "Email Address")} *</Label>
               <div className="relative">
                 <Mail className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -441,13 +445,13 @@ export function Register() {
                   <span>{errors.email}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Used for portal login and formal resolution notices</p>
+                <p className="text-[11px] text-muted-foreground">{t("reg_email_hint", "Used for portal login and formal resolution notices")}</p>
               )}
             </div>
 
             {/* Address / Ward */}
             <div className="space-y-1.5">
-              <Label htmlFor="reg-address">Complete Address / Ward *</Label>
+              <Label htmlFor="reg-address">{t("reg_address_label", "Complete Address / Ward")} *</Label>
               <div className="relative">
                 <MapPin className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -455,7 +459,7 @@ export function Register() {
                   value={formData.address}
                   onChange={handleChange("address")}
                   onBlur={handleBlur("address")}
-                  placeholder="e.g. House 14, Main Road, Ward 4"
+                  placeholder={t("ph_reg_address", "e.g. House 14, Main Road, Ward 4")}
                   className={`pl-10 ${
                     touched.address && errors.address
                       ? "border-red-500 focus-visible:ring-red-500/20 bg-red-50/20"
@@ -475,7 +479,7 @@ export function Register() {
                   <span>{errors.address}</span>
                 </p>
               ) : (
-                <p className="text-[11px] text-muted-foreground">Helps auto-tag your local municipal zone and department queue</p>
+                <p className="text-[11px] text-muted-foreground">{t("reg_address_hint", "Helps auto-tag your local municipal zone and department queue")}</p>
               )}
             </div>
           </div>
@@ -486,15 +490,15 @@ export function Register() {
           <div className="space-y-4">
             <div className="border-b border-slate-100 pb-2">
               <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-primary bg-primary/10 px-2 py-0.5 rounded-md mb-1">
-                Step 3 of 3
+                {t("step_n_of_m", { current: 3, total: 3 }, "Step {{current}} of {{total}}")}
               </span>
-              <h2 className="text-xl font-extrabold text-navy">Set Secure Password</h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Protect your citizen portal access</p>
+              <h2 className="text-xl font-extrabold text-navy">{t("reg_password_title", "Set Secure Password")}</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">{t("reg_password_sub", "Protect your citizen portal access")}</p>
             </div>
 
             {/* Password */}
             <div className="space-y-1.5">
-              <Label htmlFor="reg-password">Password *</Label>
+              <Label htmlFor="reg-password">{t("auth_password", "Password")} *</Label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -503,7 +507,7 @@ export function Register() {
                   value={formData.password}
                   onChange={handleChange("password")}
                   onBlur={handleBlur("password")}
-                  placeholder="Create a strong password"
+                  placeholder={t("ph_reg_password", "Create a strong password")}
                   className={`pl-10 pr-10 ${
                     touched.password && errors.password
                       ? "border-red-500 focus-visible:ring-red-500/20 bg-red-50/20"
@@ -517,7 +521,7 @@ export function Register() {
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
                   className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="Toggle password visibility"
+                  aria-label={t("Toggle password visibility")}
                 >
                   {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -533,7 +537,7 @@ export function Register() {
               {formData.password && (
                 <div className="mt-2 space-y-1">
                   <div className="flex items-center justify-between text-[11px]">
-                    <span className="text-slate-500">Password Strength:</span>
+                    <span className="text-slate-500">{t("Password Strength:")}</span>
                     <span className={`font-bold ${strength.text}`}>{strength.label}</span>
                   </div>
                   <div className="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
@@ -548,7 +552,7 @@ export function Register() {
 
             {/* Confirm Password */}
             <div className="space-y-1.5">
-              <Label htmlFor="reg-confirm">Confirm Password *</Label>
+              <Label htmlFor="reg-confirm">{t("auth_confirm_password", "Confirm Password")} *</Label>
               <div className="relative">
                 <Lock className="absolute left-3.5 top-3.5 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -557,7 +561,7 @@ export function Register() {
                   value={formData.confirm}
                   onChange={handleChange("confirm")}
                   onBlur={handleBlur("confirm")}
-                  placeholder="Repeat your password"
+                  placeholder={t("ph_reg_confirm", "Repeat your password")}
                   className={`pl-10 pr-10 ${
                     touched.confirm && errors.confirm
                       ? "border-red-500 focus-visible:ring-red-500/20 bg-red-50/20"
@@ -571,7 +575,7 @@ export function Register() {
                   type="button"
                   onClick={() => setShowConfirm(!showConfirm)}
                   className="absolute right-3.5 top-3.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                  aria-label="Toggle confirm password visibility"
+                  aria-label={t("Toggle confirm password visibility")}
                 >
                   {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
@@ -586,7 +590,7 @@ export function Register() {
 
             {/* Requirements checklist */}
             <div className="rounded-xl bg-slate-50 border border-slate-100 p-3 text-xs space-y-1.5 text-slate-600">
-              <p className="font-bold text-navy text-[11px] uppercase tracking-wider">Password Requirements:</p>
+              <p className="font-bold text-navy text-[11px] uppercase tracking-wider">{t("Password Requirements:")}</p>
               {passwordRules.map((r) => (
                 <div key={r.text} className="flex items-center gap-2">
                   <span
@@ -616,13 +620,15 @@ export function Register() {
                   className="mt-0.5 rounded border-slate-300 text-primary focus:ring-primary h-4 w-4"
                 />
                 <span>
-                  I agree to the <span className="font-semibold text-primary underline">Civic Redressal Terms</span> and accept responsibility for providing authentic grievance information.
+                  {t("reg_terms_agree_prefix", "I agree to the")}{" "}
+                  <span className="font-semibold text-primary underline">{t("Civic Redressal Terms")}</span>{" "}
+                  {t("reg_terms_agree_suffix", "and accept responsibility for providing authentic grievance information.")}
                 </span>
               </label>
               {agreeTouched && !agree && (
                 <p className="flex items-center gap-1.5 text-[11px] font-medium text-red-600 mt-1.5">
                   <AlertCircle className="h-3.5 w-3.5 shrink-0" />
-                  <span>You must agree to the terms to proceed.</span>
+                  <span>{t("err_agree_terms_short", "You must agree to the terms to proceed.")}</span>
                 </p>
               )}
             </div>
@@ -639,7 +645,7 @@ export function Register() {
               className="flex-1 font-bold"
               onClick={() => setStep(step - 1)}
             >
-              <ArrowLeft className="h-4 w-4" /> Back
+              <ArrowLeft className="h-4 w-4" /> {t("btn_back", "Back")}
             </Button>
           )}
 
@@ -652,7 +658,7 @@ export function Register() {
               className="flex-1 font-bold"
               onClick={handleNext}
             >
-              Next <ArrowRight className="h-4 w-4" />
+              {t("btn_next", "Next")} <ArrowRight className="h-4 w-4" />
             </Button>
           ) : (
             <Button
@@ -663,16 +669,16 @@ export function Register() {
               className="flex-1 font-bold"
               disabled={busy}
             >
-              {busy ? "Creating Account…" : "Register Account"}
+              {busy ? t("btn_creating_account", "Creating Account…") : t("btn_register_account", "Register Account")}
             </Button>
           )}
         </div>
       </form>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
-        Already have an account?{" "}
+        {t("Already have an account?")}{" "}
         <Link to="/login" className="font-bold text-primary hover:underline">
-          Sign In
+          {t("Sign In")}
         </Link>
       </p>
     </AuthShell>

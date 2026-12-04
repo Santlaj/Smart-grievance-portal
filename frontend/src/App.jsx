@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "sonner";
 import { AuthProvider } from "./context/AuthContext";
-import { LanguageProvider } from "./context/LanguageContext";
+import { LanguageProvider, useLanguage } from "./context/LanguageContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import CivicSaathi from "./components/CivicSaathi";
 
@@ -36,13 +36,18 @@ const AdminOfficers = lazy(() => import("./pages/admin/AdminOfficers"));
 const AdminComplaints = lazy(() => import("./pages/admin/AdminComplaints"));
 const AdminDirectives = lazy(() => import("./pages/admin/AdminDirectives"));
 
+function SuspenseLoader() {
+  const { t } = useLanguage();
+  return <div role="status" className="p-6 text-center">{t("Loading...")}</div>;
+}
+
 export function App() {
   return (
     <LanguageProvider>
       <AuthProvider>
         <BrowserRouter>
           <Toaster position="top-right" richColors />
-          <Suspense fallback={<div role="status" className="p-6 text-center">Loading...</div>}>
+          <Suspense fallback={<SuspenseLoader />}>
           <Routes>
             {/* Public Routes */}
             <Route path="/" element={<Home />} />

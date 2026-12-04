@@ -25,25 +25,25 @@ export function GovernmentSidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const rawDept = typeof user?.department === "object" ? user?.department?.departmentName : user?.department;
-  const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : "Government Official";
+  const cleanName = user?.name ? user.name.replace(/\s*\(Officer\)/i, "").trim() : t("Government Official");
   const officerRoleLabel = user?.role === "admin"
-    ? "Administrator (All)"
-    : (rawDept || "Department Officer");
+    ? t("Administrator (All)")
+    : (rawDept ? t(rawDept) : t("Department Officer"));
 
   const isAdmin = user?.role === "admin";
   const navItems = isAdmin
     ? [
-        { to: "/admin/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { to: "/admin/complaints", label: "Complaints", icon: ClipboardList },
-        { to: "/admin/users", label: "Users", icon: Users },
-        { to: "/admin/officers", label: "Officers", icon: ShieldCheck },
-        { to: "/admin/directives", label: "Directives & Notices", icon: Megaphone },
+        { to: "/admin/dashboard", label: t("nav_dashboard"), icon: LayoutDashboard },
+        { to: "/admin/complaints", label: t("Complaints"), icon: ClipboardList },
+        { to: "/admin/users", label: t("Users"), icon: Users },
+        { to: "/admin/officers", label: t("Officers"), icon: ShieldCheck },
+        { to: "/admin/directives", label: t("Directives & Notices"), icon: Megaphone },
         { to: "/government/settings", label: t("nav_settings"), icon: Settings },
       ]
     : [
-        { to: "/government/dashboard", label: "Dashboard", icon: LayoutDashboard },
-        { to: "/government/complaints", label: "Complaints", icon: ClipboardList },
-        { to: "/government/announcements", label: "Directives & Notices", icon: Megaphone },
+        { to: "/government/dashboard", label: t("nav_dashboard"), icon: LayoutDashboard },
+        { to: "/government/complaints", label: t("Complaints"), icon: ClipboardList },
+        { to: "/government/announcements", label: t("Directives & Notices"), icon: Megaphone },
         { to: "/government/settings", label: t("nav_settings"), icon: Settings },
       ];
 
@@ -58,10 +58,10 @@ export function GovernmentSidebar() {
             </span>
             <div className="leading-tight">
               <span className="block text-base font-extrabold tracking-tight text-white">
-                Smart Grievance
+                {t("Smart Grievance")}
               </span>
               <span className="block text-[11px] font-semibold text-blue-300">
-                Government Portal
+                {t("portal_government")}
               </span>
             </div>
           </Link>
@@ -147,7 +147,7 @@ export function GovernmentSidebar() {
       <div className="sticky top-0 z-30 flex items-center justify-between border-b bg-[#0E1B38] p-4 text-white lg:hidden">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-6 w-6 text-blue-400" />
-          <span className="font-extrabold text-sm">Government Portal</span>
+          <span className="font-extrabold text-sm">{t("portal_government")}</span>
         </div>
         <button
           onClick={() => setMobileOpen(true)}
