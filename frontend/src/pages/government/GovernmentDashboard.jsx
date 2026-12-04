@@ -12,6 +12,10 @@ import {
   FileText,
   SlidersHorizontal,
   ShieldAlert,
+  AlertTriangle,
+  CheckCircle2,
+  Image as ImageIcon,
+  MapPin,
 } from "lucide-react";
 import { toast } from "sonner";
 import GovernmentLayout from "../../components/government/GovernmentLayout";
@@ -20,6 +24,7 @@ import { useAuth } from "../../context/AuthContext";
 import complaintService from "../../services/complaintService";
 import { getMergedComplaintInfo } from "../../utils/mergeDisplay";
 import { resolveDepartmentTheme } from "../../utils/departmentTheme";
+import { useLanguage } from "../../context/LanguageContext";
 
 const STATUS_DONUT_CONFIG = [
   {
@@ -124,6 +129,8 @@ export function GovernmentDashboard() {
   const [search, setSearch] = useState("");
   const [statusBucketFilter, setStatusBucketFilter] = useState("all");
   const [priorityFilter, setPriorityFilter] = useState("All");
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [categoryFilter, setCategoryFilter] = useState("All");
 
   useEffect(() => {
     let mounted = true;
@@ -184,6 +191,17 @@ export function GovernmentDashboard() {
       }),
     };
   }, [complaints]);
+  const totalCount = statusMetrics.total;
+  const pendingCount = statusMetrics.segments.find((segment) => segment.key === "pending")?.count || 0;
+  const inProgressCount =
+    statusMetrics.segments.find((segment) => segment.key === "in_progress")?.count || 0;
+  const resolvedCount = statusMetrics.segments.find((segment) => segment.key === "resolved")?.count || 0;
+  const fakeOrRejectedCount =
+    statusMetrics.segments.find((segment) => segment.key === "rejected")?.count || 0;
+  const categories = useMemo(
+    () => [...new Set(complaints.map((complaint) => complaint.category).filter(Boolean))].sort(),
+    [complaints]
+  );
 
   const urgentCount = useMemo(
     () =>
@@ -195,6 +213,19 @@ export function GovernmentDashboard() {
       ).length,
     [complaints]
   );
+  const allNeedsAttention = useMemo(
+    () =>
+      complaints.filter(
+        (complaint) =>
+          !complaint.isClosed &&
+          !["Resolved", "Closed", "RESOLVED_AWAITING_FEEDBACK"].includes(complaint.status) &&
+          (complaint.priority === "Critical" ||
+            complaint.priority === "High" ||
+            complaint.status === "Under Manual Review")
+      ),
+    [complaints]
+  );
+  const needsAttention = allNeedsAttention.slice(0, 5);
 
   const filteredComplaints = useMemo(() => {
     return complaints
@@ -210,11 +241,13 @@ export function GovernmentDashboard() {
         const bucket = classifyComplaintBucket(c);
         const matchesBucket = statusBucketFilter === "all" || bucket === statusBucketFilter;
         const matchesPriority = priorityFilter === "All" || c.priority === priorityFilter;
+        const matchesStatus = statusFilter === "All" || c.status === statusFilter;
+        const matchesCategory = categoryFilter === "All" || c.category === categoryFilter;
 
-        return matchesSearch && matchesBucket && matchesPriority;
+        return matchesSearch && matchesBucket && matchesPriority && matchesStatus && matchesCategory;
       })
       .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-  }, [complaints, search, statusBucketFilter, priorityFilter]);
+  }, [complaints, search, statusBucketFilter, priorityFilter, statusFilter, categoryFilter]);
 
   const donutSize = 148;
   const donutRadius = 52;
@@ -231,7 +264,7 @@ export function GovernmentDashboard() {
         <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs min-h-[195px] sm:min-h-[215px] flex items-center">
           {/* Wide Panoramic Department Banner framed cleanly on right ~64% with center-sky alignment */}
           <img
-            src={governmentBanner}
+            src={deptTheme.banner}
             alt={t("Central Secretariat")}
             className="absolute inset-0 h-full w-full object-cover object-right sm:object-center pointer-events-none"
           />
@@ -763,8 +796,8 @@ export function GovernmentDashboard() {
                             </td>
 
                             <td className="py-2.5 px-2 whitespace-nowrap">
-                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadge}`}>
-                                {t(displayStatus)}
+                              <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusCls}`}>
+                                {t(statusLabel)}
                               </span>
                             </td>
 
